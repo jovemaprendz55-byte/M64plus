@@ -842,6 +842,18 @@ void testRdpShadeInterpolatorHandlesNegativeGradients() {
             "shade interpolation applies negative horizontal and edge gradients");
 }
 
+void testRdpShadeInterpolatorHandlesExtremeCoordinateDeltas() {
+    using namespace m64plus::n64;
+    RdpTriangleShadeCoefficients shade{};
+    shade.rgbaFixed = {{128 * 65536, 128 * 65536, 128 * 65536, 128 * 65536}};
+    shade.drgbaDeFixed = {{1, 1, 1, 1}};
+    shade.drgbaDxFixed = {{32, 32, 32, 32}};
+    const auto color = RdpShadeInterpolator::interpolate(
+        shade, 0, INT32_MAX, INT32_MIN, INT32_MAX);
+    require(color == std::array<std::uint8_t, 4>{{127U, 127U, 127U, 127U}},
+            "shade interpolation computes extreme coordinate deltas without signed overflow");
+}
+
 void testRdpShadeInterpolatorSnapsDxAndClampsChannels() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
