@@ -7350,6 +7350,34 @@ void testRdpCoverageDecodesMaskDerivatives() {
             "sparse mask counts samples and selects first covered offset in scan order");
 }
 
+void testRdpCoverageSamplesTranslateAcrossNegativeAndPositivePixels() {
+    using namespace m64plus::n64;
+    constexpr std::array<std::array<std::int32_t, 2>, 4> sampleOffsets{{
+        {{0, 4}}, {{2, 6}}, {{0, 4}}, {{2, 6}}
+    }};
+    constexpr std::array<std::array<std::uint8_t, 2>, 4> sampleBits{{
+        {{7U, 5U}}, {{6U, 4U}}, {{3U, 1U}}, {{2U, 0U}}
+    }};
+
+    for (std::int32_t pixelX = -3; pixelX <= 3; ++pixelX) {
+        const std::int32_t base = pixelX * 8;
+        for (std::size_t row = 0; row < sampleOffsets.size(); ++row) {
+            for (std::size_t sample = 0; sample < 2U; ++sample) {
+                std::array<std::int32_t, 4> left{{base + 8, base + 8,
+                                                   base + 8, base + 8}};
+                std::array<std::int32_t, 4> right = left;
+                const std::int32_t x = base + sampleOffsets[row][sample];
+                left[row] = x;
+                right[row] = x + 1;
+                const auto expected = static_cast<std::uint8_t>(
+                    1U << sampleBits[row][sample]);
+                require(RdpCoverage::computeMask(left, right, pixelX) == expected,
+                        "coverage sample positions translate correctly across signed pixel coordinates");
+            }
+        }
+    }
+}
+
 void testRdpCoverageMaskGenerationRoundTripsAllMasks() {
     using namespace m64plus::n64;
     constexpr std::array<std::array<std::int32_t, 2>, 4> sampleX{{
@@ -7465,6 +7493,7 @@ int main() {
     testRdpCoverageQuantizesWithStickyFractionBit();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
+    testRdpCoverageSamplesTranslateAcrossNegativeAndPositivePixels();
     testRdpCoverageMaskGenerationRoundTripsAllMasks();
     testRdpCoverageDecodeIsConsistentForEveryMask();
     testRdpCoverageMapsEveryDiamondSampleToHardwareBit();
