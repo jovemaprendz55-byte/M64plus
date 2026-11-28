@@ -467,6 +467,11 @@ bool evaluateRdpTriangleShadePixel(const RdpSyncState& state,
                                    std::int64_t majorX, std::int32_t y,
                                    std::int32_t yBase, std::int32_t x,
                                    RdpCombinerColor& output) noexcept;
+bool evaluateRdpTriangleShadePixelCovered(
+    const RdpSyncState& state, const RdpTriangleCommand& triangle,
+    std::int64_t majorX, std::int32_t y, std::int32_t yBase,
+    std::int32_t x, const RdpCoverageInfo& coverage,
+    RdpCombinerColor& output) noexcept;
 
 class RdpCommandProcessor final {
 public:
