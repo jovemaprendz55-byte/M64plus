@@ -7466,6 +7466,34 @@ void testRdpCoverageMapsEveryDiamondSampleToHardwareBit() {
     }
 }
 
+void testRdpCoverageRejectsEmptyScissorAndClearsEdges() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.yHigh = 0U;
+    edge.yMiddle = 4U;
+    edge.yLow = 8U;
+    edge.xHigh = 1 << 16;
+    edge.xMiddle = 5 << 16;
+    edge.xLeft = 5 << 16;
+
+    std::array<std::int32_t, 4> left{{1, 2, 3, 4}};
+    std::array<std::int32_t, 4> right{{5, 6, 7, 8}};
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 0, 16, 16, left, right),
+            "coverage edge walk rejects a zero-width scissor");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "zero-width scissor rejection clears every output subrow");
+
+    left.fill(1);
+    right.fill(2);
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 0, 24, 16, left, right),
+            "coverage edge walk rejects a reversed scissor interval");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "reversed scissor rejection also clears stale output edges");
+}
+
 int main() {
     testTextureRectangleWrapsTmemAddressAtEnd();
     testFlippedTextureRectangleClampsNegativeSAlongDestinationY();
@@ -7502,6 +7530,7 @@ int main() {
     testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels();
     testRdpCoverageFlippedEdgesSwitchAtMiddleY();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
+    testRdpCoverageRejectsEmptyScissorAndClearsEdges();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
     testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
