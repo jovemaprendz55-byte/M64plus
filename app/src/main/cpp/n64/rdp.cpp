@@ -903,7 +903,12 @@ static std::int32_t quantizeCoverageX(std::int64_t x16_16) noexcept {
     const std::int64_t truncated = floorDivide(x16_16, 1LL << 13U);
     const std::int64_t remainder = x16_16 - truncated * (1LL << 13U);
     const std::int64_t quantized = truncated | (remainder != 0 ? 1LL : 0LL);
-    return static_cast<std::int32_t>(quantized);
+    // Edge equations can produce values outside the representable s.3 range.
+    // Saturate before narrowing so callers can safely apply scissor clipping.
+    return static_cast<std::int32_t>(std::clamp(
+        quantized,
+        static_cast<std::int64_t>(INT32_MIN),
+        static_cast<std::int64_t>(INT32_MAX)));
 }
 
 std::int32_t RdpCoverage::quantizeX(std::int64_t x16_16) noexcept {
