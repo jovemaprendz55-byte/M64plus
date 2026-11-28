@@ -280,8 +280,10 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     if (endLine < startLine) return false;
     const std::int32_t width = static_cast<std::int32_t>(image.width);
     const std::int32_t maxX = std::min(scissorRight, width) - 1;
-    const std::int32_t scissorLeftS3 = static_cast<std::int32_t>(state.scissor.xh) >> 1U;
-    const std::int32_t scissorRightS3 = static_cast<std::int32_t>(state.scissor.xl) >> 1U;
+    // Scissor coordinates are S2 (quarter-pixel); coverage edges are S3 (eighth-pixel).
+    // Convert S2 to S3 by multiplying by two.
+    const std::int32_t scissorLeftS3 = static_cast<std::int32_t>(state.scissor.xh) * 2;
+    const std::int32_t scissorRightS3 = static_cast<std::int32_t>(state.scissor.xl) * 2;
     const std::uint32_t bytesPerPixel = image.size == 2U ? 2U : 4U;
     const std::uint64_t memorySize = bus.rdram().size();
 
