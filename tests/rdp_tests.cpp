@@ -575,18 +575,18 @@ void testRdpCoverageFlippedEdgesSwitchAtMiddleY() {
     require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
             right == std::array<std::int32_t, 4>{{48, 46, 44, 42}},
             "flipped lower minor edge switches at middle Y and keeps negative subpixel slope");
-
-    require(RdpCoverage::computeTriangleRowEdges(edge, 3, 0, 64, left, right),
-            "flipped coverage accepts the final row before low Y");
-    require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
-            right == std::array<std::int32_t, 4>{{40, 38, 36, 34}},
-            "flipped lower minor edge continues its negative slope without swapping sides");
     require(RdpCoverage::computeMask(left, right, 2) == 0xFFU,
             "flipped triangle retains full coverage before its sloped right boundary");
     require(RdpCoverage::computeMask(left, right, 5) == 0xE8U,
             "flipped negative slope produces the expected partial diamond coverage");
     require(RdpCoverage::computeMask(left, right, 6) == 0U,
             "flipped negative slope excludes samples beyond its right boundary");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 3, 0, 64, left, right),
+            "flipped coverage accepts the final row before low Y");
+    require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
+            right == std::array<std::int32_t, 4>{{40, 38, 36, 34}},
+            "flipped lower minor edge continues its negative slope without swapping sides");
     require(!RdpCoverage::computeTriangleRowEdges(edge, 4, 0, 64, left, right),
             "flipped coverage excludes the low-Y boundary");
 
