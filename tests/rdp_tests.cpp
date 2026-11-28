@@ -854,6 +854,21 @@ void testRdpShadeInterpolatorHandlesExtremeCoordinateDeltas() {
             "shade interpolation computes extreme coordinate deltas without signed overflow");
 }
 
+void testRdpShadeInterpolatorHandlesWideMajorEdgeCoordinates() {
+    using namespace m64plus::n64;
+    RdpTriangleShadeCoefficients shade{};
+    shade.rgbaFixed = {{128 * 65536, 128 * 65536, 128 * 65536, 128 * 65536}};
+    shade.drgbaDxFixed = {{17 * 65536, -9 * 65536, 5 * 65536, 0}};
+    const std::int64_t majorX = INT64_MAX;
+    const std::int64_t equivalentMajorX = majorX - (static_cast<std::int64_t>(1) << 48U);
+    const auto wide = RdpShadeInterpolator::interpolate(
+        shade, majorX, 0, 0, 0);
+    const auto equivalent = RdpShadeInterpolator::interpolate(
+        shade, equivalentMajorX, 0, 0, 0);
+    require(wide == equivalent,
+            "shade interpolation preserves modulo-32-bit span stepping for wide major-edge X");
+}
+
 void testRdpShadeInterpolatorSnapsDxAndClampsChannels() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
@@ -7691,6 +7706,7 @@ int main() {
     testRdpShadeInterpolatorUsesFloorForNegativeMajorEdge();
     testRdpShadeInterpolatorHandlesNegativeGradients();
     testRdpShadeInterpolatorHandlesExtremeCoordinateDeltas();
+    testRdpShadeInterpolatorHandlesWideMajorEdgeCoordinates();
     testRdpShadeInterpolatorSnapsDxAndClampsChannels();
     testInterpolatedShadeFeedsRdpCombinerCycle();
     testRdpShadeInterpolatorWrapsAtSignedSixteenBitStage();
