@@ -552,6 +552,44 @@ void testRdpCoverageComputesEightDiamondSamples() {
             "coverage mask treats equal left and right edges as empty");
 }
 
+void testRdpTriangleRowStartAppliesDoOffsetCorrection() {
+    using namespace m64plus::n64;
+    RdpTriangleShadeCoefficients shade{};
+    shade.rgbaFixed = {{100 * 65536, 100 * 65536,
+                        100 * 65536, 100 * 65536}};
+    shade.drgbaDeFixed = {{8 * 65536, 8 * 65536,
+                           8 * 65536, 8 * 65536}};
+    shade.drgbaDyFixed = {{4 * 65536, 4 * 65536,
+                           4 * 65536, 4 * 65536}};
+    shade.drgbaDxFixed = {{2 * 65536, 2 * 65536,
+                           2 * 65536, 2 * 65536}};
+
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = false;
+    edge.doOffset = true;
+    edge.yHigh = 0U;
+    edge.xHigh = 0x10000;
+    edge.dxHighDy = -0x1000;
+    const auto firstRow = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, 0);
+    require(firstRow == std::array<std::int32_t, 4>{{6471680, 6471680,
+                                                      6471680, 6471680}},
+            "DO_OFFSET adjusts the initial shade using edge fraction and 3/4 gradients");
+
+    const auto secondRow = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, 1);
+    require(secondRow == std::array<std::int32_t, 4>{{7028736, 7028736,
+                                                       7028736, 7028736}},
+            "row shade start advances by dRGBA/dE and recomputes fractional edge X");
+
+    edge.doOffset = false;
+    const auto withoutOffset = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, 0);
+    require(withoutOffset == std::array<std::int32_t, 4>{{6553600, 6553600,
+                                                           6553600, 6553600}},
+            "triangles without DO_OFFSET retain the aligned base shade");
+}
+
 void testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
@@ -7218,6 +7256,7 @@ int main() {
     testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup();
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
+    testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
     testCoveredShadeFeedsRdpCombinerEvaluation();
     testRdpShadeInterpolatorUsesEdgeAndPixelGradients();
