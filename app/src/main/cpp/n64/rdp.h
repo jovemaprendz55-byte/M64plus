@@ -202,6 +202,8 @@ struct RdpCoverageInfo final {
 class RdpCoverage final {
 public:
     static std::int32_t quantizeX(std::int64_t x16_16) noexcept;
+    // Safely narrows a fixed-point edge pixel coordinate after division.
+    static std::int32_t clampEdgePixel(std::int64_t pixel) noexcept;
     // Evaluates the unquantized major edge at a quarter-pixel Y subscanline.
     // The result remains signed 16.16 for reuse by coverage and rasterization.
     static std::int64_t majorEdgeX(const RdpTriangleEdgeState& edge,
