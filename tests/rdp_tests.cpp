@@ -552,6 +552,34 @@ void testRdpCoverageComputesEightDiamondSamples() {
             "coverage mask treats equal left and right edges as empty");
 }
 
+void testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection() {
+    using namespace m64plus::n64;
+    RdpTriangleShadeCoefficients shade{};
+    shade.rgbaFixed = {{100 * 65536, 120 * 65536, 200 * 65536, 255 * 65536}};
+    shade.drgbaDxFixed = {{4 * 65536, 0, 0, 0}};
+    shade.drgbaDyFixed = {{8 * 65536, 0, 0, 0}};
+    const RdpCoverageInfo partial{3U, 0U, 1U, 2U};
+    const auto corrected = RdpShadeInterpolator::interpolateCovered(
+        shade, 0, 0, 0, 0, partial);
+    require(corrected == std::array<std::uint8_t, 4>{{105U, 120U, 200U, 255U}},
+            "partial coverage adjusts shade using decoded X and Y sample offsets");
+
+    const RdpCoverageInfo full{8U, 1U, 0U, 0U};
+    const auto fullColor = RdpShadeInterpolator::interpolateCovered(
+        shade, 0, 0, 0, 0, full);
+    const auto nativeColor = RdpShadeInterpolator::interpolate(
+        shade, 0, 0, 0, 0);
+    require(fullColor == nativeColor,
+            "full coverage keeps the existing native shade interpolation path");
+
+    shade.drgbaDxFixed[0] = -4 * 65536;
+    const RdpCoverageInfo negative{1U, 0U, 1U, 0U};
+    const auto negativeColor = RdpShadeInterpolator::interpolateCovered(
+        shade, 0, 0, 0, 0, negative);
+    require(negativeColor[0] == 99U,
+            "subpixel correction floors negative derivative contributions");
+}
+
 void testRdpShadeInterpolatorUsesEdgeAndPixelGradients() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
@@ -7156,6 +7184,7 @@ int main() {
     testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup();
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
+    testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
     testRdpShadeInterpolatorUsesEdgeAndPixelGradients();
     testRdpShadeInterpolatorUsesFloorForNegativeMajorEdge();
     testRdpShadeInterpolatorHandlesNegativeGradients();
