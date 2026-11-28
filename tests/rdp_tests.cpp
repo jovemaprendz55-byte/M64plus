@@ -695,6 +695,13 @@ void testRdpTriangleRowStartAppliesDoOffsetCorrection() {
     require(withoutOffset == std::array<std::int32_t, 4>{{6553600, 6553600,
                                                            6553600, 6553600}},
             "triangles without DO_OFFSET retain the aligned base shade");
+
+    const auto extremeLow = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, INT32_MIN);
+    const auto extremeHigh = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, INT32_MAX);
+    require(extremeLow != extremeHigh,
+            "extreme pixel rows use defined modular arithmetic for shade edge setup");
 }
 
 void testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits() {
