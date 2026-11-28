@@ -207,12 +207,12 @@ std::array<std::uint8_t, 4> interpolateShadeImpl(
         const std::int32_t scan = wrap32(
             static_cast<std::uint32_t>(shade.rgbaFixed[channel]) +
             static_cast<std::uint32_t>(shade.drgbaDeFixed[channel]) *
-                static_cast<std::uint32_t>(y - yBase));
+                static_cast<std::uint32_t>(static_cast<std::int64_t>(y) - yBase));
         const std::int32_t dx = shade.drgbaDxFixed[channel] & ~0x1F;
         const std::int32_t value = wrap32(
             static_cast<std::uint32_t>(scan) +
             static_cast<std::uint32_t>(dx) *
-                static_cast<std::uint32_t>(x - baseX));
+                static_cast<std::uint32_t>(static_cast<std::int64_t>(x) - baseX));
         // RDP snaps through a signed 16-bit intermediate before the 8-bit
         // color clamp. Explicit sign extension avoids host narrowing ambiguity.
         // C++17 leaves right-shifting a negative signed value implementation-defined.
