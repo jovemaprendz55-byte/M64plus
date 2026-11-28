@@ -454,6 +454,14 @@ void testRdpCoverageQuantizesWithStickyFractionBit() {
             "coverage X quantization uses floor and sticky-bit behavior for negative edges");
 }
 
+void testRdpCoverageQuantizationSaturatesExtremeCoordinates() {
+    using namespace m64plus::n64;
+    require(RdpCoverage::quantizeX(INT64_MAX) == INT32_MAX,
+            "coverage X quantization saturates positive out-of-range coordinates");
+    require(RdpCoverage::quantizeX(INT64_MIN) == INT32_MIN,
+            "coverage X quantization saturates negative out-of-range coordinates");
+}
+
 void testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup() {
     using namespace m64plus::n64;
     RdpTriangleEdgeState edge{};
@@ -7718,6 +7726,7 @@ int main() {
     testRdpCombinerInputsFromDecodedCommands();
     testRdpCombinerFixedPointMathAndClamp();
     testRdpCoverageQuantizesWithStickyFractionBit();
+    testRdpCoverageQuantizationSaturatesExtremeCoordinates();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
     testRdpCoverageSpanCrossesAdjacentPixelBoundaries();
