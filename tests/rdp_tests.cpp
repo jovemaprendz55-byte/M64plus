@@ -7556,6 +7556,17 @@ void testRdpCoverageRejectsRowsOutsideTriangleAndClearsEdges() {
     require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
             right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
             "exclusive low-Y rejection clears all output subrows");
+
+    for (const std::int32_t extremeRow : {INT32_MIN, INT32_MAX}) {
+        left.fill(1);
+        right.fill(2);
+        require(!RdpCoverage::computeTriangleRowEdges(
+                    edge, extremeRow, 0, 64, left, right),
+                "coverage edge walk safely rejects extreme 32-bit pixel rows");
+        require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+                right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+                "extreme pixel-row rejection clears all output subrows");
+    }
 }
 
 void testRdpCoverageClampsBothEdgesToScissorAcrossAllSubrows() {
