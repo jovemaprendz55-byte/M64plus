@@ -1028,6 +1028,51 @@ std::array<std::uint8_t, 4> RdpShadeInterpolator::interpolateCovered(
     return interpolateShadeImpl(shade, majorX, y, yBase, x, &coverage);
 }
 
+std::array<std::int32_t, 4> RdpShadeInterpolator::adjustTriangleRowStart(
+    const RdpTriangleShadeCoefficients& shade,
+    const RdpTriangleEdgeState& edge, std::int32_t pixelRow) noexcept {
+    const auto wrap32 = [](std::uint32_t bits) noexcept {
+        if (bits <= 0x7FFFFFFFU) return static_cast<std::int32_t>(bits);
+        return -1 - static_cast<std::int32_t>(0xFFFFFFFFU - bits);
+    };
+    const std::int32_t yHigh = signExtend14(edge.yHigh);
+    const std::int32_t baseRow = static_cast<std::int32_t>(floorDivide(yHigh, 4));
+    const bool flip = !edge.leftMajor;
+    const bool signDxHighDy = edge.dxHighDy < 0;
+    const std::int32_t loadSubpixel = (signDxHighDy != flip) ? 0 : 3;
+    const std::int64_t loadEdgeX = RdpCoverage::majorEdgeX(
+        edge, pixelRow * 4 + loadSubpixel);
+    const std::uint32_t xFraction =
+        static_cast<std::uint32_t>(loadEdgeX) >> 8U & 0xFFU;
+
+    std::array<std::int32_t, 4> result{};
+    for (std::size_t channel = 0; channel < result.size(); ++channel) {
+        const std::int32_t scan = wrap32(
+            static_cast<std::uint32_t>(shade.rgbaFixed[channel]) +
+            static_cast<std::uint32_t>(shade.drgbaDeFixed[channel]) *
+                static_cast<std::uint32_t>(pixelRow - baseRow));
+        std::int64_t rowCorrection = 0;
+        std::int64_t xCorrection = 0;
+        if (edge.doOffset) {
+            const std::int64_t deHigh = floorDivide(
+                shade.drgbaDeFixed[channel], 256) & ~std::int64_t{1};
+            const std::int64_t dyHigh = floorDivide(
+                shade.drgbaDyFixed[channel], 256) & ~std::int64_t{1};
+            const std::int64_t dxHigh = floorDivide(
+                shade.drgbaDxFixed[channel], 256) & ~std::int64_t{1};
+            rowCorrection = deHigh - floorDivide(deHigh, 4) -
+                dyHigh + floorDivide(dyHigh, 4);
+            xCorrection = static_cast<std::int64_t>(xFraction) * dxHigh;
+        }
+        const std::uint32_t alignedBase =
+            static_cast<std::uint32_t>(scan) & ~0x1FFU;
+        const std::uint32_t adjusted = static_cast<std::uint32_t>(
+            static_cast<std::int64_t>(alignedBase) + rowCorrection - xCorrection);
+        result[channel] = wrap32(adjusted & ~0x3FFU);
+    }
+    return result;
+}
+
 
 void RdpTextureMemory::reset() noexcept {
     bytes_.fill(0U);
