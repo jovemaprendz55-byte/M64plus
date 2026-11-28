@@ -499,6 +499,43 @@ void testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup() {
             "minor edge clamps middle Y to low Y before selecting the lower segment");
 }
 
+void testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.yHigh = 0U;
+    edge.yMiddle = 8U; // Y=2 pixels.
+    edge.yLow = 16U;    // Y=4 pixels.
+    edge.xHigh = 6 << 16;
+    edge.dxHighDy = 0;
+    edge.xMiddle = 2 << 16;
+    edge.dxMiddleDy = 0;
+    edge.xLeft = 2 << 16;
+    edge.dxLeftDy = 1 << 14; // 1/4 pixel per quarter-pixel subrow.
+
+    std::array<std::int32_t, 4> left{};
+    std::array<std::int32_t, 4> right{};
+    require(RdpCoverage::computeTriangleRowEdges(edge, 1, 0, 64, left, right),
+            "coverage edge walk accepts the row immediately above middle Y");
+    require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
+            right == std::array<std::int32_t, 4>{{48, 48, 48, 48}},
+            "upper minor edge remains vertical through the last subrow before middle Y");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 2, 0, 64, left, right),
+            "coverage edge walk accepts the first row at middle Y");
+    require(left == std::array<std::int32_t, 4>{{16, 18, 20, 22}} &&
+            right == std::array<std::int32_t, 4>{{48, 48, 48, 48}},
+            "lower minor edge starts exactly at middle Y and advances by quarter pixels");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 3, 0, 64, left, right),
+            "coverage edge walk accepts the final row before low Y");
+    require(left == std::array<std::int32_t, 4>{{24, 26, 28, 30}} &&
+            right == std::array<std::int32_t, 4>{{48, 48, 48, 48}},
+            "lower minor edge preserves its subpixel slope on subsequent rows");
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 4, 0, 64, left, right),
+            "coverage edge walk excludes the low-Y boundary");
+}
+
 void testRdpCoverageBuildsPerSubpixelEdgesFromTriangle() {
     using namespace m64plus::n64;
     RdpTriangleEdgeState edge{};
@@ -7296,6 +7333,7 @@ int main() {
     testRdpCoverageMapsEveryDiamondSampleToHardwareBit();
     testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup();
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
+    testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
