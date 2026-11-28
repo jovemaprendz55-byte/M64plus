@@ -230,6 +230,11 @@ public:
     static std::array<std::uint8_t, 4> interpolate(
         const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
         std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept;
+    // Applies RDP coverage-based subpixel correction before the shade clamp.
+    static std::array<std::uint8_t, 4> interpolateCovered(
+        const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
+        std::int32_t y, std::int32_t yBase, std::int32_t x,
+        const RdpCoverageInfo& coverage) noexcept;
 };
 
 struct RdpCommandPacket final {
