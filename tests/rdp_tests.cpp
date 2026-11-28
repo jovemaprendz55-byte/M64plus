@@ -7494,6 +7494,38 @@ void testRdpCoverageRejectsEmptyScissorAndClearsEdges() {
             "reversed scissor rejection also clears stale output edges");
 }
 
+void testRdpCoverageWalksAcrossNegativeYIntoPositiveRows() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.yHigh = 0x3FFCU; // -4 quarter-pixel units.
+    edge.yMiddle = 0U;
+    edge.yLow = 4U;
+    edge.xHigh = 4 << 16;
+    edge.xMiddle = 1 << 16;
+    edge.xLeft = 2 << 16;
+
+    std::array<std::int32_t, 4> left{};
+    std::array<std::int32_t, 4> right{};
+    require(RdpCoverage::computeTriangleRowEdges(edge, -1, 0, 64, left, right),
+            "coverage edge walk accepts a row whose Y coordinates are negative");
+    require(left == std::array<std::int32_t, 4>{{8, 8, 8, 8}} &&
+            right == std::array<std::int32_t, 4>{{32, 32, 32, 32}},
+            "negative-Y row uses the upper minor edge without signed-wrap errors");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 0, 0, 64, left, right),
+            "coverage edge walk continues correctly across Y=0");
+    require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
+            right == std::array<std::int32_t, 4>{{32, 32, 32, 32}},
+            "first nonnegative row switches to the lower minor edge");
+
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 1, 0, 64, left, right),
+            "coverage edge walk still excludes the low-Y boundary after crossing zero");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "out-of-range row after Y=0 clears all output edges");
+}
+
 int main() {
     testTextureRectangleWrapsTmemAddressAtEnd();
     testFlippedTextureRectangleClampsNegativeSAlongDestinationY();
@@ -7531,6 +7563,7 @@ int main() {
     testRdpCoverageFlippedEdgesSwitchAtMiddleY();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpCoverageRejectsEmptyScissorAndClearsEdges();
+    testRdpCoverageWalksAcrossNegativeYIntoPositiveRows();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
     testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
