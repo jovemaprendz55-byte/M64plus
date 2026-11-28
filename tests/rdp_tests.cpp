@@ -5118,7 +5118,7 @@ void testFlatFillTriangleRasterizesRightTriangle() {
         (0x3FULL << 56U) | (3ULL << 51U) | (7ULL << 32U) | framebuffer,
         (0x37ULL << 56U) | fill,
         (0x2FULL << 56U) | (3ULL << 52U),
-        (0x2DULL << 56U) | (32ULL << 12U) | 32ULL,
+        (0x2DULL << 56U) | (20ULL << 12U) | 32ULL,
         // Right-major triangle: y=[0,4), xH=2, xM=2 and dxM/dy=1 px/row.
         (0x08ULL << 56U) | (1ULL << 55U) | (16ULL << 16U) | 16ULL,
         0ULL,
@@ -5143,7 +5143,7 @@ void testFlatFillTriangleRasterizesRightTriangle() {
             std::uint32_t pixel = 0U;
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read flat-triangle output pixel");
-            const bool expected = y < 4U && x >= 2U && x <= 2U + y;
+            const bool expected = y < 4U && x >= 2U && x <= std::min(2U + y, 4U);
             require(pixel == (expected ? fill : sentinel),
                     "flat triangle fills only the expected staircase pixels");
         }
