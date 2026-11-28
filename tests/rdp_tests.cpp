@@ -7557,7 +7557,8 @@ void testRdpCoverageRejectsRowsOutsideTriangleAndClearsEdges() {
             right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
             "exclusive low-Y rejection clears all output subrows");
 
-    for (const std::int32_t extremeRow : {INT32_MIN, INT32_MAX}) {
+    const std::array<std::int32_t, 2> extremeRows{{INT32_MIN, INT32_MAX}};
+    for (const std::int32_t extremeRow : extremeRows) {
         left.fill(1);
         right.fill(2);
         require(!RdpCoverage::computeTriangleRowEdges(
