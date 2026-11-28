@@ -590,6 +590,47 @@ void testRdpTriangleRowStartAppliesDoOffsetCorrection() {
             "triangles without DO_OFFSET retain the aligned base shade");
 }
 
+void testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits() {
+    using namespace m64plus::n64;
+    RdpTriangleShadeCoefficients shade{};
+    shade.rgbaFixed = {{17 * 65536, 17 * 65536,
+                        17 * 65536, 17 * 65536}};
+    shade.drgbaDeFixed = {{-4 * 65536, -4 * 65536,
+                           -4 * 65536, -4 * 65536}};
+    shade.drgbaDyFixed = {{-8 * 65536, -8 * 65536,
+                           -8 * 65536, -8 * 65536}};
+    shade.drgbaDxFixed = {{-2 * 65536, -2 * 65536,
+                           -2 * 65536, -2 * 65536}};
+
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.doOffset = true;
+    edge.yHigh = 0U;
+    edge.dxHighDy = 0;
+    edge.xHigh = 0x10000;
+    const auto zeroFraction = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, 0);
+    require(zeroFraction == std::array<std::int32_t, 4>{{1114112, 1114112,
+                                                         1114112, 1114112}},
+            "negative shade gradients preserve the row start at zero edge fraction");
+
+    edge.xHigh = 0x1FF00;
+    const auto maximumFraction = RdpShadeInterpolator::adjustTriangleRowStart(
+        shade, edge, 0);
+    require(maximumFraction == std::array<std::int32_t, 4>{{1245184, 1245184,
+                                                            1245184, 1245184}},
+            "negative horizontal gradient is applied at the maximum edge fraction");
+
+    shade.drgbaDyFixed = {{8 * 65536, 8 * 65536,
+                           8 * 65536, 8 * 65536}};
+    const auto mixedVerticalGradients =
+        RdpShadeInterpolator::adjustTriangleRowStart(shade, edge, 0);
+    require(mixedVerticalGradients ==
+                std::array<std::int32_t, 4>{{1242112, 1242112,
+                                             1242112, 1242112}},
+            "DO_OFFSET correction handles opposite-signed vertical gradients");
+}
+
 void testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
@@ -7257,6 +7298,7 @@ int main() {
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
+    testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
     testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
     testCoveredShadeFeedsRdpCombinerEvaluation();
     testRdpShadeInterpolatorUsesEdgeAndPixelGradients();
