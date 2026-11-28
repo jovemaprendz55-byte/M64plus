@@ -279,49 +279,46 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     const std::int32_t endLine = std::min(static_cast<std::int32_t>(floorDivide(static_cast<std::int64_t>(yl) - 1, 4)), scissorBottom - 1);
     if (endLine < startLine) return false;
     const std::int32_t width = static_cast<std::int32_t>(image.width);
-    const std::int32_t maxX = std::min(scissorRight, width) - 1;
-    // Scissor coordinates are S2 (quarter-pixel); coverage edges are S3 (eighth-pixel).
-    // Convert S2 to S3 by multiplying by two.
-    const std::int32_t scissorLeftS3 = static_cast<std::int32_t>(state.scissor.xh) * 2;
-    const std::int32_t scissorRightS3 = static_cast<std::int32_t>(state.scissor.xl) * 2;
+    const std::int32_t maxX = std::min(scissorRight, width - 1);
     const std::uint32_t bytesPerPixel = image.size == 2U ? 2U : 4U;
     const std::uint64_t memorySize = bus.rdram().size();
+    const bool flip = !edge.leftMajor;
 
-    const auto coverageForLine = [&](std::int32_t line,
-                                     std::int32_t& left,
-                                     std::int32_t& right,
-                                     std::array<std::int32_t, 4>& leftS3,
-                                     std::array<std::int32_t, 4>& rightS3) noexcept {
+    const auto spanForLine = [&](std::int32_t line, std::int32_t& left,
+                                 std::int32_t& right) noexcept {
         if (state.scissor.fieldEnable &&
             (line & 1) != static_cast<std::int32_t>(state.scissor.oddLine))
             return false;
-        if (!RdpCoverage::computeTriangleRowEdges(
-                edge, line, scissorLeftS3, scissorRightS3, leftS3, rightS3))
-            return false;
-        std::int32_t minEdge = INT32_MAX;
-        std::int32_t maxEdge = INT32_MIN;
-        for (std::size_t sub = 0; sub < leftS3.size(); ++sub) {
-            if (leftS3[sub] == INT32_MAX || rightS3[sub] == INT32_MIN ||
-                leftS3[sub] >= rightS3[sub]) continue;
-            minEdge = std::min(minEdge, leftS3[sub]);
-            maxEdge = std::max(maxEdge, rightS3[sub]);
+        left = INT32_MAX;
+        right = INT32_MIN;
+        for (std::int32_t sub = 0; sub < 4; ++sub) {
+            const std::int32_t y = line * 4 + sub;
+            if (y < yh || y >= yl) continue;
+            // Edge setup evaluates the major edge from the Y coordinate
+            // rounded down to a pixel row. DO_OFFSET advances that origin by
+            // three subpixel steps along dXh/dY before per-subscanline motion.
+            const std::int64_t major = RdpCoverage::majorEdgeX(edge, y);
+            const std::int64_t minor = RdpCoverage::minorEdgeX(edge, y);
+            const std::int32_t majorPixel = static_cast<std::int32_t>(floorDivide(major, 65536));
+            const std::int32_t minorPixel = static_cast<std::int32_t>(floorDivide(minor, 65536));
+            const std::int32_t candidateLeft = flip ? majorPixel : minorPixel;
+            const std::int32_t candidateRight = flip ? minorPixel : majorPixel;
+            if (candidateLeft > candidateRight) continue;
+            left = std::min(left, candidateLeft);
+            right = std::max(right, candidateRight);
         }
-        if (minEdge == INT32_MAX || maxEdge <= minEdge) return false;
-        left = std::max(std::max(static_cast<std::int32_t>(floorDivide(minEdge, 8)), scissorLeft), 0);
-        right = std::min(static_cast<std::int32_t>(floorDivide(
-            static_cast<std::int64_t>(maxEdge) - 1, 8)), maxX);
+        left = std::max(std::max(left, scissorLeft), 0);
+        right = std::min(right, maxX);
         return left <= right;
     };
 
-    // Validate only pixels with at least one covered RDP sample before writing.
+    // Validate every destination before the first write. This mirrors the
+    // rectangle path's all-or-nothing behavior for framebuffer bounds errors.
     for (std::int32_t y = startLine; y <= endLine; ++y) {
         std::int32_t left = 0;
         std::int32_t right = -1;
-        std::array<std::int32_t, 4> leftS3{};
-        std::array<std::int32_t, 4> rightS3{};
-        if (!coverageForLine(y, left, right, leftS3, rightS3)) continue;
+        if (!spanForLine(y, left, right)) continue;
         for (std::int32_t x = left; x <= right; ++x) {
-            if (RdpCoverage::computeMask(leftS3, rightS3, x) == 0U) continue;
             const std::uint64_t pixel =
                 static_cast<std::uint64_t>(y) * image.width +
                 static_cast<std::uint32_t>(x);
@@ -333,11 +330,8 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     for (std::int32_t y = startLine; y <= endLine; ++y) {
         std::int32_t left = 0;
         std::int32_t right = -1;
-        std::array<std::int32_t, 4> leftS3{};
-        std::array<std::int32_t, 4> rightS3{};
-        if (!coverageForLine(y, left, right, leftS3, rightS3)) continue;
+        if (!spanForLine(y, left, right)) continue;
         for (std::int32_t x = left; x <= right; ++x) {
-            if (RdpCoverage::computeMask(leftS3, rightS3, x) == 0U) continue;
             const std::uint64_t pixel =
                 static_cast<std::uint64_t>(y) * image.width +
                 static_cast<std::uint32_t>(x);
@@ -358,6 +352,7 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     }
     return true;
 }
+
 bool loadTile32BitTexels(Bus& bus, RdpSyncState& state,
                            const RdpTextureLoadState& load) noexcept {
     if (!state.hasTextureImage || !state.hasTile[load.tile]) return false;
