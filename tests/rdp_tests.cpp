@@ -7350,6 +7350,28 @@ void testRdpCoverageDecodesMaskDerivatives() {
             "sparse mask counts samples and selects first covered offset in scan order");
 }
 
+void testRdpCoverageMaskIgnoresEmptyAndReversedSubrows() {
+    using namespace m64plus::n64;
+    const std::array<std::int32_t, 4> left{{
+        5, 7, INT32_MIN, 12
+    }};
+    const std::array<std::int32_t, 4> right{{
+        5, 6, INT32_MAX, 11
+    }};
+    require(RdpCoverage::computeMask(left, right, 0) == 0x0AU,
+            "empty and reversed subrows are ignored while a valid subrow keeps its hardware sample bits");
+
+    const std::array<std::int32_t, 4> fullLeft{{
+        INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN
+    }};
+    const std::array<std::int32_t, 4> fullRight{{
+        INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX
+    }};
+    require(RdpCoverage::computeMask(fullLeft, fullRight, INT32_MIN) == 0U &&
+            RdpCoverage::computeMask(fullLeft, fullRight, INT32_MAX) == 0U,
+            "extreme signed pixel coordinates do not wrap into the 32-bit span interval");
+}
+
 void testRdpCoverageSpanCrossesAdjacentPixelBoundaries() {
     using namespace m64plus::n64;
     // One span crosses the -1/0 and 0/1 pixel boundaries. The right edge
@@ -7616,6 +7638,7 @@ int main() {
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
     testRdpCoverageSpanCrossesAdjacentPixelBoundaries();
+    testRdpCoverageMaskIgnoresEmptyAndReversedSubrows();
     testRdpCoverageSamplesTranslateAcrossNegativeAndPositivePixels();
     testRdpCoverageMaskGenerationRoundTripsAllMasks();
     testRdpCoverageDecodeIsConsistentForEveryMask();
