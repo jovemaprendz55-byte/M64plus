@@ -532,6 +532,15 @@ void testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels() {
     require(left == std::array<std::int32_t, 4>{{24, 26, 28, 30}} &&
             right == std::array<std::int32_t, 4>{{48, 48, 48, 48}},
             "lower minor edge preserves its subpixel slope on subsequent rows");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 2, 20, 44, left, right),
+            "coverage edge walk accepts a row clipped by the scissor rectangle");
+    require(left == std::array<std::int32_t, 4>{{20, 20, 20, 22}} &&
+            right == std::array<std::int32_t, 4>{{44, 44, 44, 44}},
+            "scissor clipping clamps each subpixel edge without flattening the lower slope");
+    require(RdpCoverage::computeMask(left, right, 2) != 0U,
+            "scissored triangle retains covered samples inside the clipped span");
+
     require(!RdpCoverage::computeTriangleRowEdges(edge, 4, 0, 64, left, right),
             "coverage edge walk excludes the low-Y boundary");
 }
