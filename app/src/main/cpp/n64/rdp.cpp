@@ -186,7 +186,8 @@ std::int32_t signExtend14(std::uint16_t value) noexcept {
 
 std::array<std::uint8_t, 4> interpolateShadeImpl(
     const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
-    std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept {
+    std::int32_t y, std::int32_t yBase, std::int32_t x,
+    const RdpCoverageInfo* coverage) noexcept {
     // Native-resolution form of ParaLLEl-RDP's full-coverage interpolation:
     // dRGBA/dE advances one pixel row along the major edge, and dRGBA/dX
     // advances one pixel column across the span. Subscanline Y coordinates
@@ -218,16 +219,34 @@ std::array<std::uint8_t, 4> interpolateShadeImpl(
         // Use mathematical floor to preserve the RDP's arithmetic-shift behavior portably.
         const std::int32_t shifted = static_cast<std::int32_t>(
             floorDivide(value, 1 << 14U));
-        const std::int32_t signed16 = ((shifted & 0xFFFF) >= 0x8000)
-            ? (shifted & 0xFFFF) - 0x10000 : (shifted & 0xFFFF);
-        const std::uint16_t shifted2Bits = static_cast<std::uint16_t>(
-            static_cast<std::uint32_t>(signed16) << 2U);
-        const std::int32_t signedShifted2 =
-            (shifted2Bits & 0x8000U) != 0U
-                ? static_cast<std::int32_t>(shifted2Bits) - 0x10000
-                : static_cast<std::int32_t>(shifted2Bits);
-        const std::int32_t snapped = static_cast<std::int32_t>(
-            floorDivide(signedShifted2, 16));
+        std::int32_t snapped = 0;
+        if (coverage == nullptr || coverage->coverage == 8U) {
+            const std::int32_t signed16 = ((shifted & 0xFFFF) >= 0x8000)
+                ? (shifted & 0xFFFF) - 0x10000 : (shifted & 0xFFFF);
+            const std::uint16_t shifted2Bits = static_cast<std::uint16_t>(
+                static_cast<std::uint32_t>(signed16) << 2U);
+            const std::int32_t signedShifted2 =
+                (shifted2Bits & 0x8000U) != 0U
+                    ? static_cast<std::int32_t>(shifted2Bits) - 0x10000
+                    : static_cast<std::int32_t>(shifted2Bits);
+            snapped = static_cast<std::int32_t>(floorDivide(signedShifted2, 16));
+        } else if (coverage->coverage != 0U) {
+            const auto signExtend13 = [](std::int64_t input) noexcept {
+                const std::int32_t bits = static_cast<std::int32_t>(input) & 0x1FFF;
+                return bits >= 0x1000 ? bits - 0x2000 : bits;
+            };
+            // Angrylion's spans_cdr and spans_drdy are signed 13-bit
+            // derivatives in the same 1/4-subpixel offset domain as decodeMask.
+            const std::int32_t dx = signExtend13(floorDivide(
+                shade.drgbaDxFixed[channel] & ~0x1F, 1 << 14U));
+            const std::int32_t dy = signExtend13(floorDivide(
+                shade.drgbaDyFixed[channel], 1 << 14U));
+            const std::int64_t summand =
+                static_cast<std::int64_t>(coverage->offsetX) * dx +
+                static_cast<std::int64_t>(coverage->offsetY) * dy;
+            snapped = static_cast<std::int32_t>(floorDivide(
+                static_cast<std::int64_t>(shifted) * 4 + summand, 16));
+        }
         result[channel] = static_cast<std::uint8_t>(
             std::clamp(sext9(snapped - 0x80) + 0x80, 0, 0xFF));
     }
@@ -999,7 +1018,14 @@ bool RdpCoverage::computeTriangleRowEdges(
 std::array<std::uint8_t, 4> RdpShadeInterpolator::interpolate(
     const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
     std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept {
-    return interpolateShadeImpl(shade, majorX, y, yBase, x);
+    return interpolateShadeImpl(shade, majorX, y, yBase, x, nullptr);
+}
+
+std::array<std::uint8_t, 4> RdpShadeInterpolator::interpolateCovered(
+    const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
+    std::int32_t y, std::int32_t yBase, std::int32_t x,
+    const RdpCoverageInfo& coverage) noexcept {
+    return interpolateShadeImpl(shade, majorX, y, yBase, x, &coverage);
 }
 
 
