@@ -477,6 +477,43 @@ void testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup() {
             "major-edge origin is based on Y rounded down to the containing pixel row");
 }
 
+void testRdpEdgeHelpersHandleExtremeSubpixelYWithoutOverflow() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.yHigh = 0U;
+    edge.yMiddle = 4U;
+    edge.yLow = 8U;
+    edge.xHigh = 11;
+    edge.dxHighDy = INT32_MAX;
+    const std::int64_t positiveMajor =
+        11LL + static_cast<std::int64_t>(INT32_MAX) * INT32_MAX;
+    require(RdpCoverage::majorEdgeX(edge, INT32_MAX) == positiveMajor,
+            "major edge widens subpixel Y before subtracting its origin");
+
+    edge.xHigh = INT32_MIN;
+    edge.dxHighDy = INT32_MIN;
+    const std::int64_t negativeMajor =
+        static_cast<std::int64_t>(INT32_MIN) +
+        static_cast<std::int64_t>(INT32_MIN) * INT32_MIN;
+    require(RdpCoverage::majorEdgeX(edge, INT32_MIN) == negativeMajor,
+            "major edge handles the minimum subpixel Y without signed overflow");
+
+    edge.xMiddle = INT32_MIN;
+    edge.dxMiddleDy = INT32_MIN;
+    const std::int64_t upperMinor =
+        static_cast<std::int64_t>(INT32_MIN) +
+        static_cast<std::int64_t>(INT32_MIN) * INT32_MIN;
+    require(RdpCoverage::minorEdgeX(edge, INT32_MIN) == upperMinor,
+            "upper minor edge widens subpixel Y before subtracting its origin");
+
+    edge.xLeft = 13;
+    edge.dxLeftDy = INT32_MAX;
+    const std::int64_t lowerMinor =
+        13LL + (static_cast<std::int64_t>(INT32_MAX) - 4) * INT32_MAX;
+    require(RdpCoverage::minorEdgeX(edge, INT32_MAX) == lowerMinor,
+            "lower minor edge handles the maximum subpixel Y without signed overflow");
+}
+
 void testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup() {
     using namespace m64plus::n64;
     RdpTriangleEdgeState edge{};
@@ -7690,6 +7727,7 @@ int main() {
     testRdpCoverageDecodeIsConsistentForEveryMask();
     testRdpCoverageMapsEveryDiamondSampleToHardwareBit();
     testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup();
+    testRdpEdgeHelpersHandleExtremeSubpixelYWithoutOverflow();
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
     testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels();
     testRdpCoverageFlippedEdgesSwitchAtMiddleY();
