@@ -7350,6 +7350,36 @@ void testRdpCoverageDecodesMaskDerivatives() {
             "sparse mask counts samples and selects first covered offset in scan order");
 }
 
+void testRdpCoverageDecodeIsConsistentForEveryMask() {
+    using namespace m64plus::n64;
+    constexpr std::array<std::uint8_t, 8> bitOrder{{7U, 5U, 6U, 4U, 3U, 1U, 2U, 0U}};
+    constexpr std::array<std::uint8_t, 8> xOffset{{0U, 2U, 1U, 3U, 0U, 2U, 1U, 3U}};
+    constexpr std::array<std::uint8_t, 8> yOffset{{0U, 0U, 1U, 1U, 2U, 2U, 3U, 3U}};
+
+    for (std::uint32_t raw = 0U; raw <= 0xFFU; ++raw) {
+        const auto mask = static_cast<std::uint8_t>(raw);
+        const RdpCoverageInfo decoded = RdpCoverage::decodeMask(mask);
+        std::uint8_t expectedCount = 0U;
+        std::uint8_t expectedX = 0U;
+        std::uint8_t expectedY = 0U;
+        bool foundFirst = false;
+        for (std::size_t sample = 0; sample < bitOrder.size(); ++sample) {
+            if ((mask & (1U << bitOrder[sample])) == 0U) continue;
+            ++expectedCount;
+            if (!foundFirst) {
+                expectedX = xOffset[sample];
+                expectedY = yOffset[sample];
+                foundFirst = true;
+            }
+        }
+        require(decoded.coverage == expectedCount &&
+                decoded.coverageBit == static_cast<std::uint8_t>((mask >> 7U) & 1U),
+                "coverage decode reports the exact sample count and top coverage bit for every mask");
+        require(decoded.offsetX == expectedX && decoded.offsetY == expectedY,
+                "coverage decode selects the first covered diamond sample for every mask");
+    }
+}
+
 void testRdpCoverageMapsEveryDiamondSampleToHardwareBit() {
     using namespace m64plus::n64;
     constexpr std::array<std::array<std::uint8_t, 2>, 4> expectedBits{{
@@ -7400,6 +7430,7 @@ int main() {
     testRdpCoverageQuantizesWithStickyFractionBit();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
+    testRdpCoverageDecodeIsConsistentForEveryMask();
     testRdpCoverageMapsEveryDiamondSampleToHardwareBit();
     testRdpMajorEdgeUsesSharedFixedPointSubscanlineSetup();
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
