@@ -454,6 +454,16 @@ void testRdpCoverageQuantizesWithStickyFractionBit() {
             "coverage X quantization uses floor and sticky-bit behavior for negative edges");
 }
 
+void testRdpCoverageEdgePixelClampsExtremeCoordinates() {
+    using namespace m64plus::n64;
+    require(RdpCoverage::clampEdgePixel(INT64_MAX) == INT32_MAX,
+            "RDP edge pixel conversion clamps positive overflow");
+    require(RdpCoverage::clampEdgePixel(INT64_MIN) == INT32_MIN,
+            "RDP edge pixel conversion clamps negative overflow");
+    require(RdpCoverage::clampEdgePixel(123456789LL) == 123456789,
+            "RDP edge pixel conversion preserves in-range coordinates");
+}
+
 void testRdpCoverageQuantizationSaturatesExtremeCoordinates() {
     using namespace m64plus::n64;
     require(RdpCoverage::quantizeX(INT64_MAX) == INT32_MAX,
@@ -7727,6 +7737,7 @@ int main() {
     testRdpCombinerFixedPointMathAndClamp();
     testRdpCoverageQuantizesWithStickyFractionBit();
     testRdpCoverageQuantizationSaturatesExtremeCoordinates();
+    testRdpCoverageEdgePixelClampsExtremeCoordinates();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
     testRdpCoverageSpanCrossesAdjacentPixelBoundaries();
