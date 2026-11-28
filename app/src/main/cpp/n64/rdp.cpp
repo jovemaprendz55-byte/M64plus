@@ -997,8 +997,14 @@ bool RdpCoverage::computeTriangleRowEdges(
     const bool flip = !edge.leftMajor;
     bool any = false;
     for (std::int32_t sub = 0; sub < 4; ++sub) {
-        const std::int32_t y = pixelRow * 4 + sub;
-        if (y < yh || y >= yl) continue;
+        // Pixel rows are caller-provided 32-bit values. Scale in 64 bits so
+        // extreme coordinates cannot overflow before triangle-range clipping.
+        const std::int64_t yWide =
+            static_cast<std::int64_t>(pixelRow) * 4 + sub;
+        if (yWide < yh || yWide >= yl) continue;
+        // The triangle Y interval is signed 14-bit, so a surviving row is
+        // guaranteed to fit in int32_t before edge evaluation.
+        const std::int32_t y = static_cast<std::int32_t>(yWide);
         const std::int64_t major = RdpCoverage::majorEdgeX(edge, y);
         const std::int64_t minor = RdpCoverage::minorEdgeX(edge, y);
         const std::int64_t rawLeft = flip ? major : minor;
