@@ -917,7 +917,7 @@ std::int64_t RdpCoverage::majorEdgeX(
     const std::int64_t offset = edge.doOffset
         ? static_cast<std::int64_t>(edge.dxHighDy) * 3 : 0;
     return static_cast<std::int64_t>(edge.xHigh) + offset +
-        static_cast<std::int64_t>(subpixelY - yhBase) * edge.dxHighDy;
+        (static_cast<std::int64_t>(subpixelY) - yhBase) * edge.dxHighDy;
 }
 
 std::int64_t RdpCoverage::minorEdgeX(
@@ -930,10 +930,10 @@ std::int64_t RdpCoverage::minorEdgeX(
         const std::int32_t yhBase =
             static_cast<std::int32_t>(floorDivide(yh, 4) * 4);
         return static_cast<std::int64_t>(edge.xMiddle) +
-            static_cast<std::int64_t>(subpixelY - yhBase) * edge.dxMiddleDy;
+            (static_cast<std::int64_t>(subpixelY) - yhBase) * edge.dxMiddleDy;
     }
     return static_cast<std::int64_t>(edge.xLeft) +
-        static_cast<std::int64_t>(subpixelY - middle) * edge.dxLeftDy;
+        (static_cast<std::int64_t>(subpixelY) - middle) * edge.dxLeftDy;
 }
 
 std::uint8_t RdpCoverage::computeMask(
