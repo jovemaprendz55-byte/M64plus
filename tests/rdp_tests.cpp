@@ -7494,6 +7494,26 @@ void testRdpCoverageRejectsEmptyScissorAndClearsEdges() {
             "reversed scissor rejection also clears stale output edges");
 }
 
+void testRdpCoverageClampsBothEdgesToScissorAcrossAllSubrows() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.yHigh = 0U;
+    edge.yMiddle = 4U;
+    edge.yLow = 8U;
+    edge.xHigh = 8 << 16;
+    edge.xMiddle = -(2 << 16);
+    edge.xLeft = -(2 << 16);
+
+    std::array<std::int32_t, 4> left{};
+    std::array<std::int32_t, 4> right{};
+    require(RdpCoverage::computeTriangleRowEdges(edge, 0, 0, 32, left, right),
+            "coverage edge walk accepts a triangle crossing both scissor boundaries");
+    require(left == std::array<std::int32_t, 4>{{0, 0, 0, 0}} &&
+            right == std::array<std::int32_t, 4>{{32, 32, 32, 32}},
+            "both triangle edges clamp to the scissor interval on every active subrow");
+}
+
 void testRdpCoverageWalksAcrossNegativeYIntoPositiveRows() {
     using namespace m64plus::n64;
     RdpTriangleEdgeState edge{};
@@ -7563,6 +7583,7 @@ int main() {
     testRdpCoverageFlippedEdgesSwitchAtMiddleY();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpCoverageRejectsEmptyScissorAndClearsEdges();
+    testRdpCoverageClampsBothEdgesToScissorAcrossAllSubrows();
     testRdpCoverageWalksAcrossNegativeYIntoPositiveRows();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
