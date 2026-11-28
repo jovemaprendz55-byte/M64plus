@@ -1046,17 +1046,34 @@ std::array<std::int32_t, 4> RdpShadeInterpolator::adjustTriangleRowStart(
     const bool flip = !edge.leftMajor;
     const bool signDxHighDy = edge.dxHighDy < 0;
     const std::int32_t loadSubpixel = (signDxHighDy != flip) ? 0 : 3;
-    const std::int64_t loadEdgeX = RdpCoverage::majorEdgeX(
-        edge, pixelRow * 4 + loadSubpixel);
+    // Only bits 8..15 of the edge X value are consumed below. Compute
+    // those bits with unsigned modular arithmetic so extreme caller-provided
+    // rows cannot overflow the signed pixelRow * 4 expression or its product
+    // with the edge slope.
+    const std::int64_t loadY =
+        static_cast<std::int64_t>(pixelRow) * 4 + loadSubpixel;
+    const std::int32_t yHighBase =
+        static_cast<std::int32_t>(floorDivide(yHigh, 4) * 4);
+    const std::uint64_t edgeOffset = edge.doOffset
+        ? static_cast<std::uint64_t>(
+              static_cast<std::int64_t>(edge.dxHighDy) * 3)
+        : 0U;
+    const std::uint64_t edgeAdvance =
+        static_cast<std::uint64_t>(loadY - yHighBase) *
+        static_cast<std::uint64_t>(static_cast<std::int64_t>(edge.dxHighDy));
+    const std::uint64_t loadEdgeXBits =
+        static_cast<std::uint64_t>(static_cast<std::int64_t>(edge.xHigh)) +
+        edgeOffset + edgeAdvance;
     const std::uint32_t xFraction =
-        static_cast<std::uint32_t>(loadEdgeX) >> 8U & 0xFFU;
+        static_cast<std::uint32_t>(loadEdgeXBits >> 8U) & 0xFFU;
 
     std::array<std::int32_t, 4> result{};
     for (std::size_t channel = 0; channel < result.size(); ++channel) {
         const std::int32_t scan = wrap32(
             static_cast<std::uint32_t>(shade.rgbaFixed[channel]) +
             static_cast<std::uint32_t>(shade.drgbaDeFixed[channel]) *
-                static_cast<std::uint32_t>(pixelRow - baseRow));
+                static_cast<std::uint32_t>(
+                    static_cast<std::int64_t>(pixelRow) - baseRow));
         std::int64_t rowCorrection = 0;
         std::int64_t xCorrection = 0;
         if (edge.doOffset) {
