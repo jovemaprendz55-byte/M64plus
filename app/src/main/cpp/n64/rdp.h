@@ -235,6 +235,12 @@ public:
         const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
         std::int32_t y, std::int32_t yBase, std::int32_t x,
         const RdpCoverageInfo& coverage) noexcept;
+    // Computes the RDP's per-row primitive-shade start adjustment, including
+    // DO_OFFSET and the fractional major-edge X position. Returns signed 16.16
+    // channel accumulators before pixel-span interpolation.
+    static std::array<std::int32_t, 4> adjustTriangleRowStart(
+        const RdpTriangleShadeCoefficients& shade,
+        const RdpTriangleEdgeState& edge, std::int32_t pixelRow) noexcept;
 };
 
 struct RdpCommandPacket final {
