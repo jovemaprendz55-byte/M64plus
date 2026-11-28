@@ -582,6 +582,16 @@ void testRdpCoverageFlippedEdgesSwitchAtMiddleY() {
     require(RdpCoverage::computeMask(left, right, 6) == 0U,
             "flipped negative slope excludes samples beyond its right boundary");
 
+    edge.dxHighDy = 1 << 14; // +1/4 pixel per quarter-pixel subrow.
+    edge.doOffset = true;
+    require(RdpCoverage::computeTriangleRowEdges(edge, 2, 0, 64, left, right),
+            "flipped coverage accepts a middle-Y row with DO_OFFSET enabled");
+    require(left == std::array<std::int32_t, 4>{{22, 24, 26, 28}} &&
+            right == std::array<std::int32_t, 4>{{48, 46, 44, 42}},
+            "coverage edge walk applies the three-subpixel DO_OFFSET before each major-edge sample");
+
+    edge.dxHighDy = 0;
+    edge.doOffset = false;
     require(RdpCoverage::computeTriangleRowEdges(edge, 3, 0, 64, left, right),
             "flipped coverage accepts the final row before low Y");
     require(left == std::array<std::int32_t, 4>{{16, 16, 16, 16}} &&
