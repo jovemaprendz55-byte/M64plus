@@ -543,6 +543,9 @@ void testRdpCoverageEdgesSwitchAtMiddleYWithoutLosingSubpixels() {
 
     require(!RdpCoverage::computeTriangleRowEdges(edge, 4, 0, 64, left, right),
             "coverage edge walk excludes the low-Y boundary");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "rejected coverage rows clear all output subrows instead of retaining stale edges");
 }
 
 void testRdpCoverageFlippedEdgesSwitchAtMiddleY() {
