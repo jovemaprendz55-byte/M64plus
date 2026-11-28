@@ -586,10 +586,10 @@ void testCoveredShadeFeedsRdpCombinerEvaluation() {
     state.hasCombine = true;
     state.hasOtherModes = true;
     state.otherModes.cycleType = 0U;
-    state.combine[0].colorA = 4U; // Shade
+    state.combine[0].colorA = 0U;
     state.combine[0].colorB = 0U;
     state.combine[0].colorC = 0U;
-    state.combine[0].colorD = 0U;
+    state.combine[0].colorD = 4U; // Shade
     state.combine[0].alphaA = 4U; // Shade alpha
     state.combine[0].alphaB = 4U;
     state.combine[0].alphaC = 0U;
