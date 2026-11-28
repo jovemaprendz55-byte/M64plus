@@ -580,6 +580,11 @@ void testRdpCoverageFlippedEdgesSwitchAtMiddleY() {
             "flipped lower minor edge continues its negative slope without swapping sides");
     require(!RdpCoverage::computeTriangleRowEdges(edge, 4, 0, 64, left, right),
             "flipped coverage excludes the low-Y boundary");
+
+    require(RdpCoverage::computeTriangleRowEdges(edge, 2, 52, 60, left, right),
+            "flipped coverage keeps valid Y subrows when the scissor is outside the triangle");
+    require(RdpCoverage::computeMask(left, right, 6) == 0U,
+            "scissor entirely beyond the flipped triangle produces no covered samples");
 }
 
 void testRdpCoverageBuildsPerSubpixelEdgesFromTriangle() {
