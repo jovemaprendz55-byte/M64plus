@@ -279,7 +279,7 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     const std::int32_t endLine = std::min(static_cast<std::int32_t>(floorDivide(static_cast<std::int64_t>(yl) - 1, 4)), scissorBottom - 1);
     if (endLine < startLine) return false;
     const std::int32_t width = static_cast<std::int32_t>(image.width);
-    const std::int32_t maxX = std::min(scissorRight, width - 1);
+    const std::int32_t maxX = std::min(scissorRight - 1, width - 1);
     const std::uint32_t bytesPerPixel = image.size == 2U ? 2U : 4U;
     const std::uint64_t memorySize = bus.rdram().size();
     const bool flip = !edge.leftMajor;
