@@ -454,6 +454,25 @@ void testRdpCoverageQuantizesWithStickyFractionBit() {
             "coverage X quantization uses floor and sticky-bit behavior for negative edges");
 }
 
+void testRdpCoverageRejectsReversedNegativePixelSpan() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.yHigh = 0U;
+    edge.yMiddle = 0U;
+    edge.yLow = 4U;
+    edge.xHigh = -8193;
+    edge.xMiddle = 0;
+    edge.xLeft = 0;
+    edge.leftMajor = true;
+    std::array<std::int32_t, 4> left{};
+    std::array<std::int32_t, 4> right{};
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 0, -8, 8, left, right),
+            "coverage rejects a reversed span across negative and zero pixel coordinates");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "reversed negative span leaves all output edges cleared");
+}
+
 void testRdpCoverageEdgePixelClampsExtremeCoordinates() {
     using namespace m64plus::n64;
     require(RdpCoverage::clampEdgePixel(INT64_MAX) == INT32_MAX,
@@ -7737,6 +7756,7 @@ int main() {
     testRdpCombinerFixedPointMathAndClamp();
     testRdpCoverageQuantizesWithStickyFractionBit();
     testRdpCoverageQuantizationSaturatesExtremeCoordinates();
+    testRdpCoverageRejectsReversedNegativePixelSpan();
     testRdpCoverageEdgePixelClampsExtremeCoordinates();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
