@@ -1026,7 +1026,7 @@ bool RdpCoverage::computeTriangleRowEdges(
             quantizeCoverageX(rawLeft), scissorLeftS3, scissorRightS3);
         const std::int32_t right = std::clamp(
             quantizeCoverageX(rawRight), scissorLeftS3, scissorRightS3);
-        if ((left >> 1) > (right >> 1)) continue;
+        if (floorDivide(left, 2) > floorDivide(right, 2)) continue;
         leftS3[static_cast<std::size_t>(sub)] = left;
         rightS3[static_cast<std::size_t>(sub)] = right;
         any = true;
