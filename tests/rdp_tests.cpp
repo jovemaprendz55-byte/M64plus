@@ -7350,6 +7350,20 @@ void testRdpCoverageDecodesMaskDerivatives() {
             "sparse mask counts samples and selects first covered offset in scan order");
 }
 
+void testRdpCoverageSpanCrossesAdjacentPixelBoundaries() {
+    using namespace m64plus::n64;
+    // One span crosses the -1/0 and 0/1 pixel boundaries. The right edge
+    // is exclusive, so each pixel must receive only its own covered samples.
+    const std::array<std::int32_t, 4> left{{-4, -4, -4, -4}};
+    const std::array<std::int32_t, 4> right{{12, 12, 12, 12}};
+    require(RdpCoverage::computeMask(left, right, -1) == 0x33U,
+            "coverage span crossing the negative pixel boundary keeps only its two in-range samples");
+    require(RdpCoverage::computeMask(left, right, 0) == 0xFFU,
+            "coverage span crossing the origin covers every sample in the center pixel");
+    require(RdpCoverage::computeMask(left, right, 1) == 0xCCU,
+            "coverage span crossing the positive pixel boundary excludes samples at its right edge");
+}
+
 void testRdpCoverageSamplesTranslateAcrossNegativeAndPositivePixels() {
     using namespace m64plus::n64;
     constexpr std::array<std::array<std::int32_t, 2>, 4> sampleOffsets{{
@@ -7601,6 +7615,7 @@ int main() {
     testRdpCoverageQuantizesWithStickyFractionBit();
     testRdpCoverageComputesEightDiamondSamples();
     testRdpCoverageDecodesMaskDerivatives();
+    testRdpCoverageSpanCrossesAdjacentPixelBoundaries();
     testRdpCoverageSamplesTranslateAcrossNegativeAndPositivePixels();
     testRdpCoverageMaskGenerationRoundTripsAllMasks();
     testRdpCoverageDecodeIsConsistentForEveryMask();
