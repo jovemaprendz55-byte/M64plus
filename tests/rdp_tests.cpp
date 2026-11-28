@@ -580,6 +580,40 @@ void testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection() {
             "subpixel correction floors negative derivative contributions");
 }
 
+void testCoveredShadeFeedsRdpCombinerEvaluation() {
+    using namespace m64plus::n64;
+    RdpSyncState state{};
+    state.hasCombine = true;
+    state.hasOtherModes = true;
+    state.otherModes.cycleType = 0U;
+    state.combine[0].colorA = 4U; // Shade
+    state.combine[0].colorB = 0U;
+    state.combine[0].colorC = 0U;
+    state.combine[0].colorD = 0U;
+    state.combine[0].alphaA = 4U; // Shade alpha
+    state.combine[0].alphaB = 4U;
+    state.combine[0].alphaC = 0U;
+    state.combine[0].alphaD = 4U;
+
+    RdpTriangleCommand triangle{};
+    triangle.layout.hasShade = true;
+    triangle.shade.rgbaFixed = {{100 * 65536, 120 * 65536,
+                                  200 * 65536, 255 * 65536}};
+    triangle.shade.drgbaDxFixed = {{4 * 65536, 0, 0, 0}};
+    triangle.shade.drgbaDyFixed = {{8 * 65536, 0, 0, 0}};
+    const RdpCoverageInfo partial{3U, 0U, 1U, 2U};
+    RdpCombinerColor output{};
+    require(evaluateRdpTriangleShadePixelCovered(
+                state, triangle, 0, 0, 0, 0, partial, output),
+            "coverage-corrected shade is accepted by the triangle combiner path");
+    require(output.channel[0] == 105U,
+            "combiner receives the subpixel-corrected red channel");
+    const RdpCoverageInfo empty{};
+    require(!evaluateRdpTriangleShadePixelCovered(
+                state, triangle, 0, 0, 0, 0, empty, output),
+            "zero-coverage pixels are rejected before combiner evaluation");
+}
+
 void testRdpShadeInterpolatorUsesEdgeAndPixelGradients() {
     using namespace m64plus::n64;
     RdpTriangleShadeCoefficients shade{};
@@ -7185,6 +7219,7 @@ int main() {
     testRdpMinorEdgeSharesMiddleAndLowerEdgeSetup();
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpShadeInterpolatorAppliesCoverageSubpixelCorrection();
+    testCoveredShadeFeedsRdpCombinerEvaluation();
     testRdpShadeInterpolatorUsesEdgeAndPixelGradients();
     testRdpShadeInterpolatorUsesFloorForNegativeMajorEdge();
     testRdpShadeInterpolatorHandlesNegativeGradients();
