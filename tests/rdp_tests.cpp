@@ -7690,6 +7690,7 @@ int main() {
     testRdpShadeInterpolatorUsesEdgeAndPixelGradients();
     testRdpShadeInterpolatorUsesFloorForNegativeMajorEdge();
     testRdpShadeInterpolatorHandlesNegativeGradients();
+    testRdpShadeInterpolatorHandlesExtremeCoordinateDeltas();
     testRdpShadeInterpolatorSnapsDxAndClampsChannels();
     testInterpolatedShadeFeedsRdpCombinerCycle();
     testRdpShadeInterpolatorWrapsAtSignedSixteenBitStage();
