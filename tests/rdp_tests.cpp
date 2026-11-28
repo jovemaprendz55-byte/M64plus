@@ -7494,6 +7494,34 @@ void testRdpCoverageRejectsEmptyScissorAndClearsEdges() {
             "reversed scissor rejection also clears stale output edges");
 }
 
+void testRdpCoverageRejectsRowsOutsideTriangleAndClearsEdges() {
+    using namespace m64plus::n64;
+    RdpTriangleEdgeState edge{};
+    edge.leftMajor = true;
+    edge.yHigh = 4U;
+    edge.yMiddle = 8U;
+    edge.yLow = 12U;
+    edge.xHigh = 2 << 16;
+    edge.xMiddle = 4 << 16;
+    edge.xLeft = 6 << 16;
+
+    std::array<std::int32_t, 4> left{{1, 2, 3, 4}};
+    std::array<std::int32_t, 4> right{{5, 6, 7, 8}};
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 0, 0, 64, left, right),
+            "coverage edge walk rejects a row entirely above the triangle");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "row above triangle clears all output subrows");
+
+    left.fill(1);
+    right.fill(2);
+    require(!RdpCoverage::computeTriangleRowEdges(edge, 3, 0, 64, left, right),
+            "coverage edge walk rejects a row at the exclusive low-Y boundary");
+    require(left == std::array<std::int32_t, 4>{{INT32_MAX, INT32_MAX, INT32_MAX, INT32_MAX}} &&
+            right == std::array<std::int32_t, 4>{{INT32_MIN, INT32_MIN, INT32_MIN, INT32_MIN}},
+            "exclusive low-Y rejection clears all output subrows");
+}
+
 void testRdpCoverageClampsBothEdgesToScissorAcrossAllSubrows() {
     using namespace m64plus::n64;
     RdpTriangleEdgeState edge{};
@@ -7584,6 +7612,7 @@ int main() {
     testRdpCoverageBuildsPerSubpixelEdgesFromTriangle();
     testRdpCoverageRejectsEmptyScissorAndClearsEdges();
     testRdpCoverageClampsBothEdgesToScissorAcrossAllSubrows();
+    testRdpCoverageRejectsRowsOutsideTriangleAndClearsEdges();
     testRdpCoverageWalksAcrossNegativeYIntoPositiveRows();
     testRdpTriangleRowStartAppliesDoOffsetCorrection();
     testRdpTriangleRowStartHandlesNegativeGradientsAndFractionLimits();
