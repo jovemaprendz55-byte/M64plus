@@ -299,8 +299,10 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
             // three subpixel steps along dXh/dY before per-subscanline motion.
             const std::int64_t major = RdpCoverage::majorEdgeX(edge, y);
             const std::int64_t minor = RdpCoverage::minorEdgeX(edge, y);
-            const std::int32_t majorPixel = static_cast<std::int32_t>(floorDivide(major, 65536));
-            const std::int32_t minorPixel = static_cast<std::int32_t>(floorDivide(minor, 65536));
+            const std::int32_t majorPixel = RdpCoverage::clampEdgePixel(
+                floorDivide(major, 65536));
+            const std::int32_t minorPixel = RdpCoverage::clampEdgePixel(
+                floorDivide(minor, 65536));
             const std::int32_t candidateLeft = flip ? majorPixel : minorPixel;
             const std::int32_t candidateRight = flip ? minorPixel : majorPixel;
             if (candidateLeft > candidateRight) continue;
@@ -913,6 +915,12 @@ static std::int32_t quantizeCoverageX(std::int64_t x16_16) noexcept {
 
 std::int32_t RdpCoverage::quantizeX(std::int64_t x16_16) noexcept {
     return quantizeCoverageX(x16_16);
+}
+
+std::int32_t RdpCoverage::clampEdgePixel(std::int64_t pixel) noexcept {
+    return static_cast<std::int32_t>(std::clamp(
+        pixel, static_cast<std::int64_t>(INT32_MIN),
+        static_cast<std::int64_t>(INT32_MAX)));
 }
 
 std::int64_t RdpCoverage::majorEdgeX(
