@@ -3096,6 +3096,37 @@ void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
 }
 
 
+
+void testHleBootUsesTlbForKusegInstructionFetch() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    std::vector<std::uint8_t> rom(0x1010U, 0U);
+    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
+    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
+    // LUI/ORI t0=0x70000510; JR t0; NOP delay slot.
+    const std::uint32_t program[] = {
+        0x3C087000U, 0x35080510U, 0x01000008U, 0x00000000U
+    };
+    for (std::size_t i = 0; i < 4U; ++i) {
+        const std::uint32_t word = program[i];
+        const std::size_t offset = 0x1000U + i * 4U;
+        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
+        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(word);
+    }
+    require(machine.bus().loadCartridge(rom.data(), rom.size()),
+            "load cartridge with a jump into kuseg");
+    require(machine.bootCartridgeHle(), "boot cartridge before kuseg TLB test");
+    machine.runCpuInstructions(8U);
+    const std::uint64_t cause = machine.cpu().cp0().read(Cp0::kCause);
+    require(((cause >> 2U) & 0x1FULL) == 2U,
+            "unmapped kuseg instruction fetch raises TLB load/refill, not bus error");
+    require(machine.cpu().cp0().read(Cp0::kBadVAddr) == 0x70000510U,
+            "kuseg TLB refill records the requested virtual address");
+}
+
+
 void testHleBootRejectsEntryOverlappingBootParameters() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1010U, 0U);
@@ -4640,6 +4671,7 @@ int main() {
     testCpuRunnerHonorsInstructionBudgetAndStopsAtBudget();
     testCpuRunnerStopsWhenInstructionRaisesException();
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
+    testHleBootUsesTlbForKusegInstructionFetch();
     testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
