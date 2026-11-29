@@ -922,6 +922,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 11U] = static_cast<jlong>(instruction.sp);
         values[offset + 12U] = static_cast<jlong>(instruction.ra);
         values[offset + 13U] = static_cast<jlong>(instruction.a1);
+        values[offset + 9U] = static_cast<jlong>(instruction.t2);
+        values[offset + 10U] = static_cast<jlong>(instruction.t8);
+        values[offset + 11U] = static_cast<jlong>(instruction.sp);
+        values[offset + 12U] = static_cast<jlong>(instruction.ra);
+        values[offset + 13U] = static_cast<jlong>(instruction.a1);
     }
     // Compare the two TLB page-table words with the original cartridge bytes.
     // This does not modify emulated memory or alter TLB validity.
