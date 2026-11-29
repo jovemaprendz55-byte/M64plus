@@ -1037,7 +1037,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     std::uint32_t observed = 0;
                     if (memory.read32(watched, observed))
                         recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
-                                          storeAddress, observed);
+                                          storeAddress, observed, rs, rt, a, b);
                 }
             }
         }
