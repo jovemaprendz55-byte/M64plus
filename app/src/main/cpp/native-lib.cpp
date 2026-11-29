@@ -804,7 +804,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kTlbEntryValues = 7;
     constexpr jsize kTlbHistoryOffset = kBaseValues +
             static_cast<jsize>(m64plus::n64::Tlb::kEntryCount) * kTlbEntryValues;
-    constexpr jsize kTlbHistoryEntryValues = 7;
+    constexpr jsize kTlbHistoryEntryValues = 8;
     constexpr jsize kCp0HistoryOffset = kTlbHistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kTlbHistoryCount) *
             kTlbHistoryEntryValues;
@@ -880,6 +880,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 4U] = static_cast<jlong>(operation.entryLo1);
         values[offset + 5U] = static_cast<jlong>(operation.index);
         values[offset + 6U] = static_cast<jlong>(operation.random);
+        values[offset + 7U] = static_cast<jlong>(operation.pageMask);
     }
     const std::size_t cp0HistoryCount = m64plus::n64::MipsCpu::kCp0WriteHistoryCount;
     values[kCp0HistoryOffset] = static_cast<jlong>(cp0HistoryCount);
