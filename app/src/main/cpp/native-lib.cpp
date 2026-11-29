@@ -815,7 +815,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kDiagnosticValues = kInstructionHistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
             kInstructionHistoryEntryValues;
-    constexpr jsize kBootMemoryProbeValues = 8;
+    constexpr jsize kBootMemoryProbeValues = 18;
     constexpr jsize kMemoryWriteHistoryValues = 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 9;
     jlong values[kDiagnosticValues + kBootMemoryProbeValues +
@@ -951,6 +951,14 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     }
     machine->bus().rdram().read32(probe0, rdram0);
     machine->bus().rdram().read32(probe1, rdram1);
+    // Inspect the pointer used by the guest refill handler and nearby PTEs.
+    std::uint32_t pageTablePointer = 0;
+    machine->bus().rdram().read32(0x0005E4A4U, pageTablePointer);
+    constexpr std::uint32_t kNeighborPteAddresses[9] = {
+        0x0005DBE8U, 0x0005DBECU, 0x0005DBF8U,
+        0x0005DBFCU, 0x0005DC00U, 0x0005DC04U,
+        0x0005DC08U, 0x0005DC0CU, 0x0005DC10U
+    };
     const jsize probeBase = kDiagnosticValues;
     values[probeBase] = static_cast<jlong>(headerEntry);
     values[probeBase + 1] = static_cast<jlong>(physicalEntry);
@@ -960,6 +968,12 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[probeBase + 5] = static_cast<jlong>(rom0);
     values[probeBase + 6] = static_cast<jlong>(romOffset1);
     values[probeBase + 7] = static_cast<jlong>(rdram1 ^ (static_cast<std::uint64_t>(rom1) << 32U));
+    values[probeBase + 8] = static_cast<jlong>(pageTablePointer);
+    for (std::size_t i = 0; i < 9U; ++i) {
+        std::uint32_t word = 0;
+        machine->bus().rdram().read32(kNeighborPteAddresses[i], word);
+        values[probeBase + 9U + i] = static_cast<jlong>(word);
+    }
 
     const jsize writeBase = probeBase + kBootMemoryProbeValues;
     const std::size_t writeCount = m64plus::n64::MipsCpu::kMemoryWriteHistoryCount;
