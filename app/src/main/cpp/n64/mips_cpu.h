@@ -75,6 +75,7 @@ private:
     std::size_t cp0WriteHistorySize_ = 0;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
+    bool haltedOnException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
     std::uint32_t lastExceptionPhysicalAddress_ = 0;
     std::uint32_t lastExceptionInstruction_ = 0;
