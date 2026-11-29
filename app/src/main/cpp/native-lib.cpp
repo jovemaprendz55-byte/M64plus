@@ -803,7 +803,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kInstructionHistoryOffset = kCp0HistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kCp0WriteHistoryCount) *
             kCp0HistoryEntryValues;
-    constexpr jsize kInstructionHistoryEntryValues = 4;
+    constexpr jsize kInstructionHistoryEntryValues = 7;
     constexpr jsize kDiagnosticValues = kInstructionHistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
             kInstructionHistoryEntryValues;
@@ -893,6 +893,9 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 1U] = static_cast<jlong>(instruction.instruction);
         values[offset + 2U] = static_cast<jlong>(instruction.t0);
         values[offset + 3U] = static_cast<jlong>(instruction.t1);
+        values[offset + 4U] = static_cast<jlong>(instruction.v0);
+        values[offset + 5U] = static_cast<jlong>(instruction.v1);
+        values[offset + 6U] = static_cast<jlong>(instruction.a0);
     }
     jlongArray result = env->NewLongArray(kDiagnosticValues);
     if (result != nullptr) env->SetLongArrayRegion(result, 0, kDiagnosticValues, values);
