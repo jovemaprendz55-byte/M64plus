@@ -224,55 +224,51 @@ public final class MainActivity extends Activity {
                     pc = nativeMachineCpuPc(nativeMachineHandle);
                     exceptionInfo = nativeMachineCpuExceptionInfo(nativeMachineHandle);
                 }
+                final boolean hasException = exceptionInfo != null &&
+                        exceptionInfo.length >= 9 && exceptionInfo[3] != 0L;
+                if (hasException) {
+                    final String diagnostic = "CPU PARADA: exceção " + exceptionInfo[2]
+                            + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
+                            + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
+                            + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
+                            + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
+                            + " | Status=0x" + Long.toHexString(exceptionInfo[6])
+                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
+                            + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8])
+                            + formatCpuRegisterSnapshot(exceptionInfo);
+                    Log.e(TAG, "CPU_EXCEPTION_STOPPED; " + diagnostic);
+                    runOnUiThread(() -> {
+                        lastCpuDiagnostic = diagnostic;
+                        if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                        if (copyDiagnosticButton != null)
+                            copyDiagnosticButton.setVisibility(View.VISIBLE);
+                    });
+                    cpuExecutionRequested = false;
+                    break;
+                }
+
                 if (executed > 0) {
                     totalInstructions += executed;
-                }
-                // Keep the first exception in the diagnostic snapshot, but do not
-                // stop here: the guest OS may handle it and return with ERET.
-                if (executed > 0) {
                     long now = SystemClock.uptimeMillis();
                     if (now - lastStatusUpdate >= 500L) {
                         final long displayedTotal = totalInstructions;
                         final long displayedPc = pc;
                         runOnUiThread(() -> {
                             if (cpuStatusView != null) {
-                                String diagnostic = "CPU executando: " + displayedTotal
+                                cpuStatusView.setText("CPU executando: " + displayedTotal
                                         + " instruções | PC=0x" + Long.toHexString(displayedPc)
-                                        + " | imagem do jogo ainda não disponível";
-                                if (exceptionInfo != null && exceptionInfo.length >= 9
-                                        && exceptionInfo[3] != 0L) {
-                                    diagnostic += "\\nÚltima exceção: código=" + exceptionInfo[2]
-                                            + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
-                                            + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
-                                            + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
-                                            + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
-                                            + " | Status=0x" + Long.toHexString(exceptionInfo[6])
-                                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
-                                            + " | endereço físico da busca=0x" + Long.toHexString(exceptionInfo[8]);
-                                }
-                                cpuStatusView.setText(diagnostic);
+                                        + " | imagem do jogo ainda não disponível");
                             }
                         });
                         lastStatusUpdate = now;
                     }
                 }
+
                 if (executed <= 0) {
-                    final String diagnostic;
-                    if (exceptionInfo != null && exceptionInfo.length >= 4 && exceptionInfo[3] != 0L) {
-                        diagnostic = "CPU parou: exceção " + exceptionInfo[2]
-                                + " | PC=0x" + Long.toHexString(exceptionInfo[0])
-                                + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
-                                + " | vetor=0x" + Long.toHexString(pc);
-                        Log.e(TAG, "CPU_EXCEPTION=code=" + exceptionInfo[2]
-                                + "; faultPC=0x" + Long.toHexString(exceptionInfo[0])
-                                + "; instruction=0x" + Long.toHexString(exceptionInfo[1])
-                                + "; exceptionVectorPC=0x" + Long.toHexString(pc));
-                    } else {
-                        diagnostic = "CPU parou sem executar instrução | PC=0x"
-                                + Long.toHexString(pc);
-                        Log.w(TAG, "CPU_EXECUTION=STOPPED; no instruction executed; PC=0x"
-                                + Long.toHexString(pc));
-                    }
+                    final String diagnostic = "CPU parou sem executar instrução | PC=0x"
+                            + Long.toHexString(pc);
+                    Log.w(TAG, "CPU_EXECUTION=STOPPED; no instruction executed; PC=0x"
+                            + Long.toHexString(pc));
                     runOnUiThread(() -> {
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                     });
