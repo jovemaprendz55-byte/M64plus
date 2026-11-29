@@ -329,7 +329,7 @@ public final class MainActivity extends Activity {
         int firstTlbOperation = Math.max(0, tlbOperationCount - 8);
         out.append("\nOperações recentes da TLB (1=TLBP, 2=TLBR, 3=TLBWI, 4=TLBWR):");
         for (int i = firstTlbOperation; i < tlbOperationCount; i++) {
-            int base = tlbHistoryOffset + 1 + i * 7;
+            int base = tlbHistoryOffset + 1 + i * 8;
             if (base + 6 >= info.length) break;
             out.append("\nop=").append(info[base])
                .append(" PC=0x").append(Long.toHexString(info[base + 1]))
@@ -410,7 +410,7 @@ public final class MainActivity extends Activity {
         final int tlbEntryOffset = 50;
         final int tlbEntryValues = 7;
         final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
-        final int tlbHistoryEntryValues = 7;
+        final int tlbHistoryEntryValues = 8;
         final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * tlbHistoryEntryValues;
         final int cp0HistoryEntryValues = 5;
         final int instructionHistoryOffset = cp0HistoryOffset + 1 + 32 * cp0HistoryEntryValues;
@@ -488,7 +488,8 @@ public final class MainActivity extends Activity {
                .append(" Lo0=0x").append(Long.toHexString(info[base + 3]))
                .append(" Lo1=0x").append(Long.toHexString(info[base + 4]))
                .append(" Index=0x").append(Long.toHexString(info[base + 5]))
-               .append(" Random=0x").append(Long.toHexString(info[base + 6]));
+               .append(" Random=0x").append(Long.toHexString(info[base + 6]))
+               .append(" PageMask=0x").append(Long.toHexString(info[base + 7]));
         }
 
         int cp0Writes = (int) Math.max(0L, Math.min(32L, info[cp0HistoryOffset]));
