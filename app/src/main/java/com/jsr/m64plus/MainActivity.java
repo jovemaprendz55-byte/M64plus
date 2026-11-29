@@ -351,6 +351,30 @@ public final class MainActivity extends Activity {
                .append(" D0=").append((matchingFlags & 4L) != 0L ? 1 : 0)
                .append(" D1=").append((matchingFlags & 8L) != 0L ? 1 : 0);
         }
+
+        final int historyOffset = 50 + 32 * 6;
+        final int historyEntrySize = 7;
+        int historyCount = (int) Math.max(0L, Math.min(8L, info[historyOffset]));
+        if (historyCount == 0) {
+            out.append("\\nHistórico TLB: nenhuma operação registrada");
+        } else {
+            String[] operationNames = {"?", "TLBP", "TLBR", "TLBWI", "TLBWR"};
+            int first = Math.max(0, historyCount - 3);
+            out.append("\\nÚltimas operações TLB:");
+            for (int i = first; i < historyCount; i++) {
+                int base = historyOffset + 1 + i * historyEntrySize;
+                int operation = (int) info[base];
+                String name = operation > 0 && operation < operationNames.length
+                        ? operationNames[operation] : "TLB?";
+                out.append("\\n").append(name)
+                   .append(" PC=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" EH=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" EL0=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" EL1=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" Index=0x").append(Long.toHexString(info[base + 5]))
+                   .append(" Random=0x").append(Long.toHexString(info[base + 6]));
+            }
+        }
         return out.toString();
     }
 
