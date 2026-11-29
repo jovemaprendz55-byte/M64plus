@@ -105,10 +105,13 @@ std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexce
     while (executed < instructionBudget) {
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
-        // Exceptions can update CP0/PC while stepCpu() reports that the
-        // exception was handled. Do not mistake that for a retired instruction:
-        // stop this slice so the Android worker can report the faulting PC.
-        if (cpu_.instructionsExecuted() == countBefore) break;
+        // An exception changes CP0/PC but does not retire a guest instruction.
+        // Still consume one host step from this slice budget and continue at the
+        // architectural exception vector; the guest handler may recover (e.g. TLB refill).
+        if (cpu_.instructionsExecuted() == countBefore) {
+            ++executed;
+            continue;
+        }
         ++executed;
     }
     return executed;
