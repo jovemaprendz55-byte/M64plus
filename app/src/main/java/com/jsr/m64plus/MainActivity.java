@@ -255,12 +255,17 @@ public final class MainActivity extends Activity {
                     if (now - lastStatusUpdate >= 500L) {
                         final long displayedTotal = totalInstructions;
                         final long displayedPc = pc;
+                        final String instructionTrace = formatRecentInstructionTrace(exceptionInfo);
+                        final String diagnostic = "CPU executando: " + displayedTotal
+                                + " instruções | PC=0x" + Long.toHexString(displayedPc)
+                                + " | imagem do jogo ainda não disponível"
+                                + instructionTrace;
+                        lastCpuDiagnostic = diagnostic;
+                        Log.i(TAG, "CPU_TRACE; " + diagnostic.replace('\n', ' '));
                         runOnUiThread(() -> {
-                            if (cpuStatusView != null) {
-                                cpuStatusView.setText("CPU executando: " + displayedTotal
-                                        + " instruções | PC=0x" + Long.toHexString(displayedPc)
-                                        + " | imagem do jogo ainda não disponível");
-                            }
+                            if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                            if (copyDiagnosticButton != null)
+                                copyDiagnosticButton.setVisibility(View.VISIBLE);
                         });
                         lastStatusUpdate = now;
                     }
@@ -287,6 +292,34 @@ public final class MainActivity extends Activity {
             Log.i(TAG, "CPU_EXECUTION=EXITED");
         }, "M64plus-CPU");
         cpuExecutionThread.start();
+    }
+
+    // The normal-running screen used to show only an instruction count and a sampled PC.
+    // Include the real retired-instruction ring buffer so a stable/repeating PC can be diagnosed
+    // without asking the user to reproduce an exception.
+    private static String formatRecentInstructionTrace(long[] info) {
+        final int tlbEntryOffset = 50;
+        final int tlbEntryValues = 7;
+        final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
+        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * 7;
+        final int instructionHistoryOffset = cp0HistoryOffset + 1 + 32 * 5;
+        if (info == null || info.length <= instructionHistoryOffset) return "\\nHistórico de instruções indisponível.";
+        int count = (int) Math.max(0L, Math.min(64L, info[instructionHistoryOffset]));
+        if (count == 0) return "\\nNenhuma instrução registrada ainda.";
+        int first = Math.max(0, count - 12);
+        StringBuilder out = new StringBuilder("\\nÚltimas instruções executadas:");
+        for (int i = first; i < count; i++) {
+            int base = instructionHistoryOffset + 1 + i * 9;
+            if (base + 8 >= info.length) break;
+            out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+               .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+               .append(" t0=0x").append(Long.toHexString(info[base + 2]))
+               .append(" t1=0x").append(Long.toHexString(info[base + 3]))
+               .append(" v0=0x").append(Long.toHexString(info[base + 4]))
+               .append(" v1=0x").append(Long.toHexString(info[base + 5]))
+               .append(" a0=0x").append(Long.toHexString(info[base + 6]));
+        }
+        return out.toString();
     }
 
     private static String formatCpuRegisterSnapshot(long[] info) {
