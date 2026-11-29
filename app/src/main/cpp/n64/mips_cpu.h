@@ -20,6 +20,10 @@ struct MemoryWriteSnapshot {
     std::uint32_t virtualAddress = 0;
     std::uint32_t physicalAddress = 0;
     std::uint32_t observedWord = 0;
+    std::uint64_t baseRegister = 0;
+    std::uint64_t sourceRegister = 0;
+    std::uint64_t baseValue = 0;
+    std::uint64_t sourceValue = 0;
 };
 
 struct InstructionSnapshot {
@@ -113,7 +117,9 @@ private:
     void recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept;
     void recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
                            std::uint32_t virtualAddress, std::uint32_t physicalAddress,
-                           std::uint32_t observedWord) noexcept;
+                           std::uint32_t observedWord, unsigned baseRegister,
+                           unsigned sourceRegister, std::uint64_t baseValue,
+                           std::uint64_t sourceValue) noexcept;
     std::array<MemoryWriteSnapshot, kMemoryWriteHistoryCount> memoryWriteHistory_{};
     std::size_t memoryWriteHistoryNext_ = 0;
     std::size_t memoryWriteHistorySize_ = 0;
