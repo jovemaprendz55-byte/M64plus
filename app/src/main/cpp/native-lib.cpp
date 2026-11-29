@@ -931,7 +931,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             const std::uint64_t offset = 0x1000ULL +
                     static_cast<std::uint64_t>(probe0 - physicalEntry);
             if (offset + 4ULL <= machine->bus().cartridgeSize() &&
-                offset - 0x1000ULL < payloadSize) {
+                offset - 0x1000ULL + 4ULL <= payloadSize) {
                 romOffset0 = static_cast<std::uint32_t>(offset);
                 machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + romOffset0, rom0);
             }
