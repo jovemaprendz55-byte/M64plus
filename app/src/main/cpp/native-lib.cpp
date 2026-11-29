@@ -800,9 +800,13 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             static_cast<jsize>(m64plus::n64::MipsCpu::kTlbHistoryCount) *
             kTlbHistoryEntryValues;
     constexpr jsize kCp0HistoryEntryValues = 5;
-    constexpr jsize kDiagnosticValues = kCp0HistoryOffset + 1 +
+    constexpr jsize kInstructionHistoryOffset = kCp0HistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kCp0WriteHistoryCount) *
             kCp0HistoryEntryValues;
+    constexpr jsize kInstructionHistoryEntryValues = 4;
+    constexpr jsize kDiagnosticValues = kInstructionHistoryOffset + 1 +
+            static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
+            kInstructionHistoryEntryValues;
     jlong values[kDiagnosticValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
@@ -873,6 +877,22 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 2U] = static_cast<jlong>(write.sourceRegister);
         values[offset + 3U] = static_cast<jlong>(write.sourceValue);
         values[offset + 4U] = static_cast<jlong>(write.resultValue);
+    }
+    const std::size_t instructionHistoryCount =
+            m64plus::n64::MipsCpu::kInstructionHistoryCount;
+    values[kInstructionHistoryOffset] = static_cast<jlong>(instructionHistoryCount);
+    for (std::size_t i = 0; i < instructionHistoryCount; ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readInstruction(i, instruction)) {
+            values[kInstructionHistoryOffset] = static_cast<jlong>(i);
+            break;
+        }
+        const std::size_t offset = static_cast<std::size_t>(kInstructionHistoryOffset + 1) +
+                i * static_cast<std::size_t>(kInstructionHistoryEntryValues);
+        values[offset] = static_cast<jlong>(instruction.pc);
+        values[offset + 1U] = static_cast<jlong>(instruction.instruction);
+        values[offset + 2U] = static_cast<jlong>(instruction.t0);
+        values[offset + 3U] = static_cast<jlong>(instruction.t1);
     }
     jlongArray result = env->NewLongArray(kDiagnosticValues);
     if (result != nullptr) env->SetLongArrayRegion(result, 0, kDiagnosticValues, values);
