@@ -318,11 +318,8 @@ public final class MainActivity extends Activity {
                .append(" v0=0x").append(Long.toHexString(info[base + 4]))
                .append(" v1=0x").append(Long.toHexString(info[base + 5]))
                .append(" a0=0x").append(Long.toHexString(info[base + 6]))
-                   .append(" t2=0x").append(Long.toHexString(info[base + 9]))
-                   .append(" t8=0x").append(Long.toHexString(info[base + 10]))
-                   .append(" sp=0x").append(Long.toHexString(info[base + 11]))
-                   .append(" ra=0x").append(Long.toHexString(info[base + 12]))
-                   .append(" a1=0x").append(Long.toHexString(info[base + 13]));
+                   .append(" k0=0x").append(Long.toHexString(info[base + 7]))
+                   .append(" k1=0x").append(Long.toHexString(info[base + 8]));
         }
         // TLB/CP0 histories are already captured natively. Show their latest
         // operations during normal execution to determine whether the guest
