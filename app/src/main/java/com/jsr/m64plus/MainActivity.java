@@ -314,38 +314,43 @@ public final class MainActivity extends Activity {
 
     private static String formatCpuRegisterSnapshot(long[] info) {
         if (info == null || info.length < 50 + 32 * 6) return "";
-        StringBuilder out = new StringBuilder("\nRegistradores no instante da falha:");
-        String[] names = {"zero","at","v0","v1","a0","a1","a2","a3",
-                "t0","t1","t2","t3","t4","t5","t6","t7",
-                "s0","s1","s2","s3","s4","s5","s6","s7",
-                "t8","t9","k0","k1","gp","sp","fp","ra"};
-        for (int i = 0; i < 32; i++) {
-            if (i % 4 == 0) out.append('\n');
-            out.append(names[i]).append("=0x").append(Long.toHexString(info[9 + i]));
-            if (i % 4 != 3) out.append(" | ");
-        }
-        out.append("\nCP0: EntryHi=0x").append(Long.toHexString(info[41]))
-           .append(" EntryLo0=0x").append(Long.toHexString(info[42]))
-           .append(" EntryLo1=0x").append(Long.toHexString(info[43]))
-           .append(" Index=0x").append(Long.toHexString(info[44]))
-           .append(" Context=0x").append(Long.toHexString(info[45]))
-           .append(" Wired=0x").append(Long.toHexString(info[46]))
-           .append(" Random=0x").append(Long.toHexString(info[47]));
-        out.append("\\nTLB instalada (somente entradas ocupadas):");
+
+        // Keep the copyable diagnostic short: summarize only the TLB lookup
+        // relevant to BadVAddr instead of dumping all GPRs and all TLB slots.
+        long badAddress = info[7] & 0xFFFFFFFFL;
+        long requestedVpn2 = badAddress & 0xFFFFE000L;
+        long requestedAsid = info[41] & 0xFFL;
+        int occupied = 0;
+        int matching = -1;
+        long matchingFlags = 0L;
+
         for (int i = 0; i < 32; i++) {
             int base = 50 + i * 6;
             if (info[base] == 0L) continue;
+            occupied++;
+            long vpn2 = info[base + 1] & 0xFFFFFFFFL;
+            long asid = info[base + 2] & 0xFFL;
             long flags = info[base + 5];
-            out.append("\\nTLB[").append(i).append("] VPN2=0x")
-               .append(Long.toHexString(info[base + 1]))
-               .append(" ASID=0x").append(Long.toHexString(info[base + 2]))
-               .append(" PFN0=0x").append(Long.toHexString(info[base + 3]))
-               .append(" PFN1=0x").append(Long.toHexString(info[base + 4]))
-               .append(" V0=").append((flags & 1L) != 0L ? 1 : 0)
-               .append(" V1=").append((flags & 2L) != 0L ? 1 : 0)
-               .append(" D0=").append((flags & 4L) != 0L ? 1 : 0)
-               .append(" D1=").append((flags & 8L) != 0L ? 1 : 0)
-               .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
+            boolean global = (flags & 16L) != 0L;
+            if (vpn2 == requestedVpn2 && (global || asid == requestedAsid)) {
+                matching = i;
+                matchingFlags = flags;
+                break;
+            }
+        }
+
+        StringBuilder out = new StringBuilder();
+        out.append("\\nDelay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
+        out.append(" | TLB: ").append(matching < 0 ? "MISS" : "ENTRADA ENCONTRADA");
+        out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
+        out.append(" | ASID=0x").append(Long.toHexString(requestedAsid));
+        out.append(" | entradas ocupadas=").append(occupied);
+        if (matching >= 0) {
+            out.append(" | índice=").append(matching)
+               .append(" | V0=").append((matchingFlags & 1L) != 0L ? 1 : 0)
+               .append(" V1=").append((matchingFlags & 2L) != 0L ? 1 : 0)
+               .append(" D0=").append((matchingFlags & 4L) != 0L ? 1 : 0)
+               .append(" D1=").append((matchingFlags & 8L) != 0L ? 1 : 0);
         }
         return out.toString();
     }
