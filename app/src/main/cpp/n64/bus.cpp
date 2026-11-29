@@ -11,6 +11,7 @@ void Bus::reset() noexcept {
     rdram_.reset();
     spDmem_.fill(0);
     spImem_.fill(0);
+    pifRam_.fill(0);
     miMode_ = 0;
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
@@ -88,6 +89,9 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         return BusRegion::PiRegisters;
     if (address >= kSiBase && address < kSiBase + 0x20U)
         return BusRegion::SiRegisters;
+    if (address >= kPifRamBase &&
+        static_cast<std::uint64_t>(address - kPifRamBase) < kPifRamSize)
+        return BusRegion::PifRam;
     if ((address >= kSpRegBase && address < kSpRegBase + 0x20U) ||
         (address >= kSpPc && address < kSpPc + 4U))
         return BusRegion::SpRegisters;
@@ -113,6 +117,9 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     case BusRegion::Cartridge:
         value = cartridge_[address - kCartridgeBase];
         return true;
+    case BusRegion::PifRam:
+        value = pifRam_[address - kPifRamBase];
+        return true;
     case BusRegion::SpDmem:
         value = spDmem_[address - kSpDmemBase];
         return true;
@@ -137,6 +144,9 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
         return rdram_.write8(address, value);
     case BusRegion::Cartridge:
         return false; // Cartridge ROM is read-only.
+    case BusRegion::PifRam:
+        pifRam_[address - kPifRamBase] = value;
+        return true;
     case BusRegion::SpDmem:
         spDmem_[address - kSpDmemBase] = value;
         return true;
