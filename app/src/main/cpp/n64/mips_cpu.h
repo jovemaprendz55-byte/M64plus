@@ -6,6 +6,14 @@
 namespace m64plus::n64 {
 class Rdram;
 class Bus;
+struct Cp0WriteSnapshot {
+    std::uint64_t pc = 0;
+    std::uint64_t registerIndex = 0;
+    std::uint64_t sourceRegister = 0;
+    std::uint64_t sourceValue = 0;
+    std::uint64_t resultValue = 0;
+};
+
 struct TlbOperationSnapshot {
     std::uint8_t operation = 0; // 1=TLBP, 2=TLBR, 3=TLBWI, 4=TLBWR
     std::uint64_t pc = 0;
@@ -19,6 +27,7 @@ struct TlbOperationSnapshot {
 class MipsCpu final {
 public:
     static constexpr std::size_t kTlbHistoryCount = 8;
+    static constexpr std::size_t kCp0WriteHistoryCount = 8;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -38,6 +47,8 @@ public:
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     bool readTlbOperation(std::size_t chronologicalIndex,
                           TlbOperationSnapshot& output) const noexcept;
+    bool readCp0Write(std::size_t chronologicalIndex,
+                      Cp0WriteSnapshot& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
@@ -57,6 +68,11 @@ private:
     std::size_t tlbHistoryNext_ = 0;
     std::size_t tlbHistorySize_ = 0;
     void recordTlbOperation(std::uint8_t operation) noexcept;
+    void recordCp0Write(unsigned registerIndex, unsigned sourceRegister,
+                        std::uint64_t sourceValue) noexcept;
+    std::array<Cp0WriteSnapshot, kCp0WriteHistoryCount> cp0WriteHistory_{};
+    std::size_t cp0WriteHistoryNext_ = 0;
+    std::size_t cp0WriteHistorySize_ = 0;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
