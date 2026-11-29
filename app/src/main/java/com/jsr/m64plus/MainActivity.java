@@ -440,12 +440,16 @@ public final class MainActivity extends Activity {
             out.append("\nGravações da CPU em 0x5DBF0/0x5DBF4:");
             if (writes == 0) out.append("\nNenhuma gravação da CPU registrada nesses endereços.");
             for (int i = 0; i < writes; i++) {
-                int base = writeBase + 1 + i * 5;
+                int base = writeBase + 1 + i * 9;
                 out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
                    .append(" físico=0x").append(Long.toHexString(info[base + 3]))
-                   .append(" palavra após gravação=0x").append(Long.toHexString(info[base + 4]));
+                   .append(" palavra após gravação=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" base=$").append(info[base + 5])
+                   .append(" valorBase=0x").append(Long.toHexString(info[base + 7]))
+                   .append(" fonte=$").append(info[base + 6])
+                   .append(" valorFonte=0x").append(Long.toHexString(info[base + 8]));
             }
         }
         return out.toString();
