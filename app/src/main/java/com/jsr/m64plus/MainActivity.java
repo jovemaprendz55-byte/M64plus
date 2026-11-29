@@ -325,14 +325,18 @@ public final class MainActivity extends Activity {
         long matchingFlags = 0L;
 
         for (int i = 0; i < 32; i++) {
-            int base = 50 + i * 6;
+            int base = 50 + i * 7;
             if (info[base] == 0L) continue;
             occupied++;
             long vpn2 = info[base + 1] & 0xFFFFFFFFL;
-            long asid = info[base + 2] & 0xFFL;
-            long flags = info[base + 5];
+            long pageMask = info[base + 2] & 0xFFFFFFFFL;
+            long asid = info[base + 3] & 0xFFL;
+            long flags = info[base + 6];
+            long pageOffsetMask = (pageMask >>> 1) | 0xFFFL;
+            long pairMask = (pageOffsetMask << 1) | 1L;
             boolean global = (flags & 16L) != 0L;
-            if (vpn2 == requestedVpn2 && (global || asid == requestedAsid)) {
+            if ((requestedVpn2 & ~pairMask) == (vpn2 & ~pairMask) &&
+                    (global || asid == requestedAsid)) {
                 matching = i;
                 matchingFlags = flags;
             }
@@ -348,13 +352,14 @@ public final class MainActivity extends Activity {
         out.append(" | entradas ocupadas=").append(occupied);
         if (matching >= 0) {
             out.append(" | índice=").append(matching)
+               .append(" | PageMask=0x").append(Long.toHexString(info[50 + matching * 7 + 2]))
                .append(" | V0=").append((matchingFlags & 1L) != 0L ? 1 : 0)
                .append(" V1=").append((matchingFlags & 2L) != 0L ? 1 : 0)
                .append(" D0=").append((matchingFlags & 4L) != 0L ? 1 : 0)
                .append(" D1=").append((matchingFlags & 8L) != 0L ? 1 : 0);
         }
 
-        final int historyOffset = 50 + 32 * 6;
+        final int historyOffset = 50 + 32 * 7;
         final int historyEntrySize = 7;
         int historyCount = (int) Math.max(0L, Math.min(8L, info[historyOffset]));
         if (historyCount == 0) {
