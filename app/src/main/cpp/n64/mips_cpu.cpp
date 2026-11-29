@@ -35,6 +35,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     pendingBranchTarget_ = 0;
     cp0_.reset();
     tlb_.reset();
+    tlbHistory_ = {};
+    tlbHistoryNext_ = 0;
+    tlbHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
     lastExceptionPc_ = 0;
@@ -62,6 +65,26 @@ bool MipsCpu::setCp0Register(unsigned index, std::uint64_t value) noexcept {
 const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
 bool MipsCpu::readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
     return tlb_.readEntry(index, output);
+}
+void MipsCpu::recordTlbOperation(std::uint8_t operation) noexcept {
+    auto& item = tlbHistory_[tlbHistoryNext_];
+    item.operation = operation;
+    item.pc = pc_;
+    item.entryHi = cp0_.read(Cp0::kEntryHi);
+    item.entryLo0 = cp0_.read(Cp0::kEntryLo0);
+    item.entryLo1 = cp0_.read(Cp0::kEntryLo1);
+    item.index = cp0_.read(Cp0::kIndex);
+    item.random = cp0_.read(Cp0::kRandom);
+    tlbHistoryNext_ = (tlbHistoryNext_ + 1U) % kTlbHistoryCount;
+    if (tlbHistorySize_ < kTlbHistoryCount) ++tlbHistorySize_;
+}
+bool MipsCpu::readTlbOperation(std::size_t chronologicalIndex,
+                               TlbOperationSnapshot& output) const noexcept {
+    if (chronologicalIndex >= tlbHistorySize_) return false;
+    const std::size_t oldest =
+        (tlbHistoryNext_ + kTlbHistoryCount - tlbHistorySize_) % kTlbHistoryCount;
+    output = tlbHistory_[(oldest + chronologicalIndex) % kTlbHistoryCount];
+    return true;
 }
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
@@ -584,6 +607,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const int found = tlb_.probe(cp0_.read(Cp0::kEntryHi),
                     static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU));
                 cp0_.write(Cp0::kIndex, found < 0 ? 0x80000000ULL : static_cast<std::uint64_t>(found));
+                recordTlbOperation(1U);
             } else if (function == 0x01) { // TLBR
                 TlbEntryData entry{};
                 const auto index = static_cast<std::size_t>(cp0_.read(Cp0::kIndex) & 0x1FU);
@@ -596,6 +620,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 cp0_.write(Cp0::kEntryHi, static_cast<std::uint64_t>(entry.virtualPairBase) | entry.asid);
                 cp0_.write(Cp0::kEntryLo0, evenLo);
                 cp0_.write(Cp0::kEntryLo1, oddLo);
+                recordTlbOperation(2U);
             } else if (function == 0x02 || function == 0x06) { // TLBWI / TLBWR
                 const std::uint64_t entryHi = cp0_.read(Cp0::kEntryHi);
                 const std::uint64_t evenLo = cp0_.read(Cp0::kEntryLo0);
@@ -610,6 +635,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (evenLo & 2ULL) != 0, (oddLo & 2ULL) != 0,
                     (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global))
                     return takeException(ExceptionCode::ReservedInstruction);
+                recordTlbOperation(function == 0x02 ? 3U : 4U);
             } else return takeException(ExceptionCode::ReservedInstruction);
         } else return takeException(ExceptionCode::ReservedInstruction);
         break;
