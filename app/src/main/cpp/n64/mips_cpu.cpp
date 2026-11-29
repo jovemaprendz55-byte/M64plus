@@ -60,6 +60,10 @@ std::uint32_t MipsCpu::lastExceptionPhysicalAddress() const noexcept { return la
 std::uint32_t MipsCpu::lastExceptionInstruction() const noexcept { return lastExceptionInstruction_; }
 std::uint8_t MipsCpu::lastExceptionCode() const noexcept { return lastExceptionCode_; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
+void MipsCpu::setHaltOnException(bool enabled) noexcept {
+    haltOnExceptionEnabled_ = enabled;
+    if (!enabled) haltedOnException_ = false;
+}
 void MipsCpu::setRegister(unsigned index, std::uint64_t value) noexcept {
     if (index > 0U && index < gpr_.size()) gpr_[index] = value;
 }
@@ -112,10 +116,9 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
 }
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
-    // Debugging policy: once an architectural exception is raised, freeze the
-    // CPU at that first fault. Do not execute the exception vector until an
-    // explicit reset, so later handler faults cannot overwrite the evidence.
-    if (haltedOnException_) return false;
+    // Optional diagnostic mode freezes at the first fault. Normal emulation
+    // continues through the architectural exception vector and may execute ERET.
+    if (haltOnExceptionEnabled_ && haltedOnException_) return false;
     const bool inDelaySlot = pendingBranch_;
     std::uint32_t instructionAddress = static_cast<std::uint32_t>(pc_);
     std::uint32_t currentInstruction = 0;
@@ -129,7 +132,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
                                    coprocessorNumber);
-        haltedOnException_ = true;
+        haltedOnException_ = haltOnExceptionEnabled_;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
         cp0_.tick();
