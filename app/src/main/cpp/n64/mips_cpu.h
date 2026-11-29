@@ -24,6 +24,7 @@ public:
     std::uint32_t lastExceptionInstruction() const noexcept;
     std::uint8_t lastExceptionCode() const noexcept;
     const Cp0& cp0() const noexcept;
+    bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
