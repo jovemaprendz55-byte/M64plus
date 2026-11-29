@@ -38,6 +38,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     tlbHistory_ = {};
     tlbHistoryNext_ = 0;
     tlbHistorySize_ = 0;
+    cp0WriteHistory_ = {};
+    cp0WriteHistoryNext_ = 0;
+    cp0WriteHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
     lastExceptionPc_ = 0;
@@ -84,6 +87,26 @@ bool MipsCpu::readTlbOperation(std::size_t chronologicalIndex,
     const std::size_t oldest =
         (tlbHistoryNext_ + kTlbHistoryCount - tlbHistorySize_) % kTlbHistoryCount;
     output = tlbHistory_[(oldest + chronologicalIndex) % kTlbHistoryCount];
+    return true;
+}
+void MipsCpu::recordCp0Write(unsigned registerIndex, unsigned sourceRegister,
+                              std::uint64_t sourceValue) noexcept {
+    auto& item = cp0WriteHistory_[cp0WriteHistoryNext_];
+    item.pc = pc_;
+    item.registerIndex = registerIndex;
+    item.sourceRegister = sourceRegister;
+    item.sourceValue = sourceValue;
+    item.resultValue = cp0_.read(registerIndex);
+    cp0WriteHistoryNext_ = (cp0WriteHistoryNext_ + 1U) % kCp0WriteHistoryCount;
+    if (cp0WriteHistorySize_ < kCp0WriteHistoryCount) ++cp0WriteHistorySize_;
+}
+bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
+                           Cp0WriteSnapshot& output) const noexcept {
+    if (chronologicalIndex >= cp0WriteHistorySize_) return false;
+    const std::size_t oldest =
+        (cp0WriteHistoryNext_ + kCp0WriteHistoryCount - cp0WriteHistorySize_) %
+        kCp0WriteHistoryCount;
+    output = cp0WriteHistory_[(oldest + chronologicalIndex) % kCp0WriteHistoryCount];
     return true;
 }
 template <typename Memory>
@@ -592,9 +615,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
         } else if (rs == 0x04) { // MTC0, select 0 only
             if ((instruction & 0x7FFU) != 0 || !cp0_.write(rd, gpr_[rt]))
                 return takeException(ExceptionCode::ReservedInstruction);
+            if (rd == Cp0::kIndex || rd == Cp0::kEntryLo0 ||
+                rd == Cp0::kEntryLo1 || rd == Cp0::kPageMask ||
+                rd == Cp0::kWired || rd == Cp0::kEntryHi)
+                recordCp0Write(rd, rt, gpr_[rt]);
         } else if (rs == 0x05) { // DMTC0, 64-bit transfer, select 0 only
             if ((instruction & 0x7FFU) != 0 || !cp0_.write(rd, gpr_[rt]))
                 return takeException(ExceptionCode::ReservedInstruction);
+            if (rd == Cp0::kIndex || rd == Cp0::kEntryLo0 ||
+                rd == Cp0::kEntryLo1 || rd == Cp0::kPageMask ||
+                rd == Cp0::kWired || rd == Cp0::kEntryHi)
+                recordCp0Write(rd, rt, gpr_[rt]);
         } else if (rs == 0x10) { // COP0 privileged operations
             // ERET/TLB operations use only the CO function field; bits 25:6 are reserved.
             if ((instruction & 0x001FFFC0U) != 0U)
