@@ -47,6 +47,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     instructionHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
+    lastExceptionTlbRefill_ = false;
     haltedOnException_ = false;
     lastExceptionPc_ = 0;
     lastExceptionPhysicalAddress_ = 0;
@@ -63,6 +64,8 @@ std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
 std::uint64_t MipsCpu::pc() const noexcept { return pc_; }
 std::uint64_t MipsCpu::instructionsExecuted() const noexcept { return executed_; }
 bool MipsCpu::hasLastException() const noexcept { return hasLastException_; }
+bool MipsCpu::lastExceptionTlbRefill() const noexcept { return lastExceptionTlbRefill_; }
+void MipsCpu::clearLastException() noexcept { hasLastException_ = false; }
 std::uint64_t MipsCpu::lastExceptionPc() const noexcept { return lastExceptionPc_; }
 std::uint32_t MipsCpu::lastExceptionPhysicalAddress() const noexcept { return lastExceptionPhysicalAddress_; }
 std::uint32_t MipsCpu::lastExceptionInstruction() const noexcept { return lastExceptionInstruction_; }
@@ -159,6 +162,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
     const auto takeException = [&](ExceptionCode code, std::uint64_t badAddress = 0,
                                     bool tlbRefill = false, unsigned coprocessorNumber = 0) {
         hasLastException_ = true;
+        lastExceptionTlbRefill_ = tlbRefill;
         reservationValid_ = false;
         lastExceptionPc_ = pc_;
         lastExceptionPhysicalAddress_ = instructionAddress;
