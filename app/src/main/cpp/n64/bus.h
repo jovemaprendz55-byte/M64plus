@@ -12,6 +12,7 @@ enum class BusRegion : std::uint8_t {
     SpDmem,
     SpImem,
     MiRegisters,
+    ViRegisters,
     SpRegisters,
     DpRegisters,
     PiRegisters,
@@ -37,6 +38,21 @@ public:
     static constexpr std::uint32_t kMiInterrupt = kMiBase + 0x08U;
     static constexpr std::uint32_t kMiInterruptMask = kMiBase + 0x0CU;
     static constexpr std::uint32_t kMiVersionValue = 0x02020102U;
+    static constexpr std::uint32_t kViBase = 0x04400000U;
+    static constexpr std::uint32_t kViStatus = kViBase + 0x00U;
+    static constexpr std::uint32_t kViOrigin = kViBase + 0x04U;
+    static constexpr std::uint32_t kViWidth = kViBase + 0x08U;
+    static constexpr std::uint32_t kViIntr = kViBase + 0x0CU;
+    static constexpr std::uint32_t kViCurrent = kViBase + 0x10U;
+    static constexpr std::uint32_t kViBurst = kViBase + 0x14U;
+    static constexpr std::uint32_t kViVSync = kViBase + 0x18U;
+    static constexpr std::uint32_t kViHSync = kViBase + 0x1CU;
+    static constexpr std::uint32_t kViLeap = kViBase + 0x20U;
+    static constexpr std::uint32_t kViHStart = kViBase + 0x24U;
+    static constexpr std::uint32_t kViVStart = kViBase + 0x28U;
+    static constexpr std::uint32_t kViVBurst = kViBase + 0x2CU;
+    static constexpr std::uint32_t kViXScale = kViBase + 0x30U;
+    static constexpr std::uint32_t kViYScale = kViBase + 0x34U;
     static constexpr std::uint32_t kSpRegBase = 0x04040000U;
     static constexpr std::uint32_t kSpPc = 0x04080000U;
     static constexpr std::uint32_t kDpRegBase = 0x04100000U;
@@ -148,6 +164,8 @@ private:
                     std::size_t width) noexcept;
     bool readByte(std::uint32_t address, std::uint8_t& value) const noexcept;
     bool readMiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readSpRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeSpRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -169,6 +187,7 @@ private:
     std::uint32_t miMode_ = 0;
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
+    std::array<std::uint32_t, 14> viRegisters_{};
     std::uint32_t spMemAddr_ = 0;
     std::uint32_t spDramAddr_ = 0;
     std::uint32_t spReadLength_ = 0;
