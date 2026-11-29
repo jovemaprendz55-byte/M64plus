@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
     }
 
     private static String formatCpuRegisterSnapshot(long[] info) {
-        if (info == null || info.length < 48) return "";
+        if (info == null || info.length < 50 + 32 * 6) return "";
         StringBuilder out = new StringBuilder("\nRegistradores no instante da falha:");
         String[] names = {"zero","at","v0","v1","a0","a1","a2","a3",
                 "t0","t1","t2","t3","t4","t5","t6","t7",
@@ -331,6 +331,22 @@ public final class MainActivity extends Activity {
            .append(" Context=0x").append(Long.toHexString(info[45]))
            .append(" Wired=0x").append(Long.toHexString(info[46]))
            .append(" Random=0x").append(Long.toHexString(info[47]));
+        out.append("\\nTLB instalada (somente entradas ocupadas):");
+        for (int i = 0; i < 32; i++) {
+            int base = 50 + i * 6;
+            if (info[base] == 0L) continue;
+            long flags = info[base + 5];
+            out.append("\\nTLB[").append(i).append("] VPN2=0x")
+               .append(Long.toHexString(info[base + 1]))
+               .append(" ASID=0x").append(Long.toHexString(info[base + 2]))
+               .append(" PFN0=0x").append(Long.toHexString(info[base + 3]))
+               .append(" PFN1=0x").append(Long.toHexString(info[base + 4]))
+               .append(" V0=").append((flags & 1L) != 0L ? 1 : 0)
+               .append(" V1=").append((flags & 2L) != 0L ? 1 : 0)
+               .append(" D0=").append((flags & 4L) != 0L ? 1 : 0)
+               .append(" D1=").append((flags & 8L) != 0L ? 1 : 0)
+               .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
+        }
         return out.toString();
     }
 
