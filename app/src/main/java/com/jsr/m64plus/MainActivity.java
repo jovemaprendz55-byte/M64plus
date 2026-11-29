@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
@@ -194,6 +195,8 @@ public final class MainActivity extends Activity {
         cpuExecutionRequested = true;
         cpuExecutionThread = new Thread(() -> {
             Log.i(TAG, "CPU_EXECUTION=STARTED; slice=" + CPU_INSTRUCTIONS_PER_SLICE);
+            long totalInstructions = 0L;
+            long lastStatusUpdate = SystemClock.uptimeMillis();
             while (cpuExecutionRequested) {
                 final int executed;
                 final long pc;
@@ -207,6 +210,22 @@ public final class MainActivity extends Activity {
                     }
                     pc = nativeMachineCpuPc(nativeMachineHandle);
                     exceptionInfo = nativeMachineCpuExceptionInfo(nativeMachineHandle);
+                }
+                if (executed > 0) {
+                    totalInstructions += executed;
+                    long now = SystemClock.uptimeMillis();
+                    if (now - lastStatusUpdate >= 500L) {
+                        final long displayedTotal = totalInstructions;
+                        final long displayedPc = pc;
+                        runOnUiThread(() -> {
+                            if (cpuStatusView != null) {
+                                cpuStatusView.setText("CPU executando: " + displayedTotal
+                                        + " instruções | PC=0x" + Long.toHexString(displayedPc)
+                                        + " | imagem do jogo ainda não disponível");
+                            }
+                        });
+                        lastStatusUpdate = now;
+                    }
                 }
                 if (executed <= 0) {
                     final String diagnostic;
