@@ -123,6 +123,7 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
+    case BusRegion::SiRegisters:
         return false; // Device registers require aligned 32-bit accesses.
     case BusRegion::Unmapped:
         return false;
@@ -146,6 +147,7 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
+    case BusRegion::SiRegisters:
         return false; // Device registers require aligned 32-bit accesses.
     case BusRegion::Unmapped:
         return false;
