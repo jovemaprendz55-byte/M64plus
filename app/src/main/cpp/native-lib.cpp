@@ -817,7 +817,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             kInstructionHistoryEntryValues;
     constexpr jsize kBootMemoryProbeValues = 8;
     constexpr jsize kMemoryWriteHistoryValues = 1 +
-            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 5;
+            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 9;
     jlong values[kDiagnosticValues + kBootMemoryProbeValues +
                  kMemoryWriteHistoryValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
@@ -970,12 +970,16 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             values[writeBase] = static_cast<jlong>(i);
             break;
         }
-        const std::size_t offset = static_cast<std::size_t>(writeBase + 1) + i * 5U;
+        const std::size_t offset = static_cast<std::size_t>(writeBase + 1) + i * 9U;
         values[offset] = static_cast<jlong>(write.pc);
         values[offset + 1U] = static_cast<jlong>(write.instruction);
         values[offset + 2U] = static_cast<jlong>(write.virtualAddress);
         values[offset + 3U] = static_cast<jlong>(write.physicalAddress);
         values[offset + 4U] = static_cast<jlong>(write.observedWord);
+        values[offset + 5U] = static_cast<jlong>(write.baseRegister);
+        values[offset + 6U] = static_cast<jlong>(write.sourceRegister);
+        values[offset + 7U] = static_cast<jlong>(write.baseValue);
+        values[offset + 8U] = static_cast<jlong>(write.sourceValue);
     }
 
     const jsize totalValues = kDiagnosticValues + kBootMemoryProbeValues +
