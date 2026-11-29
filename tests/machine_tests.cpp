@@ -3353,8 +3353,10 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
             "HLE copies cartridge payload to header entry point in RDRAM");
     require(machine.bus().read32(0x404U, value) && value == program[1],
             "HLE copies following payload instruction to RDRAM");
-    require(machine.bus().read32(Bus::kSpDmemBase, value) && value == 0x80371240U,
-            "HLE copies cartridge header into SP DMEM");
+    require(machine.bus().read32(Bus::kSpDmemBase, value) && value == 0U,
+            "post-IPL3 HLE handoff leaves SP DMEM cleared");
+    require(machine.bus().read32(Bus::kSpImemBase, value) && value == 0U,
+            "post-IPL3 HLE handoff leaves SP IMEM cleared");
     require(machine.bus().read32(0x300U, value) && value == 1U,
             "HLE publishes NTSC TV boot parameter");
     require(machine.bus().read32(0x308U, value) && value == 0xB0000000U,
