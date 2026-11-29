@@ -3127,6 +3127,44 @@ void testHleBootUsesTlbForKusegInstructionFetch() {
 }
 
 
+void testHleBootTlbStoreMissInBranchDelaySlot() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    std::vector<std::uint8_t> rom(0x1020U, 0U);
+    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
+    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
+    // t1=0x7020159f, t0=0x7f; J 0x80000418; SB t0,0(t1) in its delay slot.
+    const std::uint32_t program[] = {
+        0x3C097020U, 0x3529159FU, 0x2408007FU, 0x08000106U, 0xA1280000U
+    };
+    for (std::size_t i = 0; i < 5U; ++i) {
+        const std::uint32_t word = program[i];
+        const std::size_t offset = 0x1000U + i * 4U;
+        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
+        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(word);
+    }
+    require(machine.bus().loadCartridge(rom.data(), rom.size()),
+            "load cartridge with an unmapped byte store in a branch delay slot");
+    require(machine.bootCartridgeHle(), "boot cartridge before TLB store delay-slot test");
+    for (unsigned i = 0; i < 5U; ++i)
+        require(machine.stepCpu(), "execute instruction through TLB store delay-slot fault");
+
+    const std::uint64_t cause = machine.cpu().cp0().read(Cp0::kCause);
+    require(((cause >> 2U) & 0x1FULL) == 3U,
+            "unmapped byte store raises TLB store exception");
+    require((cause & (1ULL << 31U)) != 0U,
+            "TLB store exception in a branch delay slot sets Cause.BD");
+    require(machine.cpu().cp0().read(Cp0::kEpc) == 0xFFFFFFFF8000040CU,
+            "delay-slot TLB store records the branch instruction in EPC");
+    require(machine.cpu().cp0().read(Cp0::kBadVAddr) == 0x7020159FU,
+            "TLB store exception records the exact bad virtual address");
+    require(machine.cpu().pc() == 0xFFFFFFFF80000000ULL,
+            "first-level TLB store miss enters the TLB refill vector");
+}
+
+
 void testHleBootRejectsEntryOverlappingBootParameters() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1010U, 0U);
@@ -4672,6 +4710,7 @@ int main() {
     testCpuRunnerStopsWhenInstructionRaisesException();
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
     testHleBootUsesTlbForKusegInstructionFetch();
+    testHleBootTlbStoreMissInBranchDelaySlot();
     testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
