@@ -310,7 +310,7 @@ bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noex
     if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
         return false;
     const std::size_t index = (address - kViBase) / 4U;
-    value = address == kViCurrent ? viRegisters_[index] : viRegisters_[index];
+    value = viRegisters_[index];
     return true;
 }
 
