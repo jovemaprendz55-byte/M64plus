@@ -105,6 +105,7 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation) noexcept {
     item.entryLo1 = cp0_.read(Cp0::kEntryLo1);
     item.index = cp0_.read(Cp0::kIndex);
     item.random = cp0_.read(Cp0::kRandom);
+    item.pageMask = cp0_.read(Cp0::kPageMask);
     tlbHistoryNext_ = (tlbHistoryNext_ + 1U) % kTlbHistoryCount;
     if (tlbHistorySize_ < kTlbHistoryCount) ++tlbHistorySize_;
 }
