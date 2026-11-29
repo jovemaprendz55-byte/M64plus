@@ -398,7 +398,12 @@ public final class MainActivity extends Activity {
                    .append(" t1=0x").append(Long.toHexString(info[base + 3]))
                    .append(" v0=0x").append(Long.toHexString(info[base + 4]))
                    .append(" v1=0x").append(Long.toHexString(info[base + 5]))
-                   .append(" a0=0x").append(Long.toHexString(info[base + 6]));
+                   .append(" a0=0x").append(Long.toHexString(info[base + 6]))
+                   .append(" t2=0x").append(Long.toHexString(info[base + 9]))
+                   .append(" t8=0x").append(Long.toHexString(info[base + 10]))
+                   .append(" sp=0x").append(Long.toHexString(info[base + 11]))
+                   .append(" ra=0x").append(Long.toHexString(info[base + 12]))
+                   .append(" a1=0x").append(Long.toHexString(info[base + 13]));
             }
         }
         return out.toString();
