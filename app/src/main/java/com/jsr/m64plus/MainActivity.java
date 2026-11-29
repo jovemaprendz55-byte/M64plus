@@ -231,7 +231,7 @@ public final class MainActivity extends Activity {
                 // Otherwise later slices repeatedly execute the exception vector and hide
                 // the original fault behind millions of additional instructions.
                 if (exceptionInfo != null && exceptionInfo.length >= 9 && exceptionInfo[3] != 0L) {
-                    String diagnostic = "CPU parada por exceção: código=" + exceptionInfo[2]
+                    final String diagnostic = "CPU parada por exceção: código=" + exceptionInfo[2]
                             + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
                             + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
                             + " | vetor=0x" + Long.toHexString(pc)
@@ -239,8 +239,8 @@ public final class MainActivity extends Activity {
                             + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
                             + " | Status=0x" + Long.toHexString(exceptionInfo[6])
                             + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
-                            + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8]);
-                    diagnostic += formatCpuRegisterSnapshot(exceptionInfo);
+                            + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8])
+                            + formatCpuRegisterSnapshot(exceptionInfo);
                     Log.e(TAG, diagnostic);
                     runOnUiThread(() -> {
                         lastCpuDiagnostic = diagnostic;
