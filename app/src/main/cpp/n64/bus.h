@@ -15,6 +15,7 @@ enum class BusRegion : std::uint8_t {
     SpRegisters,
     DpRegisters,
     PiRegisters,
+    SiRegisters,
     Cartridge,
     Unmapped
 };
@@ -38,6 +39,12 @@ public:
     static constexpr std::uint32_t kSpPc = 0x04080000U;
     static constexpr std::uint32_t kDpRegBase = 0x04100000U;
     static constexpr std::uint32_t kPiBase = 0x04600000U;
+    static constexpr std::uint32_t kSiBase = 0x04800000U;
+    static constexpr std::uint32_t kSiStatus = kSiBase + 0x18U;
+    static constexpr std::uint32_t kSiStatusDmaBusy = 1U << 0U;
+    static constexpr std::uint32_t kSiStatusReadBusy = 1U << 1U;
+    static constexpr std::uint32_t kSiStatusDmaError = 1U << 3U;
+    static constexpr std::uint32_t kSiStatusInterrupt = 1U << 12U;
     static constexpr std::uint32_t kPiDramAddr = kPiBase + 0x00U;
     static constexpr std::uint32_t kPiCartAddr = kPiBase + 0x04U;
     static constexpr std::uint32_t kPiReadLength = kPiBase + 0x08U;
@@ -143,6 +150,8 @@ private:
     bool writeDpRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readPiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writePiRegister(std::uint32_t address, std::uint32_t value) noexcept;
+    bool readSiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept;
     bool performSpDma(std::uint32_t lengthRegister, bool dramToSp) noexcept;
     bool writeByte(std::uint32_t address, std::uint8_t value) noexcept;
@@ -176,6 +185,7 @@ private:
     std::uint32_t piReadLength_ = 0;
     std::uint32_t piWriteLength_ = 0;
     std::uint32_t piStatus_ = 0;
+    std::uint32_t siStatus_ = 0;
     std::array<std::uint32_t, 8> piDomainTiming_{};
 };
 
