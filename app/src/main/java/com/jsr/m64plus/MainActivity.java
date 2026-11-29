@@ -288,19 +288,33 @@ public final class MainActivity extends Activity {
     }
 
     private static String formatCpuRegisterSnapshot(long[] info) {
-        if (info == null || info.length < 50 + 32 * 7) return "";
+        final int tlbEntryOffset = 50;
+        final int tlbEntryValues = 7;
+        final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
+        final int tlbHistoryEntryValues = 7;
+        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 8 * tlbHistoryEntryValues;
+        final int cp0HistoryEntryValues = 5;
+        final int instructionHistoryOffset = cp0HistoryOffset + 1 + 8 * cp0HistoryEntryValues;
+        if (info == null || info.length < instructionHistoryOffset + 1) return "";
 
-        // Compact diagnostic: only the registers, TLB summary and last 8 instructions.
         long badAddress = info[7] & 0xFFFFFFFFL;
         long requestedVpn2 = badAddress & 0xFFFFE000L;
         long requestedAsid = info[41] & 0xFFL;
         int occupied = 0;
         int validEntries = 0;
         int matching = -1;
-        long matchingFlags = 0L;
 
+        StringBuilder out = new StringBuilder();
+        out.append("\nRegistradores: AT=0x").append(Long.toHexString(info[10]))
+           .append(" | T0=0x").append(Long.toHexString(info[17]))
+           .append(" | T1=0x").append(Long.toHexString(info[18]))
+           .append(" | T9=0x").append(Long.toHexString(info[34]))
+           .append(" | SP=0x").append(Long.toHexString(info[38]))
+           .append(" | RA=0x").append(Long.toHexString(info[40]));
+        out.append("\nDelay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO")
+           .append(" | TLB: ");
         for (int i = 0; i < 32; i++) {
-            int base = 50 + i * 7;
+            int base = tlbEntryOffset + i * tlbEntryValues;
             if (info[base] == 0L) continue;
             occupied++;
             long vpn2 = info[base + 1] & 0xFFFFFFFFL;
@@ -312,41 +326,64 @@ public final class MainActivity extends Activity {
             long pairMask = (pageOffsetMask << 1) | 1L;
             boolean global = (flags & 16L) != 0L;
             if ((badAddress & ~pairMask) == (vpn2 & ~pairMask) &&
-                    (global || asid == requestedAsid)) {
-                matching = i;
-                matchingFlags = flags;
-            }
+                    (global || asid == requestedAsid)) matching = i;
         }
-
-        StringBuilder out = new StringBuilder();
-        out.append("\\nRegistradores: AT=0x").append(Long.toHexString(info[10]))
-           .append(" | T0=0x").append(Long.toHexString(info[17]))
-           .append(" | T1=0x").append(Long.toHexString(info[18]))
-           .append(" | T9=0x").append(Long.toHexString(info[34]))
-           .append(" | SP=0x").append(Long.toHexString(info[38]))
-           .append(" | RA=0x").append(Long.toHexString(info[40]));
-        out.append("\\nDelay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO")
-           .append(" | TLB: ").append(matching < 0 ? "MISS" : "MATCH")
+        out.append(matching < 0 ? "MISS" : "MATCH")
            .append(" | VPN2=0x").append(Long.toHexString(requestedVpn2))
            .append(" | ASID=0x").append(Long.toHexString(requestedAsid))
            .append(" | válidas=").append(validEntries).append("/").append(occupied);
-        if (matching >= 0) {
-            out.append(" | índice=").append(matching)
-               .append(" | V0=").append((matchingFlags & 1L) != 0L ? 1 : 0)
-               .append(" V1=").append((matchingFlags & 2L) != 0L ? 1 : 0);
+
+        out.append("\nEntradas TLB ocupadas:");
+        for (int i = 0; i < 32; i++) {
+            int base = tlbEntryOffset + i * tlbEntryValues;
+            if (info[base] == 0L) continue;
+            long flags = info[base + 6];
+            out.append("\nTLB[").append(i).append("] VPN2=0x")
+               .append(Long.toHexString(info[base + 1]))
+               .append(" PageMask=0x").append(Long.toHexString(info[base + 2]))
+               .append(" ASID=0x").append(Long.toHexString(info[base + 3]))
+               .append(" PFN0=0x").append(Long.toHexString(info[base + 4]))
+               .append(" PFN1=0x").append(Long.toHexString(info[base + 5]))
+               .append(" V0=").append((flags & 1L) != 0L ? 1 : 0)
+               .append(" V1=").append((flags & 2L) != 0L ? 1 : 0)
+               .append(" D0=").append((flags & 4L) != 0L ? 1 : 0)
+               .append(" D1=").append((flags & 8L) != 0L ? 1 : 0)
+               .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
         }
 
-        final int historyOffset = 50 + 32 * 7;
-        final int cp0HistoryOffset = historyOffset + 1 + 8 * 7;
-        final int instructionHistoryOffset = cp0HistoryOffset + 1 + 8 * 5;
-        int instructionCount = (int) Math.max(0L, Math.min(32L, info[instructionHistoryOffset]));
+        int tlbOps = (int) Math.max(0L, Math.min(8L, info[tlbHistoryOffset]));
+        out.append("\nÚltimas operações TLB:");
+        for (int i = 0; i < tlbOps; i++) {
+            int base = tlbHistoryOffset + 1 + i * tlbHistoryEntryValues;
+            out.append("\nop=").append(info[base])
+               .append(" PC=0x").append(Long.toHexString(info[base + 1]))
+               .append(" EntryHi=0x").append(Long.toHexString(info[base + 2]))
+               .append(" Lo0=0x").append(Long.toHexString(info[base + 3]))
+               .append(" Lo1=0x").append(Long.toHexString(info[base + 4]))
+               .append(" Index=0x").append(Long.toHexString(info[base + 5]))
+               .append(" Random=0x").append(Long.toHexString(info[base + 6]));
+        }
+
+        int cp0Writes = (int) Math.max(0L, Math.min(8L, info[cp0HistoryOffset]));
+        out.append("\nÚltimas gravações CP0:");
+        for (int i = 0; i < cp0Writes; i++) {
+            int base = cp0HistoryOffset + 1 + i * cp0HistoryEntryValues;
+            out.append("\nPC=0x").append(Long.toHexString(info[base]))
+               .append(" reg=").append(info[base + 1])
+               .append(" origem=$").append(info[base + 2])
+               .append(" valor=0x").append(Long.toHexString(info[base + 3]))
+               .append(" resultado=0x").append(Long.toHexString(info[base + 4]));
+        }
+
+        int instructionCount = (int) Math.max(0L,
+                Math.min(32L, info[instructionHistoryOffset]));
         if (instructionCount > 0) {
             int firstInstruction = Math.max(0, instructionCount - 8);
-            out.append("\\nÚltimas ").append(instructionCount - firstInstruction)
+            out.append("\nÚltimas ").append(instructionCount - firstInstruction)
                .append(" instruções:");
             for (int i = firstInstruction; i < instructionCount; i++) {
                 int base = instructionHistoryOffset + 1 + i * 7;
-                out.append("\\n0x").append(Long.toHexString(info[base]))
+                out.append("\n0x").append(Long.toHexString(info[base]))
                    .append("  instr=0x").append(Long.toHexString(info[base + 1]));
             }
         }
