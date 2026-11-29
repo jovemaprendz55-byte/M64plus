@@ -68,6 +68,7 @@ std::uint64_t MipsCpu::pc() const noexcept { return pc_; }
 std::uint64_t MipsCpu::instructionsExecuted() const noexcept { return executed_; }
 bool MipsCpu::hasLastException() const noexcept { return hasLastException_; }
 bool MipsCpu::lastExceptionTlbRefill() const noexcept { return lastExceptionTlbRefill_; }
+bool MipsCpu::haltedOnException() const noexcept { return haltedOnException_; }
 void MipsCpu::clearLastException() noexcept { hasLastException_ = false; }
 std::uint64_t MipsCpu::lastExceptionPc() const noexcept { return lastExceptionPc_; }
 std::uint32_t MipsCpu::lastExceptionPhysicalAddress() const noexcept { return lastExceptionPhysicalAddress_; }
