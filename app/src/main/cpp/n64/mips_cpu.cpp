@@ -38,6 +38,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     tlbEnabled_ = false;
     hasLastException_ = false;
     lastExceptionPc_ = 0;
+    lastExceptionPhysicalAddress_ = 0;
     lastExceptionInstruction_ = 0;
     lastExceptionCode_ = 0;
 }
@@ -48,6 +49,7 @@ std::uint64_t MipsCpu::pc() const noexcept { return pc_; }
 std::uint64_t MipsCpu::instructionsExecuted() const noexcept { return executed_; }
 bool MipsCpu::hasLastException() const noexcept { return hasLastException_; }
 std::uint64_t MipsCpu::lastExceptionPc() const noexcept { return lastExceptionPc_; }
+std::uint32_t MipsCpu::lastExceptionPhysicalAddress() const noexcept { return lastExceptionPhysicalAddress_; }
 std::uint32_t MipsCpu::lastExceptionInstruction() const noexcept { return lastExceptionInstruction_; }
 std::uint8_t MipsCpu::lastExceptionCode() const noexcept { return lastExceptionCode_; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
@@ -67,6 +69,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         hasLastException_ = true;
         reservationValid_ = false;
         lastExceptionPc_ = pc_;
+        lastExceptionPhysicalAddress_ = instructionAddress;
         lastExceptionInstruction_ = currentInstruction;
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
