@@ -794,16 +794,21 @@ void testCpuFetchesAndExecutesFromCartridgeKseg1() {
 }
 
 
-void testCpuRunnerStopsWhenInstructionRaisesException() {
+void testCpuRunnerExecutesExceptionVectorAndPreservesSnapshot() {
     N64Machine machine;
     require(machine.bus().write32(0U, 0x7000003FU),
             "write unsupported instruction for CPU runner");
+    require(machine.bus().write32(0x180U, 0x24080001U),
+            "write instruction at general exception vector");
     machine.cpu().reset(0xFFFFFFFF80000000ULL);
-    require(machine.runCpuInstructions(64U) == 0U,
-            "CPU runner stops when step handles an exception without retiring an instruction");
-    require(machine.cpu().instructionsExecuted() == 0U,
-            "exception does not count as a retired instruction in CPU runner");
-    require(machine.cpu().hasLastException(), "CPU records the last exception");
+    require(machine.runCpuInstructions(2U) == 1U,
+            "CPU runner enters and executes the guest exception vector");
+    require(machine.cpu().instructionsExecuted() == 1U,
+            "faulting instruction is not retired but vector instruction is");
+    require(machine.cpu().reg(8U) == 1U &&
+            machine.cpu().pc() == 0xFFFFFFFF80000184ULL,
+            "guest exception vector instruction executes automatically");
+    require(machine.cpu().hasLastException(), "CPU preserves the last exception");
     require(machine.cpu().lastExceptionPc() == 0xFFFFFFFF80000000ULL,
             "CPU records the address of the faulting instruction");
     require(machine.cpu().lastExceptionInstruction() == 0x7000003FU,
@@ -821,6 +826,15 @@ void testCpuRunnerStopsWhenInstructionRaisesException() {
     require(machine.cpu().lastExceptionEpc() == 0xFFFFFFFF80000000ULL &&
             (machine.cpu().lastExceptionStatus() & m64plus::n64::Cp0::kStatusExl) != 0U,
             "exception snapshot remains stable after guest CP0 changes");
+
+    N64Machine diagnosticMachine;
+    require(diagnosticMachine.bus().write32(0U, 0x7000003FU),
+            "write unsupported instruction for diagnostic halt test");
+    diagnosticMachine.cpu().reset(0xFFFFFFFF80000000ULL);
+    diagnosticMachine.cpu().setHaltOnException(true);
+    require(diagnosticMachine.runCpuInstructions(2U) == 0U &&
+            diagnosticMachine.cpu().haltedOnException(),
+            "explicit diagnostic mode still halts at the first exception");
 }
 
 
@@ -4983,7 +4997,7 @@ int main() {
     testCpuUnalignedDoublewordMemoryOperations();
     testCpuUnalignedDoublewordMemoryBoundaryFaults();
     testCpuRunnerHonorsInstructionBudgetAndStopsAtBudget();
-    testCpuRunnerStopsWhenInstructionRaisesException();
+    testCpuRunnerExecutesExceptionVectorAndPreservesSnapshot();
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
     testHleBootUsesTlbForKusegInstructionFetch();
     testHleBootTlbStoreMissInBranchDelaySlot();
