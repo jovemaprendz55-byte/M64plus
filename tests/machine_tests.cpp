@@ -4602,6 +4602,73 @@ void testEventSchedulerOrdersCancelsAndAdvancesDeterministically() {
 
 } // namespace
 
+
+void testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+
+    // A minimal TLB refill handler at the normal refill vector (KSEG0: 0x80000000).
+    const auto mtc0 = [](unsigned rt, unsigned rd) {
+        return (0x10U << 26U) | (0x04U << 21U) | (rt << 16U) | (rd << 11U);
+    };
+    const std::uint32_t handler[] = {
+        mtc0(12U, m64plus::n64::Cp0::kEntryHi),  // MTC0 t4, EntryHi
+        mtc0(13U, m64plus::n64::Cp0::kEntryLo0), // MTC0 t5, EntryLo0
+        mtc0(14U, m64plus::n64::Cp0::kEntryLo1), // MTC0 t6, EntryLo1
+        mtc0(15U, m64plus::n64::Cp0::kIndex),    // MTC0 t7, Index
+        0x42000002U,                             // TLBWI
+        0x42000018U                              // ERET
+    };
+    for (std::size_t i = 0; i < sizeof(handler) / sizeof(handler[0]); ++i)
+        require(bus.write32(static_cast<std::uint32_t>(i * 4U), handler[i]),
+                "write synthetic TLB refill handler");
+
+    // The branch delay-slot SB targets an unmapped odd page in kuseg.
+    const std::uint32_t program[] = {
+        0x3C097020U, // LUI t1, 0x7020
+        0x3529159FU, // ORI t1, t1, 0x159f
+        0x2408007FU, // ADDIU t0, zero, 0x7f
+        0x08000405U, // J 0x80001014
+        0xA1280000U, // SB t0, 0(t1) -- TLB store miss in delay slot
+        0x240A0001U  // ADDIU t2, zero, 1
+    };
+    for (std::size_t i = 0; i < sizeof(program) / sizeof(program[0]); ++i)
+        require(bus.write32(0x1000U + static_cast<std::uint32_t>(i * 4U), program[i]),
+                "write TLB store retry program");
+
+    cpu.reset(0xFFFFFFFF80001000ULL);
+    cpu.setTlbEnabled(true);
+    cpu.setRegister(12U, 0x70200000U); // EntryHi: virtual pair containing BadVAddr
+    cpu.setRegister(13U, 0x07U);        // EntryLo0: PFN 0, valid, dirty, global
+    cpu.setRegister(14U, 0x47U);        // EntryLo1: PFN 1, valid, dirty, global
+    cpu.setRegister(15U, 0U);           // Index 0
+
+    for (unsigned i = 0; i < 4U; ++i)
+        require(machine.stepCpu(), "execute setup instruction before TLB store miss");
+    require(machine.stepCpu(), "execute jump before delay-slot TLB store miss");
+    require(machine.stepCpu(), "raise TLB store miss from branch delay slot");
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 3U &&
+                cpu.pc() == 0xFFFFFFFF80000000ULL &&
+                cpu.cp0().read(m64plus::n64::Cp0::kEpc) == 0xFFFFFFFF8000100CU &&
+                (cpu.cp0().read(m64plus::n64::Cp0::kCause) & (1ULL << 31U)) != 0U,
+            "TLB store miss enters refill vector and preserves branch EPC/BD");
+
+    for (unsigned i = 0; i < 6U; ++i)
+        require(machine.stepCpu(), "execute TLB refill handler and ERET");
+
+    require(cpu.pc() == 0xFFFFFFFF8000100CU,
+            "ERET returns to the branch so the delay-slot store can be retried");
+    require(machine.stepCpu(), "re-execute jump after TLB refill");
+    require(machine.stepCpu(), "retry delay-slot store after TLB mapping is installed");
+
+    std::uint8_t stored = 0;
+    require(bus.read8(0x159FU, stored) && stored == 0x7FU,
+            "refilled odd virtual page translates the retried SB to physical RDRAM");
+    require(cpu.pc() == 0xFFFFFFFF80001014ULL && cpu.reg(10U) == 0U,
+            "successful retry reaches the jump target without another exception");
+}
+
 int main() {
     testCp0EffectivePrivilegeControls64BitMode();
     testCpuMips3InstructionModeRestrictions();
@@ -4711,6 +4778,7 @@ int main() {
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
     testHleBootUsesTlbForKusegInstructionFetch();
     testHleBootTlbStoreMissInBranchDelaySlot();
+    testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore();
     testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
