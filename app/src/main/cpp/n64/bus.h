@@ -16,6 +16,7 @@ enum class BusRegion : std::uint8_t {
     DpRegisters,
     PiRegisters,
     SiRegisters,
+    PifRam,
     Cartridge,
     Unmapped
 };
@@ -40,6 +41,8 @@ public:
     static constexpr std::uint32_t kDpRegBase = 0x04100000U;
     static constexpr std::uint32_t kPiBase = 0x04600000U;
     static constexpr std::uint32_t kSiBase = 0x04800000U;
+    static constexpr std::uint32_t kPifRamBase = 0x1FC007C0U;
+    static constexpr std::size_t kPifRamSize = 64U;
     static constexpr std::uint32_t kSiStatus = kSiBase + 0x18U;
     static constexpr std::uint32_t kSiStatusDmaBusy = 1U << 0U;
     static constexpr std::uint32_t kSiStatusReadBusy = 1U << 1U;
@@ -160,6 +163,7 @@ private:
     std::vector<std::uint8_t> cartridge_{};
     std::array<std::uint8_t, kSpMemorySize> spDmem_{};
     std::array<std::uint8_t, kSpMemorySize> spImem_{};
+    std::array<std::uint8_t, kPifRamSize> pifRam_{};
     std::uint32_t miMode_ = 0;
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
