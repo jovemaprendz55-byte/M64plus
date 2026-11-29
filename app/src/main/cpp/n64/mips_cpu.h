@@ -40,7 +40,7 @@ class MipsCpu final {
 public:
     static constexpr std::size_t kTlbHistoryCount = 64;
     static constexpr std::size_t kCp0WriteHistoryCount = 32;
-    static constexpr std::size_t kInstructionHistoryCount = 32;
+    static constexpr std::size_t kInstructionHistoryCount = 64;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
