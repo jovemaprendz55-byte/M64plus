@@ -8,6 +8,7 @@ namespace m64plus::n64 {
 enum class TlbResult : std::uint8_t { Success, Miss, Invalid, Modified };
 
 struct TlbEntryData {
+    bool occupied = false;
     std::uint32_t virtualPairBase = 0;
     std::uint8_t asid = 0;
     std::uint32_t evenPfn = 0;
