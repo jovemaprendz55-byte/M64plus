@@ -10,6 +10,7 @@ enum class TlbResult : std::uint8_t { Success, Miss, Invalid, Modified };
 struct TlbEntryData {
     bool occupied = false;
     std::uint32_t virtualPairBase = 0;
+    std::uint32_t pageMask = 0;
     std::uint8_t asid = 0;
     std::uint32_t evenPfn = 0;
     std::uint32_t oddPfn = 0;
@@ -32,7 +33,8 @@ public:
     bool writeEntry(std::size_t index, std::uint32_t virtualPairBase,
                     std::uint8_t asid, std::uint32_t evenPfn,
                     std::uint32_t oddPfn, bool evenValid, bool oddValid,
-                    bool evenDirty, bool oddDirty, bool global) noexcept;
+                    bool evenDirty, bool oddDirty, bool global,
+                    std::uint32_t pageMask = 0) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
     int probe(std::uint64_t virtualAddress, std::uint8_t asid) const noexcept;
     TlbResult translate(std::uint64_t virtualAddress, std::uint8_t asid,
@@ -42,6 +44,7 @@ public:
 private:
     struct Entry {
         std::uint32_t vpn2 = 0;
+        std::uint32_t pageMask = 0;
         std::uint8_t asid = 0;
         std::uint32_t pfn[2]{};
         bool valid[2]{};
