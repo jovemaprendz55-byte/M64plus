@@ -829,9 +829,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
             return takeException(ExceptionCode::AddressLoad, effective);
         if (inSupervisorSegment && !cp0_.supervisorMode())
             return takeException(ExceptionCode::AddressLoad, effective);
-        // KSEG0/KSEG1 are unmapped direct segments and must bypass the TLB.
-        // The other mapped segments continue to use TLB translation.
-        if (!inDirectSegment && (tlbEnabled_ || inSupervisorSegment || inKernelSegment3)) {
+        // Route direct segments through translate(): it performs the
+        // unmapped KSEG0/KSEG1 physical alias (address & 0x1FFFFFFF).
+        // Mapped segments use the software-managed TLB when enabled.
+        if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
             std::uint32_t translated = 0;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated);
