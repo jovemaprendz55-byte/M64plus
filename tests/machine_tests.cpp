@@ -4886,7 +4886,44 @@ void testAbsent64DdReadReturnsOpenBusValue() {
             "absent 64DD register window does not accept byte reads");
 }
 
+void testViScanlineCounterAndInterruptAcknowledge() {
+    Bus bus;
+    // NTSC VI: 3094 VI clocks per line and 525 half-lines per field.
+    require(bus.write32(Bus::kViHSync, 3093U), "configure NTSC VI horizontal total");
+    require(bus.write32(Bus::kViVSync, 524U), "configure NTSC VI vertical total");
+    require(bus.write32(Bus::kViIntr, 2U), "configure VI interrupt at half-line 2");
+    require(bus.write32(Bus::kMiInterruptMask, 1U << 7U),
+            "enable MI mask for VI interrupt source");
+    std::uint32_t current = 99U;
+    require(bus.read32(Bus::kViCurrent, current) && current == 0U,
+            "VI_CURRENT starts at zero after reset");
+
+    bus.advanceViCountTicks(2979U);
+    require(bus.read32(Bus::kViCurrent, current) && current == 0U,
+            "VI does not advance before one complete NTSC scanline");
+    require(!bus.miInterruptPending(),
+            "VI interrupt is not asserted before the programmed line");
+
+    bus.advanceViCountTicks(1U);
+    require(bus.read32(Bus::kViCurrent, current) && current == 2U,
+            "VI_CURRENT advances by two half-line units per scanline");
+    require(bus.miInterruptPending(),
+            "VI asserts MI interrupt when VI_CURRENT reaches VI_INTR");
+
+    require(bus.write32(Bus::kViCurrent, 0xFFFFFFFFU),
+            "write to VI_CURRENT acknowledges the interrupt");
+    require(bus.read32(Bus::kViCurrent, current) && current == 2U,
+            "writing VI_CURRENT does not overwrite the read-only counter");
+    require(!bus.miInterruptPending(),
+            "VI_CURRENT write clears the VI interrupt source");
+
+    bus.advanceViCountTicks(2980U);
+    require(bus.read32(Bus::kViCurrent, current) && current == 4U,
+            "VI continues advancing after interrupt acknowledgement");
+}
+
 int main() {
+    testViScanlineCounterAndInterruptAcknowledge();
     testCp0EffectivePrivilegeControls64BitMode();
     testCpuMips3InstructionModeRestrictions();
     testCpuMips3MultiplyModeRestrictions();
