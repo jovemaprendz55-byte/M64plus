@@ -107,10 +107,16 @@ std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexce
         ++hostSteps;
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
-        // An exception changes CP0/PC but does not retire a guest instruction.
-        // Consume host budget so a fault cannot spin forever, then continue at
-        // the architectural exception vector; the guest handler may recover.
-        if (cpu_.instructionsExecuted() != countBefore) ++executed;
+        // A TLB load/store miss can be serviced by the guest's TLB-refill
+        // handler. Other exceptions (RI, syscall, address/bus faults, etc.)
+        // remain visible and stop this slice instead of running arbitrary code.
+        if (cpu_.instructionsExecuted() == countBefore) {
+            const std::uint8_t exception = cpu_.lastExceptionCode();
+            if (!cpu_.hasLastException() || (exception != 2U && exception != 3U))
+                break;
+        } else {
+            ++executed;
+        }
     }
     return executed;
 }
