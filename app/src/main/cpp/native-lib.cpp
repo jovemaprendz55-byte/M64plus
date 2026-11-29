@@ -790,7 +790,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     const auto& cpu = machine->cpu();
     // Snapshot architectural state at the exact fault boundary. GPRs are
     // unchanged because a faulting instruction is not retired.
-    jlong values[50] = {};
+    constexpr jsize kBaseValues = 50;
+    constexpr jsize kTlbEntryValues = 6;
+    constexpr jsize kDiagnosticValues = kBaseValues +
+            static_cast<jsize>(m64plus::n64::Tlb::kEntryCount) * kTlbEntryValues;
+    jlong values[kDiagnosticValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
@@ -809,9 +813,26 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[45] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kContext));
     values[46] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kWired));
     values[47] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kRandom));
-    // HI/LO are exposed separately by the CPU in a later diagnostic revision.
-    jlongArray result = env->NewLongArray(50);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 50, values);
+    // Capture all hardware TLB slots. Each slot stores: occupied, VPN pair,
+    // ASID, even PFN, odd PFN, and packed V/D/G flags.
+    for (std::size_t i = 0; i < m64plus::n64::Tlb::kEntryCount; ++i) {
+        m64plus::n64::TlbEntryData entry{};
+        if (!cpu.readTlbEntry(i, entry)) continue;
+        const std::size_t offset = static_cast<std::size_t>(kBaseValues) +
+                i * static_cast<std::size_t>(kTlbEntryValues);
+        values[offset] = entry.occupied ? 1LL : 0LL;
+        values[offset + 1U] = static_cast<jlong>(entry.virtualPairBase);
+        values[offset + 2U] = static_cast<jlong>(entry.asid);
+        values[offset + 3U] = static_cast<jlong>(entry.evenPfn);
+        values[offset + 4U] = static_cast<jlong>(entry.oddPfn);
+        values[offset + 5U] = (entry.evenValid ? 1LL : 0LL) |
+                (entry.oddValid ? 2LL : 0LL) |
+                (entry.evenDirty ? 4LL : 0LL) |
+                (entry.oddDirty ? 8LL : 0LL) |
+                (entry.global ? 16LL : 0LL);
+    }
+    jlongArray result = env->NewLongArray(kDiagnosticValues);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, kDiagnosticValues, values);
     return result;
 }
 
