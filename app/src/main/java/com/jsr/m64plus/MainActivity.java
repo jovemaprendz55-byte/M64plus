@@ -292,9 +292,9 @@ public final class MainActivity extends Activity {
         final int tlbEntryValues = 7;
         final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
         final int tlbHistoryEntryValues = 7;
-        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 8 * tlbHistoryEntryValues;
+        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * tlbHistoryEntryValues;
         final int cp0HistoryEntryValues = 5;
-        final int instructionHistoryOffset = cp0HistoryOffset + 1 + 8 * cp0HistoryEntryValues;
+        final int instructionHistoryOffset = cp0HistoryOffset + 1 + 32 * cp0HistoryEntryValues;
         if (info == null || info.length < instructionHistoryOffset + 1) return "";
 
         long badAddress = info[7] & 0xFFFFFFFFL;
@@ -351,7 +351,7 @@ public final class MainActivity extends Activity {
                .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
         }
 
-        int tlbOps = (int) Math.max(0L, Math.min(8L, info[tlbHistoryOffset]));
+        int tlbOps = (int) Math.max(0L, Math.min(64L, info[tlbHistoryOffset]));
         out.append("\nÚltimas operações TLB:");
         for (int i = 0; i < tlbOps; i++) {
             int base = tlbHistoryOffset + 1 + i * tlbHistoryEntryValues;
@@ -364,7 +364,7 @@ public final class MainActivity extends Activity {
                .append(" Random=0x").append(Long.toHexString(info[base + 6]));
         }
 
-        int cp0Writes = (int) Math.max(0L, Math.min(8L, info[cp0HistoryOffset]));
+        int cp0Writes = (int) Math.max(0L, Math.min(32L, info[cp0HistoryOffset]));
         out.append("\nÚltimas gravações CP0:");
         for (int i = 0; i < cp0Writes; i++) {
             int base = cp0HistoryOffset + 1 + i * cp0HistoryEntryValues;
