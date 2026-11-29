@@ -24,6 +24,7 @@ MipsCpu::MipsCpu() { reset(); }
 void MipsCpu::reset(std::uint64_t pc) {
     gpr_.fill(0);
     fpr_.fill(0);
+    fcr31_ = 0;
     pc_ = pc;
     executed_ = 0;
     hi_ = 0;
@@ -625,6 +626,20 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) == 0U)
                 return takeException(ExceptionCode::ReservedInstruction);
             fpr_[rd] = gpr_[rt];
+        } else if (rs == 0x02U) { // CFC1: read FPU control register.
+            if ((instruction & 0x7FFU) != 0U)
+                return takeException(ExceptionCode::ReservedInstruction);
+            std::uint32_t controlValue = 0;
+            if (rd == 0U) controlValue = 0x00000B00U; // R4300 FIR identification.
+            else if (rd == 31U) controlValue = fcr31_;
+            else return takeException(ExceptionCode::ReservedInstruction);
+            destination = rt;
+            result = signExtend32(controlValue);
+            writeRegister = true;
+        } else if (rs == 0x06U) { // CTC1: write FPU control register.
+            if ((instruction & 0x7FFU) != 0U || rd != 31U)
+                return takeException(ExceptionCode::ReservedInstruction);
+            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);
         } else {
             return takeException(ExceptionCode::ReservedInstruction);
         }
