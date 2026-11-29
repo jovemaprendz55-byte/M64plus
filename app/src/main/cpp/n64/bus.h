@@ -139,6 +139,8 @@ public:
     void setMiInterrupt(unsigned source, bool asserted) noexcept;
     std::uint32_t miInterruptMask() const noexcept;
     bool miInterruptPending() const noexcept;
+    // Advances the initial NTSC VI timing model using modeled CP0 Count ticks.
+    void advanceViCountTicks(std::uint64_t countTicks) noexcept;
     // Inspect the next command word without advancing DPC_CURRENT.
     bool peekDpCommand(std::uint64_t& command) const noexcept;
     // Consume a complete command atomically; DPC_CURRENT advances only on success.
@@ -188,6 +190,8 @@ private:
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
     std::array<std::uint32_t, 14> viRegisters_{};
+    std::uint64_t viClockRemainder_ = 0;
+    std::uint64_t viLineClock_ = 0;
     std::uint32_t spMemAddr_ = 0;
     std::uint32_t spDramAddr_ = 0;
     std::uint32_t spReadLength_ = 0;
