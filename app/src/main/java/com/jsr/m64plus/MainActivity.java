@@ -319,6 +319,8 @@ public final class MainActivity extends Activity {
         int occupied = 0;
         int validEntries = 0;
         int matching = -1;
+        int matchingPage = -1;
+        boolean matchingPageValid = false;
 
         StringBuilder out = new StringBuilder();
         out.append("\nRegistradores: AT=0x").append(Long.toHexString(info[10]))
@@ -342,9 +344,15 @@ public final class MainActivity extends Activity {
             long pairMask = (pageOffsetMask << 1) | 1L;
             boolean global = (flags & 16L) != 0L;
             if ((badAddress & ~pairMask) == (vpn2 & ~pairMask) &&
-                    (global || asid == requestedAsid)) matching = i;
+                    (global || asid == requestedAsid)) {
+                matching = i;
+                matchingPage = (badAddress & (pageOffsetMask + 1L)) != 0L ? 1 : 0;
+                matchingPageValid = (flags & (1L << matchingPage)) != 0L;
+            }
         }
-        out.append(matching < 0 ? "MISS" : "MATCH")
+        out.append(matching < 0 ? "MISS" :
+                   (matchingPageValid ? "MATCH VÁLIDO" : "MATCH INVÁLIDO"))
+           .append(" | página=").append(matchingPage == 0 ? "PAR" : matchingPage == 1 ? "ÍMPAR" : "N/A")
            .append(" | VPN2=0x").append(Long.toHexString(requestedVpn2))
            .append(" | ASID=0x").append(Long.toHexString(requestedAsid))
            .append(" | válidas=").append(validEntries).append("/").append(occupied);
