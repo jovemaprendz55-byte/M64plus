@@ -356,23 +356,48 @@ public final class MainActivity extends Activity {
         final int historyEntrySize = 7;
         int historyCount = (int) Math.max(0L, Math.min(8L, info[historyOffset]));
         if (historyCount == 0) {
-            out.append("\\nHistórico TLB: nenhuma operação registrada");
+            out.append('\n').append("Histórico TLB: nenhuma operação registrada");
         } else {
             String[] operationNames = {"?", "TLBP", "TLBR", "TLBWI", "TLBWR"};
             int first = Math.max(0, historyCount - 3);
-            out.append("\\nÚltimas operações TLB:");
+            out.append('\n').append("Últimas operações TLB:");
             for (int i = first; i < historyCount; i++) {
                 int base = historyOffset + 1 + i * historyEntrySize;
                 int operation = (int) info[base];
                 String name = operation > 0 && operation < operationNames.length
                         ? operationNames[operation] : "TLB?";
-                out.append("\\n").append(name)
+                out.append('\n').append(name)
                    .append(" PC=0x").append(Long.toHexString(info[base + 1]))
                    .append(" EH=0x").append(Long.toHexString(info[base + 2]))
                    .append(" EL0=0x").append(Long.toHexString(info[base + 3]))
                    .append(" EL1=0x").append(Long.toHexString(info[base + 4]))
                    .append(" Index=0x").append(Long.toHexString(info[base + 5]))
                    .append(" Random=0x").append(Long.toHexString(info[base + 6]));
+            }
+        }
+
+        final int cp0HistoryOffset = historyOffset + 1 + 8 * historyEntrySize;
+        int cp0Count = (int) Math.max(0L, Math.min(8L, info[cp0HistoryOffset]));
+        if (cp0Count > 0) {
+            String[] cp0Names = new String[32];
+            cp0Names[0] = "Index";
+            cp0Names[2] = "EntryLo0";
+            cp0Names[3] = "EntryLo1";
+            cp0Names[5] = "PageMask";
+            cp0Names[6] = "Wired";
+            cp0Names[10] = "EntryHi";
+            int firstCp0 = Math.max(0, cp0Count - 4);
+            out.append('\n').append("Últimas escritas CP0:");
+            for (int i = firstCp0; i < cp0Count; i++) {
+                int base = cp0HistoryOffset + 1 + i * 5;
+                int register = (int) info[base + 1];
+                String registerName = register >= 0 && register < cp0Names.length
+                        && cp0Names[register] != null ? cp0Names[register] : "CP0[" + register + "]";
+                out.append('\n').append(registerName)
+                   .append(" PC=0x").append(Long.toHexString(info[base]))
+                   .append(" rt=").append(info[base + 2])
+                   .append(" origem=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" valor=0x").append(Long.toHexString(info[base + 4]));
             }
         }
         return out.toString();
