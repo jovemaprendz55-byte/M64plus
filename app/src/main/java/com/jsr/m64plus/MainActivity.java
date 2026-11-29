@@ -362,6 +362,27 @@ public final class MainActivity extends Activity {
         out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
         out.append(" | ASID=0x").append(Long.toHexString(requestedAsid));
         out.append(" | entradas ocupadas=").append(occupied);
+        // When a translation misses, print every occupied slot so the log
+        // reveals whether the required VPN2/ASID exists with valid page bits.
+        if (matching < 0) {
+            out.append('\n').append("Tabela TLB (índice | VPN2 | ASID | PageMask | PFN0/PFN1 | V/D/G):");
+            for (int i = 0; i < 32; i++) {
+                int base = 50 + i * 7;
+                if (info[base] == 0L) continue;
+                long flags = info[base + 6];
+                out.append('\n').append(i)
+                   .append(" VPN2=0x").append(Long.toHexString(info[base + 1] & 0xFFFFFFFFL))
+                   .append(" ASID=0x").append(Long.toHexString(info[base + 3] & 0xFFL))
+                   .append(" PM=0x").append(Long.toHexString(info[base + 2] & 0xFFFFFFFFL))
+                   .append(" PFN0=0x").append(Long.toHexString(info[base + 4] & 0xFFFFFL))
+                   .append(" PFN1=0x").append(Long.toHexString(info[base + 5] & 0xFFFFFL))
+                   .append(" V0=").append((flags & 1L) != 0L ? 1 : 0)
+                   .append(" V1=").append((flags & 2L) != 0L ? 1 : 0)
+                   .append(" D0=").append((flags & 4L) != 0L ? 1 : 0)
+                   .append(" D1=").append((flags & 8L) != 0L ? 1 : 0)
+                   .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
+            }
+        }
         if (matching >= 0) {
             out.append(" | índice=").append(matching)
                .append(" | PageMask=0x").append(Long.toHexString(info[50 + matching * 7 + 2]))
