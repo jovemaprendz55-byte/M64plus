@@ -1,6 +1,8 @@
 package com.jsr.m64plus;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
@@ -24,6 +26,8 @@ public final class MainActivity extends Activity {
     static { System.loadLibrary("m64plus_native"); }
     private GLSurfaceView glSurfaceView;
     private TextView cpuStatusView;
+    private Button copyDiagnosticButton;
+    private String lastCpuDiagnostic = "";
     private long nativeMachineHandle;
     private final Object nativeMachineLock = new Object();
     private volatile boolean cpuExecutionRequested;
@@ -119,8 +123,17 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM);
-        statusParams.setMargins(margin, 0, margin, margin);
+        statusParams.setMargins(margin, 0, margin, margin + (int) (64 * getResources().getDisplayMetrics().density));
         root.addView(cpuStatusView, statusParams);
+        copyDiagnosticButton = new Button(this);
+        copyDiagnosticButton.setText("COPIAR DIAGNÓSTICO");
+        copyDiagnosticButton.setVisibility(View.GONE);
+        copyDiagnosticButton.setOnClickListener(view -> copyCpuDiagnostic());
+        FrameLayout.LayoutParams copyParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        copyParams.setMargins(margin, 0, margin, margin);
+        root.addView(copyDiagnosticButton, copyParams);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -229,7 +242,9 @@ public final class MainActivity extends Activity {
                             + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8]);
                     Log.e(TAG, diagnostic);
                     runOnUiThread(() -> {
+                        lastCpuDiagnostic = diagnostic;
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                        if (copyDiagnosticButton != null) copyDiagnosticButton.setVisibility(View.VISIBLE);
                     });
                     cpuExecutionRequested = false;
                     break;
@@ -294,6 +309,20 @@ public final class MainActivity extends Activity {
             Log.i(TAG, "CPU_EXECUTION=EXITED");
         }, "M64plus-CPU");
         cpuExecutionThread.start();
+    }
+
+    private void copyCpuDiagnostic() {
+        if (lastCpuDiagnostic == null || lastCpuDiagnostic.isEmpty()) {
+            Toast.makeText(this, "Nenhum diagnóstico disponível.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            Toast.makeText(this, "Não foi possível acessar a área de transferência.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("M64plus diagnóstico da CPU", lastCpuDiagnostic));
+        Toast.makeText(this, "Diagnóstico copiado. Cole a mensagem aqui no ChatGPT.", Toast.LENGTH_LONG).show();
     }
 
     private void stopCpuExecution() {
