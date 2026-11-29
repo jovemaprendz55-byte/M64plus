@@ -123,6 +123,9 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.instruction = instruction;
     item.t0 = gpr_[8];
     item.t1 = gpr_[9];
+    item.v0 = gpr_[2];
+    item.v1 = gpr_[3];
+    item.a0 = gpr_[4];
     instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
     if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
 }
