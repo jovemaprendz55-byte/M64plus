@@ -772,7 +772,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
     // Other cache operations remain explicit Reserved Instruction faults until
     // their cache/tag behavior is modeled.
     case 0x2F: {
-        const effective = a + signExtend16(immediate);
+        const std::uint64_t effective = a + signExtend16(immediate);
         if (rt != 0x19U)
             return takeException(ExceptionCode::ReservedInstruction);
         if (effective > 0xFFFFFFFFULL &&
