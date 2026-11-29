@@ -219,9 +219,17 @@ public final class MainActivity extends Activity {
                         final long displayedPc = pc;
                         runOnUiThread(() -> {
                             if (cpuStatusView != null) {
-                                cpuStatusView.setText("CPU executando: " + displayedTotal
+                                String diagnostic = "CPU executando: " + displayedTotal
                                         + " instruções | PC=0x" + Long.toHexString(displayedPc)
-                                        + " | imagem do jogo ainda não disponível");
+                                        + " | imagem do jogo ainda não disponível";
+                                if (exceptionInfo != null && exceptionInfo.length >= 8
+                                        && exceptionInfo[3] != 0L) {
+                                    diagnostic += "\\nÚltima exceção: código=" + exceptionInfo[2]
+                                            + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
+                                            + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
+                                            + " | Status=0x" + Long.toHexString(exceptionInfo[6]);
+                                }
+                                cpuStatusView.setText(diagnostic);
                             }
                         });
                         lastStatusUpdate = now;
