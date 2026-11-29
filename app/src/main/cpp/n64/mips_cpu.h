@@ -14,6 +14,14 @@ struct Cp0WriteSnapshot {
     std::uint64_t resultValue = 0;
 };
 
+struct MemoryWriteSnapshot {
+    std::uint64_t pc = 0;
+    std::uint32_t instruction = 0;
+    std::uint32_t virtualAddress = 0;
+    std::uint32_t physicalAddress = 0;
+    std::uint32_t observedWord = 0;
+};
+
 struct InstructionSnapshot {
     std::uint64_t pc = 0;
     std::uint64_t instruction = 0;
@@ -41,6 +49,7 @@ public:
     static constexpr std::size_t kTlbHistoryCount = 64;
     static constexpr std::size_t kCp0WriteHistoryCount = 32;
     static constexpr std::size_t kInstructionHistoryCount = 64;
+    static constexpr std::size_t kMemoryWriteHistoryCount = 16;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -71,6 +80,8 @@ public:
                       Cp0WriteSnapshot& output) const noexcept;
     bool readInstruction(std::size_t chronologicalIndex,
                          InstructionSnapshot& output) const noexcept;
+    bool readMemoryWrite(std::size_t chronologicalIndex,
+                         MemoryWriteSnapshot& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
@@ -100,6 +111,12 @@ private:
     std::size_t instructionHistoryNext_ = 0;
     std::size_t instructionHistorySize_ = 0;
     void recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept;
+    void recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
+                           std::uint32_t virtualAddress, std::uint32_t physicalAddress,
+                           std::uint32_t observedWord) noexcept;
+    std::array<MemoryWriteSnapshot, kMemoryWriteHistoryCount> memoryWriteHistory_{};
+    std::size_t memoryWriteHistoryNext_ = 0;
+    std::size_t memoryWriteHistorySize_ = 0;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
     bool lastExceptionTlbRefill_ = false;
