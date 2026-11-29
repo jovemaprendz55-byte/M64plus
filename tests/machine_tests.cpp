@@ -810,6 +810,17 @@ void testCpuRunnerStopsWhenInstructionRaisesException() {
             "CPU records the faulting instruction word");
     require(machine.cpu().lastExceptionCode() == 10U,
             "CPU records Reserved Instruction exception code");
+    require(((machine.cpu().lastExceptionCause() >> 2U) & 0x1FU) == 10U,
+            "CPU snapshots Cause at the exception boundary");
+    require(machine.cpu().lastExceptionEpc() == 0xFFFFFFFF80000000ULL,
+            "CPU snapshots EPC at the exception boundary");
+    require((machine.cpu().lastExceptionStatus() & m64plus::n64::Cp0::kStatusExl) != 0U,
+            "CPU snapshots Status with EXL set");
+    machine.cpu().setCp0Register(m64plus::n64::Cp0::kEpc, 0U);
+    machine.cpu().setCp0Register(m64plus::n64::Cp0::kStatus, 0U);
+    require(machine.cpu().lastExceptionEpc() == 0xFFFFFFFF80000000ULL &&
+            (machine.cpu().lastExceptionStatus() & m64plus::n64::Cp0::kStatusExl) != 0U,
+            "exception snapshot remains stable after guest CP0 changes");
 }
 
 
