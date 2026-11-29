@@ -44,7 +44,10 @@ void MipsCpu::reset(std::uint64_t pc) {
     cp0WriteHistorySize_ = 0;
     instructionHistory_ = {};
     instructionHistoryNext_ = 0;
-    instructionHistorySize_ = 0;\n    refillHistory_ = {};\n    refillHistoryNext_ = 0;\n    refillHistorySize_ = 0;
+    instructionHistorySize_ = 0;
+    refillHistory_ = {};
+    refillHistoryNext_ = 0;
+    refillHistorySize_ = 0;
     memoryWriteHistory_ = {};
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
