@@ -51,6 +51,7 @@ struct TlbOperationSnapshot {
     std::uint64_t entryLo1 = 0;
     std::uint64_t index = 0;
     std::uint64_t random = 0;
+    std::uint64_t pageMask = 0;
 };
 
 class MipsCpu final {
