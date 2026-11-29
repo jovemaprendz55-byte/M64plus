@@ -816,7 +816,10 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
             kInstructionHistoryEntryValues;
     constexpr jsize kBootMemoryProbeValues = 8;
-    jlong values[kDiagnosticValues + kBootMemoryProbeValues] = {};
+    constexpr jsize kMemoryWriteHistoryValues = 1 +
+            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 5;
+    jlong values[kDiagnosticValues + kBootMemoryProbeValues +
+                 kMemoryWriteHistoryValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
@@ -958,9 +961,28 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[probeBase + 6] = static_cast<jlong>(romOffset1);
     values[probeBase + 7] = static_cast<jlong>(rdram1 ^ (static_cast<std::uint64_t>(rom1) << 32U));
 
-    jlongArray result = env->NewLongArray(kDiagnosticValues + kBootMemoryProbeValues);
+    const jsize writeBase = probeBase + kBootMemoryProbeValues;
+    const std::size_t writeCount = m64plus::n64::MipsCpu::kMemoryWriteHistoryCount;
+    values[writeBase] = static_cast<jlong>(writeCount);
+    for (std::size_t i = 0; i < writeCount; ++i) {
+        m64plus::n64::MemoryWriteSnapshot write{};
+        if (!cpu.readMemoryWrite(i, write)) {
+            values[writeBase] = static_cast<jlong>(i);
+            break;
+        }
+        const std::size_t offset = static_cast<std::size_t>(writeBase + 1) + i * 5U;
+        values[offset] = static_cast<jlong>(write.pc);
+        values[offset + 1U] = static_cast<jlong>(write.instruction);
+        values[offset + 2U] = static_cast<jlong>(write.virtualAddress);
+        values[offset + 3U] = static_cast<jlong>(write.physicalAddress);
+        values[offset + 4U] = static_cast<jlong>(write.observedWord);
+    }
+
+    const jsize totalValues = kDiagnosticValues + kBootMemoryProbeValues +
+            kMemoryWriteHistoryValues;
+    jlongArray result = env->NewLongArray(totalValues);
     if (result != nullptr) {
-        env->SetLongArrayRegion(result, 0, kDiagnosticValues + kBootMemoryProbeValues, values);
+        env->SetLongArrayRegion(result, 0, totalValues, values);
     }
     return result;
 }
