@@ -12,6 +12,7 @@ constexpr std::uint64_t kCauseInterruptPendingMask = 0xFFULL << 8U;
 constexpr std::uint64_t kStatusWritableMask = 0xFFFFFFFFULL;
 constexpr std::uint64_t kEntryLoMask = 0x03FFFFFFULL;
 constexpr std::uint64_t kEntryHiMask = 0xFFFFE0FFULL;
+constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
 }
@@ -43,8 +44,7 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = (registers_[index] & ~kContextMask) | (value & kContextMask);
         return true;
     case kPageMask:
-        // This first TLB implementation supports fixed 4 KiB pages only.
-        registers_[index] = 0;
+        registers_[index] = value & kPageMaskMask;
         return true;
     case kWired:
         registers_[index] = value & 0x1FULL;
