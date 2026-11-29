@@ -67,6 +67,7 @@ public:
     std::uint64_t instructionsExecuted() const noexcept;
     bool hasLastException() const noexcept;
     bool lastExceptionTlbRefill() const noexcept;
+    bool haltedOnException() const noexcept;
     void clearLastException() noexcept;
     std::uint64_t lastExceptionPc() const noexcept;
     std::uint32_t lastExceptionPhysicalAddress() const noexcept;
