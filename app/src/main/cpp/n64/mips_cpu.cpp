@@ -43,6 +43,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     cp0WriteHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
+    haltedOnException_ = false;
     lastExceptionPc_ = 0;
     lastExceptionPhysicalAddress_ = 0;
     lastExceptionInstruction_ = 0;
@@ -111,6 +112,10 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
 }
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
+    // Debugging policy: once an architectural exception is raised, freeze the
+    // CPU at that first fault. Do not execute the exception vector until an
+    // explicit reset, so later handler faults cannot overwrite the evidence.
+    if (haltedOnException_) return false;
     const bool inDelaySlot = pendingBranch_;
     std::uint32_t instructionAddress = static_cast<std::uint32_t>(pc_);
     std::uint32_t currentInstruction = 0;
@@ -124,6 +129,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
                                    coprocessorNumber);
+        haltedOnException_ = true;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
         cp0_.tick();
