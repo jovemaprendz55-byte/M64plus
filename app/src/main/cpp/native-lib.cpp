@@ -822,7 +822,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kRefillHistoryOffset = kDiagnosticValues + kBootMemoryProbeValues +
             kMemoryWriteHistoryValues;
     constexpr jsize kRefillHistoryValues = 1 +
-            static_cast<jsize>(m64plus::n64::MipsCpu::kRefillTraceCount) * 9;
+            static_cast<jsize>(m64plus::n64::MipsCpu::kRefillTraceCount) * 14;
     jlong values[kRefillHistoryOffset + kRefillHistoryValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
@@ -917,6 +917,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 6U] = static_cast<jlong>(instruction.a0);
         values[offset + 7U] = static_cast<jlong>(instruction.k0);
         values[offset + 8U] = static_cast<jlong>(instruction.k1);
+        values[offset + 9U] = static_cast<jlong>(instruction.t2);
+        values[offset + 10U] = static_cast<jlong>(instruction.t8);
+        values[offset + 11U] = static_cast<jlong>(instruction.sp);
+        values[offset + 12U] = static_cast<jlong>(instruction.ra);
+        values[offset + 13U] = static_cast<jlong>(instruction.a1);
     }
     // Compare the two TLB page-table words with the original cartridge bytes.
     // This does not modify emulated memory or alter TLB validity.
@@ -1009,7 +1014,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             values[kRefillHistoryOffset] = static_cast<jlong>(i);
             break;
         }
-        const std::size_t offset = static_cast<std::size_t>(kRefillHistoryOffset + 1) + i * 9U;
+        const std::size_t offset = static_cast<std::size_t>(kRefillHistoryOffset + 1) + i * 14U;
         values[offset] = static_cast<jlong>(instruction.pc);
         values[offset + 1U] = static_cast<jlong>(instruction.instruction);
         values[offset + 2U] = static_cast<jlong>(instruction.t0);
