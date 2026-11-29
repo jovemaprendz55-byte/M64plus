@@ -225,7 +225,8 @@ public final class MainActivity extends Activity {
                     exceptionInfo = nativeMachineCpuExceptionInfo(nativeMachineHandle);
                 }
                 final boolean hasException = exceptionInfo != null &&
-                        exceptionInfo.length >= 9 && exceptionInfo[3] != 0L;
+                        exceptionInfo.length >= 50 && exceptionInfo[3] != 0L &&
+                        exceptionInfo[49] != 0L;
                 if (hasException) {
                     final String diagnostic = "CPU PARADA: exceção " + exceptionInfo[2]
                             + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
