@@ -41,6 +41,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     cp0WriteHistory_ = {};
     cp0WriteHistoryNext_ = 0;
     cp0WriteHistorySize_ = 0;
+    instructionHistory_ = {};
+    instructionHistoryNext_ = 0;
+    instructionHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
     haltedOnException_ = false;
@@ -114,6 +117,25 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
     output = cp0WriteHistory_[(oldest + chronologicalIndex) % kCp0WriteHistoryCount];
     return true;
 }
+void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept {
+    auto& item = instructionHistory_[instructionHistoryNext_];
+    item.pc = pc;
+    item.instruction = instruction;
+    item.t0 = gpr_[8];
+    item.t1 = gpr_[9];
+    instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
+    if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
+}
+bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
+                              InstructionSnapshot& output) const noexcept {
+    if (chronologicalIndex >= instructionHistorySize_) return false;
+    const std::size_t oldest =
+        (instructionHistoryNext_ + kInstructionHistoryCount - instructionHistorySize_) %
+        kInstructionHistoryCount;
+    output = instructionHistory_[(oldest + chronologicalIndex) % kInstructionHistoryCount];
+    return true;
+}
+
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
     // Optional diagnostic mode freezes at the first fault. Normal emulation
@@ -172,6 +194,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
     if (!memory.read32(instructionAddress, instruction))
         return takeException(ExceptionCode::BusInstruction, pc_);
     currentInstruction = instruction;
+    recordInstruction(pc_, instruction);
     const std::uint64_t oldBranchTarget = pendingBranchTarget_;
     const unsigned opcode = instruction >> 26U;
     const unsigned rs = (instruction >> 21U) & 31U;
