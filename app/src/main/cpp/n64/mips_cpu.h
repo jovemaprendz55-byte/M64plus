@@ -6,8 +6,19 @@
 namespace m64plus::n64 {
 class Rdram;
 class Bus;
+struct TlbOperationSnapshot {
+    std::uint8_t operation = 0; // 1=TLBP, 2=TLBR, 3=TLBWI, 4=TLBWR
+    std::uint64_t pc = 0;
+    std::uint64_t entryHi = 0;
+    std::uint64_t entryLo0 = 0;
+    std::uint64_t entryLo1 = 0;
+    std::uint64_t index = 0;
+    std::uint64_t random = 0;
+};
+
 class MipsCpu final {
 public:
+    static constexpr std::size_t kTlbHistoryCount = 8;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -25,6 +36,8 @@ public:
     std::uint8_t lastExceptionCode() const noexcept;
     const Cp0& cp0() const noexcept;
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
+    bool readTlbOperation(std::size_t chronologicalIndex,
+                          TlbOperationSnapshot& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
@@ -40,6 +53,10 @@ private:
     std::uint64_t pendingBranchTarget_ = 0;
     Cp0 cp0_{};
     Tlb tlb_{};
+    std::array<TlbOperationSnapshot, kTlbHistoryCount> tlbHistory_{};
+    std::size_t tlbHistoryNext_ = 0;
+    std::size_t tlbHistorySize_ = 0;
+    void recordTlbOperation(std::uint8_t operation) noexcept;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
