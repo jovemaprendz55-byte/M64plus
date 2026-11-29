@@ -15,6 +15,7 @@ void Bus::reset() noexcept {
     miMode_ = 0;
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
+    viRegisters_.fill(0);
     spMemAddr_ = 0;
     spDramAddr_ = 0;
     spReadLength_ = 0;
@@ -83,6 +84,8 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         return BusRegion::SpImem;
     if (address >= kMiBase && address < kMiBase + 0x10U)
         return BusRegion::MiRegisters;
+    if (address >= kViBase && address < kViBase + 0x38U)
+        return BusRegion::ViRegisters;
     if (address >= kDpRegBase && address < kDpRegBase + 0x20U)
         return BusRegion::DpRegisters;
     if (address >= kPiBase && address < kPiBase + 0x34U)
@@ -131,6 +134,7 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
         value = spImem_[address - kSpImemBase];
         return true;
     case BusRegion::MiRegisters:
+    case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
@@ -185,6 +189,7 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
             ? readMiRegister(address, value)
+            : selected == BusRegion::ViRegisters ? readViRegister(address, value)
             : selected == BusRegion::SpRegisters ? readSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? readDpRegister(address, value)
             : selected == BusRegion::PiRegisters ? readPiRegister(address, value)
@@ -214,6 +219,7 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
             (static_cast<std::uint32_t>(input[2]) << 8U) | input[3];
         return selected == BusRegion::MiRegisters
             ? writeMiRegister(address, value)
+            : selected == BusRegion::ViRegisters ? writeViRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
             : selected == BusRegion::PiRegisters ? writePiRegister(address, value)
@@ -294,6 +300,26 @@ bool Bus::readMiRegister(std::uint32_t address, std::uint32_t& value) const noex
     case kMiInterruptMask: value = miInterruptMask_; return true;
     default: return false;
     }
+}
+
+
+bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
+    if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
+        return false;
+    const std::size_t index = (address - kViBase) / 4U;
+    value = viRegisters_[index];
+    return true;
+}
+
+bool Bus::writeViRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
+        return false;
+    const std::size_t index = (address - kViBase) / 4U;
+    // VI_CURRENT is a live, read-only scanline counter. Until VI timing is
+    // clocked by the machine scheduler, its deterministic reset value is 0.
+    if (address == kViCurrent) return true;
+    viRegisters_[index] = value;
+    return true;
 }
 
 bool Bus::writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept {
