@@ -28,6 +28,33 @@ void testMiVersionRegisterReportsRcpRevision() {
             "MI_VERSION remains unchanged after a write");
 }
 
+void testMiModeAcknowledgesOnlyDpInterrupt() {
+    Bus bus;
+    constexpr std::uint32_t dpSource = 1U << 5U;
+    constexpr std::uint32_t spSource = 1U << 0U;
+    constexpr std::uint32_t enableDp = 1U << 11U;
+    constexpr std::uint32_t enableSp = 1U << 1U;
+
+    bus.setMiInterrupt(5U, true);
+    bus.setMiInterrupt(0U, true);
+    require(bus.write32(Bus::kMiInterruptMask, enableDp | enableSp),
+            "enable DP and SP interrupt sources");
+    require(bus.miInterruptPending(),
+            "DP and SP interrupts are pending before MI_MODE acknowledgement");
+
+    require(bus.write32(Bus::kMiMode, 1U << 11U),
+            "MI_MODE bit 11 acknowledges the DP interrupt");
+    std::uint32_t pending = 0U;
+    require(bus.read32(Bus::kMiInterrupt, pending),
+            "read MI interrupt register after DP acknowledgement");
+    require((pending & dpSource) == 0U,
+            "MI_MODE DP acknowledgement clears the DP interrupt source");
+    require((pending & spSource) != 0U,
+            "MI_MODE DP acknowledgement preserves the unrelated SP interrupt");
+    require(bus.miInterruptPending(),
+            "unrelated enabled SP interrupt remains pending");
+}
+
 void testMiInterruptRegisterReflectsSourcesAndIsReadOnly() {
     Bus bus;
     std::uint32_t pending = 0U;
@@ -677,6 +704,7 @@ void testCartridgeRomMappingAndValidation() {
 } // namespace
 
 int main() {
+    testMiModeAcknowledgesOnlyDpInterrupt();
     testMiInterruptRegisterReflectsSourcesAndIsReadOnly();
     testMiInterruptSourcesRemainIndependent();
     testMiInterruptMaskSetAndClearCommands();
