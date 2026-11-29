@@ -378,6 +378,24 @@ public final class MainActivity extends Activity {
                 out.append("\nNenhuma escrita registrada nas PTEs observadas.");
             }
         }
+        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * 9;
+        if (info.length > refillHistoryOffset) {
+            int refillCount = (int) Math.max(0L,
+                    Math.min(128L, info[refillHistoryOffset]));
+            out.append("\\nHistórico preservado do código de tratamento TLB (0x70018000–0x7001AFFF):");
+            int firstRefill = Math.max(0, refillCount - 64);
+            for (int i = firstRefill; i < refillCount; i++) {
+                int base = refillHistoryOffset + 1 + i * 9;
+                if (base + 8 >= info.length) break;
+                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" t0=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" t1=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" v0=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" v1=0x").append(Long.toHexString(info[base + 5]))
+                   .append(" a0=0x").append(Long.toHexString(info[base + 6]));
+            }
+        }
         return out.toString();
     }
 
