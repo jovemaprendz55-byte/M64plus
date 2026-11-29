@@ -271,6 +271,11 @@ bool Bus::readMiRegister(std::uint32_t address, std::uint32_t& value) const noex
 bool Bus::writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     switch (address) {
     case kMiMode:
+        // MI_MODE bit 11 is a write-one command that acknowledges the RDP
+        // interrupt. It is not part of the readable MI_MODE state.
+        if ((value & (1U << 11U)) != 0U) {
+            setMiInterrupt(5U, false);
+        }
         miMode_ = value & 0x7FU;
         return true;
     case kMiVersion:
