@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.TextView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
@@ -21,6 +22,7 @@ public final class MainActivity extends Activity {
     private static final int MAX_ROM_BYTES = 64 * 1024 * 1024;
     static { System.loadLibrary("m64plus_native"); }
     private GLSurfaceView glSurfaceView;
+    private TextView cpuStatusView;
     private long nativeMachineHandle;
     private final Object nativeMachineLock = new Object();
     private volatile boolean cpuExecutionRequested;
@@ -107,6 +109,17 @@ public final class MainActivity extends Activity {
         int margin = (int) (16 * getResources().getDisplayMetrics().density);
         buttonParams.setMargins(margin, margin, margin, margin);
         root.addView(openRomButton, buttonParams);
+        cpuStatusView = new TextView(this);
+        cpuStatusView.setText("M64plus pronto. Selecione uma ROM para iniciar o teste.");
+        cpuStatusView.setTextColor(android.graphics.Color.WHITE);
+        cpuStatusView.setTextSize(12);
+        cpuStatusView.setPadding(margin, margin / 2, margin, margin / 2);
+        cpuStatusView.setBackgroundColor(0x99000000);
+        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM);
+        statusParams.setMargins(margin, 0, margin, margin);
+        root.addView(cpuStatusView, statusParams);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -166,6 +179,11 @@ public final class MainActivity extends Activity {
             final String resultMessage = message;
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, resultMessage, Toast.LENGTH_LONG).show();
+                if (cpuStatusView != null) {
+                    cpuStatusView.setText(cartridgeBooted
+                            ? "ROM carregada. Verificando execução da CPU..."
+                            : resultMessage);
+                }
                 if (cartridgeBooted) startCpuExecution();
             });
         }, "M64plus-ROM-loader").start();
@@ -191,15 +209,25 @@ public final class MainActivity extends Activity {
                     exceptionInfo = nativeMachineCpuExceptionInfo(nativeMachineHandle);
                 }
                 if (executed <= 0) {
+                    final String diagnostic;
                     if (exceptionInfo != null && exceptionInfo.length >= 4 && exceptionInfo[3] != 0L) {
+                        diagnostic = "CPU parou: exceção " + exceptionInfo[2]
+                                + " | PC=0x" + Long.toHexString(exceptionInfo[0])
+                                + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
+                                + " | vetor=0x" + Long.toHexString(pc);
                         Log.e(TAG, "CPU_EXCEPTION=code=" + exceptionInfo[2]
                                 + "; faultPC=0x" + Long.toHexString(exceptionInfo[0])
                                 + "; instruction=0x" + Long.toHexString(exceptionInfo[1])
                                 + "; exceptionVectorPC=0x" + Long.toHexString(pc));
                     } else {
+                        diagnostic = "CPU parou sem executar instrução | PC=0x"
+                                + Long.toHexString(pc);
                         Log.w(TAG, "CPU_EXECUTION=STOPPED; no instruction executed; PC=0x"
                                 + Long.toHexString(pc));
                     }
+                    runOnUiThread(() -> {
+                        if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                    });
                     cpuExecutionRequested = false;
                     break;
                 }
