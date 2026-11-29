@@ -400,9 +400,9 @@ public final class MainActivity extends Activity {
         }
 
         int instructionCount = (int) Math.max(0L,
-                Math.min(32L, info[instructionHistoryOffset]));
+                Math.min(64L, info[instructionHistoryOffset]));
         if (instructionCount > 0) {
-            int firstInstruction = Math.max(0, instructionCount - 8);
+            int firstInstruction = Math.max(0, instructionCount - 24);
             out.append("\nÚltimas ").append(instructionCount - firstInstruction)
                .append(" instruções:");
             for (int i = firstInstruction; i < instructionCount; i++) {
