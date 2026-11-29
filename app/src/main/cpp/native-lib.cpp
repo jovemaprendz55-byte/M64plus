@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <vector>
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeRdramSelfTest(JNIEnv*, jclass) {
@@ -1044,4 +1045,53 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferSnapshot(
                            reinterpret_cast<const jint*>(pixels.data()));
     if (env->ExceptionCheck()) return nullptr;
     return result;
+}
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferDiagnostic(
+        JNIEnv* env, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return env->NewStringUTF("framebuffer: máquina nula");
+
+    constexpr std::uint16_t kSnapshotHeight = 240U;
+    const auto& rdp = machine->rdp();
+    const auto& image = rdp.colorImage;
+    std::string reason = "snapshot válido";
+    if (!rdp.hasColorImage) {
+        reason = "RDP ainda não recebeu SET_COLOR_IMAGE";
+    } else if (image.width == 0U) {
+        reason = "largura da imagem é zero";
+    } else if (image.width > m64plus::n64::RdpFramebuffer::kMaxWidth) {
+        reason = "largura excede o limite do framebuffer";
+    } else if (image.format != 0U) {
+        reason = "formato não suportado pelo conversor (esperado RGBA)";
+    } else if (image.size != 2U && image.size != 3U) {
+        reason = "tamanho de pixel não suportado (esperado RGBA16/32)";
+    } else {
+        const std::uint64_t bytesPerPixel = image.size == 2U ? 2U : 4U;
+        const std::uint64_t endAddress =
+                static_cast<std::uint64_t>(image.address) +
+                static_cast<std::uint64_t>(image.width) * kSnapshotHeight * bytesPerPixel;
+        if (endAddress > machine->bus().rdram().size()) {
+            reason = "intervalo do framebuffer ultrapassa a RDRAM";
+        } else {
+            std::vector<std::uint32_t> pixels;
+            if (!m64plus::n64::RdpFramebuffer::copyToArgb8888(
+                        machine->bus().rdram(), image, kSnapshotHeight, pixels)) {
+                reason = "conversão do framebuffer falhou";
+            }
+        }
+    }
+
+    const std::string diagnostic =
+            "RDP framebuffer: " + reason +
+            " | format=" + std::to_string(image.format) +
+            " size=" + std::to_string(image.size) +
+            " width=" + std::to_string(image.width) +
+            " height=240"
+            " address=" + std::to_string(image.address) +
+            " RDRAM=" + std::to_string(machine->bus().rdram().size());
+    return env->NewStringUTF(diagnostic.c_str());
 }
