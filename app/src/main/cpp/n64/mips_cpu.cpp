@@ -60,6 +60,9 @@ bool MipsCpu::setCp0Register(unsigned index, std::uint64_t value) noexcept {
     return cp0_.write(index, value);
 }
 const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
+bool MipsCpu::readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
+    return tlb_.readEntry(index, output);
+}
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
     const bool inDelaySlot = pendingBranch_;
