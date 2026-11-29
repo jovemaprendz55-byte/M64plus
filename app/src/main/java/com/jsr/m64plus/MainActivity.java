@@ -418,6 +418,22 @@ public final class MainActivity extends Activity {
                    .append(" k1=0x").append(Long.toHexString(info[base + 8]));
             }
         }
+
+        final int bootProbeBase = instructionHistoryOffset + 1 + 64 * 9;
+        if (info.length >= bootProbeBase + 8) {
+            out.append("\\nComparação ROM/RDRAM (sonda TLB):")
+               .append("\\nEntryPoint=0x").append(Long.toHexString(info[bootProbeBase]))
+               .append(" | entrada física=0x").append(Long.toHexString(info[bootProbeBase + 1]))
+               .append(" | payload=0x").append(Long.toHexString(info[bootProbeBase + 2]))
+               .append("\\n0x5DBF0: ROM offset=0x")
+               .append(Long.toHexString(info[bootProbeBase + 3]))
+               .append(" | RDRAM=0x").append(Long.toHexString(info[bootProbeBase + 4]))
+               .append(" | ROM=0x").append(Long.toHexString(info[bootProbeBase + 5]))
+               .append("\\n0x5DBF4: ROM offset=0x")
+               .append(Long.toHexString(info[bootProbeBase + 6]))
+               .append(" | RDRAM=0x").append(Long.toHexString(info[bootProbeBase + 7] & 0xFFFFFFFFL))
+               .append(" | ROM=0x").append(Long.toHexString((info[bootProbeBase + 7] >>> 32) & 0xFFFFFFFFL));
+        }
         return out.toString();
     }
 
