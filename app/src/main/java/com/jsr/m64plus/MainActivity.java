@@ -345,7 +345,7 @@ public final class MainActivity extends Activity {
                        .append(Long.toHexString(info[base + 8]));
                 }
             } else {
-                out.append("\\nNenhuma escrita registrada nas PTEs observadas.");
+                out.append("\nNenhuma escrita registrada nas PTEs observadas.");
             }
         }
         return out.toString();
