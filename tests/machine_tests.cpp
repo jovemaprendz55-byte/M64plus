@@ -4640,6 +4640,7 @@ int main() {
     testCpuRunnerHonorsInstructionBudgetAndStopsAtBudget();
     testCpuRunnerStopsWhenInstructionRaisesException();
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
+    testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
     testHleBootMapsKseg1EntryToPhysicalRdram();
