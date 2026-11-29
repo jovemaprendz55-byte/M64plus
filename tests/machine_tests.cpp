@@ -456,6 +456,10 @@ void testTlbPairedPagesAsidGlobalAndPermissions() {
 
 
 void testTlbLargeFourMiBPagesRespectPageMask() {
+    m64plus::n64::Cp0 cp0;
+    require(cp0.write(m64plus::n64::Cp0::kPageMask, 0x007FE000U) &&
+                cp0.read(m64plus::n64::Cp0::kPageMask) == 0x007FE000U,
+            "CP0 preserves the 4 MiB PageMask value written by software");
     m64plus::n64::Tlb tlb;
     std::uint32_t physical = 0;
     require(tlb.writeEntry(1U, 0x70000000U, 0U, 0U, 0U,
