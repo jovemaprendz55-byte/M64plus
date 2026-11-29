@@ -16,6 +16,8 @@ void Bus::reset() noexcept {
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
     viRegisters_.fill(0);
+    viClockRemainder_ = 0;
+    viLineClock_ = 0;
     spMemAddr_ = 0;
     spDramAddr_ = 0;
     spReadLength_ = 0;
@@ -308,7 +310,7 @@ bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noex
     if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
         return false;
     const std::size_t index = (address - kViBase) / 4U;
-    value = viRegisters_[index];
+    value = address == kViCurrent ? viRegisters_[index] : viRegisters_[index];
     return true;
 }
 
@@ -316,10 +318,13 @@ bool Bus::writeViRegister(std::uint32_t address, std::uint32_t value) noexcept {
     if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
         return false;
     const std::size_t index = (address - kViBase) / 4U;
-    // VI_CURRENT is a live, read-only scanline counter. Until VI timing is
-    // clocked by the machine scheduler, its deterministic reset value is 0.
-    if (address == kViCurrent) return true;
-    viRegisters_[index] = value;
+    // VI_CURRENT is read-only; writing it acknowledges the VI interrupt.
+    if (address == kViCurrent) {
+        setMiInterrupt(3U, false);
+        return true;
+    }
+    viRegisters_[index] = address == kViOrigin ? (value & 0x00FFFFFFU) : value;
+    if (address == kViIntr && viRegisters_[4] == value) setMiInterrupt(3U, true);
     return true;
 }
 
@@ -682,6 +687,40 @@ std::uint32_t Bus::miInterruptMask() const noexcept { return miInterruptMask_; }
 
 bool Bus::miInterruptPending() const noexcept {
     return (miInterrupt_ & miInterruptMask_) != 0;
+}
+
+// The existing CPU core advances CP0 Count once per emulated instruction.
+// Use that modeled tick as the timing source until per-instruction cycle costs
+// are implemented. NTSC VI/CP0 ratio is 1428/1375 VI clocks per Count tick.
+void Bus::advanceViCountTicks(std::uint64_t countTicks) noexcept {
+    constexpr std::uint64_t kViClocksNumerator = 1428U;
+    constexpr std::uint64_t kCountTicksDenominator = 1375U;
+    const std::uint64_t horizontalTotal =
+        static_cast<std::uint64_t>(viRegisters_[7] & 0x0FFFU) + 1U;
+    const std::uint64_t verticalTotal =
+        static_cast<std::uint64_t>(viRegisters_[6] & 0x03FFU) + 1U;
+    if (horizontalTotal == 1U || verticalTotal == 1U || countTicks == 0U) return;
+
+    // Split multiplication to avoid overflowing on long-running sessions.
+    const std::uint64_t whole = countTicks / kCountTicksDenominator;
+    const std::uint64_t remainder = countTicks % kCountTicksDenominator;
+    const std::uint64_t viClocks = whole * kViClocksNumerator +
+        (remainder * kViClocksNumerator + viClockRemainder_) /
+            kCountTicksDenominator;
+    viClockRemainder_ =
+        (remainder * kViClocksNumerator + viClockRemainder_) %
+            kCountTicksDenominator;
+
+    viLineClock_ += viClocks;
+    while (viLineClock_ >= horizontalTotal) {
+        viLineClock_ -= horizontalTotal;
+        const std::uint32_t current = viRegisters_[4];
+        const std::uint32_t next = current + 2U;
+        viRegisters_[4] = next > viRegisters_[6]
+            ? next - static_cast<std::uint32_t>(verticalTotal)
+            : next;
+        if (viRegisters_[4] == viRegisters_[3]) setMiInterrupt(3U, true);
+    }
 }
 
 Rdram& Bus::rdram() noexcept { return rdram_; }
