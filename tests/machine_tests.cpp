@@ -3096,6 +3096,32 @@ void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
 }
 
 
+void testHleBootRejectsEntryOverlappingBootParameters() {
+    N64Machine machine;
+    std::vector<std::uint8_t> rom(0x1010U, 0U);
+    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
+    // This entry would collide with osTvType at physical RDRAM 0x300.
+    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x03U; rom[11] = 0x00U;
+    require(machine.bus().loadCartridge(rom.data(), rom.size()),
+            "load cartridge whose entry overlaps boot parameters");
+    require(machine.bus().rdram().write32(0x200U, 0xA1B2C3D4U),
+            "seed RDRAM before rejecting overlapping entry");
+    machine.cpu().reset(0xFFFFFFFF80001234ULL);
+
+    require(!machine.bootCartridgeHle(),
+            "HLE rejects entry points inside reserved low-memory boot area");
+
+    std::uint32_t value = 0U;
+    require(machine.bus().rdram().read32(0x200U, value) && value == 0xA1B2C3D4U,
+            "overlapping-entry rejection leaves RDRAM untouched");
+    require(machine.cpu().pc() == 0xFFFFFFFF80001234ULL,
+            "overlapping-entry rejection leaves CPU state untouched");
+    require(machine.bus().read32(Bus::kCartridgeBase + 8U, value) &&
+                value == 0x80000300U,
+            "overlapping-entry rejection preserves cartridge header");
+}
+
+
 void testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine() {
     N64Machine machine;
     // The HLE copy starts at 0x1FF000; a 0x2000-byte payload crosses 8 MiB.
