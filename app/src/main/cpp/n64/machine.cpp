@@ -26,7 +26,10 @@ bool N64Machine::bootCartridgeHle() noexcept {
     const std::size_t available = bus_.cartridgeSize() - kRomPayloadOffset;
     const std::size_t payloadSize = std::min(available, kMaxBootPayload);
     const std::uint32_t physicalEntry = entryPoint & 0x1FFFFFFFU;
-    if (payloadSize == 0U ||
+    // The first 0x400 bytes of RDRAM are reserved for the IPL/PIF handoff
+    // and OS boot parameters (including osTvType at 0x300). Starting the
+    // cartridge payload below 0x400 would overwrite that handoff area.
+    if (physicalEntry < 0x400U || payloadSize == 0U ||
         static_cast<std::uint64_t>(physicalEntry) + payloadSize > Rdram::kSize)
         return false;
 
