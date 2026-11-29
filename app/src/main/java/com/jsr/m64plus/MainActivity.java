@@ -408,11 +408,14 @@ public final class MainActivity extends Activity {
             int firstInstruction = Math.max(0, instructionCount - 6);
             out.append('\n').append("Últimas instruções (PC | opcode | t0 | t1):");
             for (int i = firstInstruction; i < instructionCount; i++) {
-                int base = instructionHistoryOffset + 1 + i * 4;
+                int base = instructionHistoryOffset + 1 + i * 7;
                 out.append('\n').append("PC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" t0=0x").append(Long.toHexString(info[base + 2]))
-                   .append(" t1=0x").append(Long.toHexString(info[base + 3]));
+                   .append(" t1=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" v0=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" v1=0x").append(Long.toHexString(info[base + 5]))
+                   .append(" a0=0x").append(Long.toHexString(info[base + 6]));
             }
         }
         return out.toString();
