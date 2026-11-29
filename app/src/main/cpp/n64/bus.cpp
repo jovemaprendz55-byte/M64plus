@@ -36,6 +36,7 @@ void Bus::reset() noexcept {
     piReadLength_ = 0;
     piWriteLength_ = 0;
     piStatus_ = 0;
+    siStatus_ = 0;
     piDomainTiming_.fill(0);
 }
 
@@ -85,6 +86,8 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         return BusRegion::DpRegisters;
     if (address >= kPiBase && address < kPiBase + 0x34U)
         return BusRegion::PiRegisters;
+    if (address >= kSiBase && address < kSiBase + 0x20U)
+        return BusRegion::SiRegisters;
     if ((address >= kSpRegBase && address < kSpRegBase + 0x20U) ||
         (address >= kSpPc && address < kSpPc + 4U))
         return BusRegion::SpRegisters;
@@ -154,14 +157,15 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
                     std::size_t width) const noexcept {
     BusRegion selected = BusRegion::Unmapped;
     if (output == nullptr || !rangeFits(address, width, selected)) return false;
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
             ? readMiRegister(address, value)
             : selected == BusRegion::SpRegisters ? readSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? readDpRegister(address, value)
-            : readPiRegister(address, value);
+            : selected == BusRegion::PiRegisters ? readPiRegister(address, value)
+            : readSiRegister(address, value);
         if (!ok) return false;
         output[0] = static_cast<std::uint8_t>(value >> 24U);
         output[1] = static_cast<std::uint8_t>(value >> 16U);
@@ -189,7 +193,8 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
             ? writeMiRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
-            : writePiRegister(address, value);
+            : selected == BusRegion::PiRegisters ? writePiRegister(address, value)
+            : writeSiRegister(address, value);
     }
     for (std::size_t i = 0; i < width; ++i) {
         if (!writeByte(address + static_cast<std::uint32_t>(i), input[i]))
@@ -494,6 +499,30 @@ bool Bus::writeDpRegister(std::uint32_t address, std::uint32_t value) noexcept {
         if ((value & (1U << 7U)) != 0U) dpPipeBusy_ = 0;
         if ((value & (1U << 8U)) != 0U) dpBufferBusy_ = 0;
         if ((value & (1U << 9U)) != 0U) dpClock_ = 0;
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool Bus::readSiRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
+    switch (address) {
+    case kSiStatus:
+        value = siStatus_;
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool Bus::writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    switch (address) {
+    case kSiStatus:
+        // SI_STATUS is acknowledged by writing any value; it does not store
+        // the written bits. DMA/read-busy state is owned by the SI engine.
+        (void)value;
+        siStatus_ &= ~(kSiStatusInterrupt | kSiStatusDmaError);
+        setMiInterrupt(1U, false);
         return true;
     default:
         return false;
