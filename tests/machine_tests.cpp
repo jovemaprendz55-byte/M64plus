@@ -3125,6 +3125,38 @@ void testSiStatusRegisterIsMappedAndAcknowledged() {
 }
 
 
+void testPifRamWindowIsMappedForHleAccess() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    constexpr std::uint32_t pifStatusWord = Bus::kPifRamBase + 0x3CU;
+    std::uint32_t value = 0xFFFFFFFFU;
+
+    require(bus.region(pifStatusWord) == m64plus::n64::BusRegion::PifRam,
+            "PIF RAM status word address is decoded as PIF RAM");
+    require(bus.read32(pifStatusWord, value) && value == 0U,
+            "reset PIF RAM status word is readable and initialized to zero");
+    require(bus.write32(pifStatusWord, 0x12345678U),
+            "PIF RAM status word accepts a 32-bit write");
+    require(bus.read32(pifStatusWord, value) && value == 0x12345678U,
+            "PIF RAM status word preserves written bytes");
+
+    const std::uint32_t program[] = {
+        0x3C0FBFC0U, // LUI t7,0xBFC0
+        0x35EF07FCU, // ORI t7,t7,0x07FC
+        0x8DF80000U  // LW t8,0(t7)
+    };
+    for (std::size_t i = 0; i < 3U; ++i)
+        require(bus.write32(static_cast<std::uint32_t>(i * 4U), program[i]),
+                "write CPU program that reads the PIF RAM status word");
+    machine.cpu().reset(0xFFFFFFFF80000000ULL);
+    require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
+            "CPU executes LUI, ORI, and LW from PIF RAM through KSEG1");
+    require(!machine.cpu().hasLastException() &&
+                machine.cpu().reg(24U) == 0x12345678U,
+            "CPU reads the exact PIF RAM word without a data bus exception");
+}
+
+
 void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
@@ -4737,6 +4769,7 @@ int main() {
     testEventSchedulerOrdersCancelsAndAdvancesDeterministically();
     testMachineResetClearsPiAndSpDmaRegisters();
     testSiStatusRegisterIsMappedAndAcknowledged();
+    testPifRamWindowIsMappedForHleAccess();
     testMachineResetClearsRspAndSpExecutionState();
     testMachineResetPreservesInsertedCartridgeAndClearsRdram();
     testMachineResetClearsCpuAndMiInterruptState();
