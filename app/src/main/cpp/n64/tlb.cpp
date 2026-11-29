@@ -1,6 +1,23 @@
 #include "n64/tlb.h"
 
 namespace m64plus::n64 {
+namespace {
+constexpr std::uint32_t kSupportedPageMasks[] = {
+    0x00000000U, 0x00006000U, 0x0001E000U,
+    0x0007E000U, 0x001FE000U, 0x007FE000U
+};
+bool supportedPageMask(std::uint32_t mask) noexcept {
+    for (const auto supported : kSupportedPageMasks)
+        if (mask == supported) return true;
+    return false;
+}
+std::uint32_t pageOffsetMask(std::uint32_t mask) noexcept {
+    return (mask >> 1U) | 0xFFFU;
+}
+std::uint32_t pairAddressMask(std::uint32_t mask) noexcept {
+    return (pageOffsetMask(mask) << 1U) | 1U;
+}
+}
 
 Tlb::Tlb() noexcept { reset(); }
 
@@ -9,11 +26,14 @@ void Tlb::reset() noexcept { entries_ = {}; }
 bool Tlb::writeEntry(std::size_t index, std::uint32_t virtualPairBase,
                      std::uint8_t asid, std::uint32_t evenPfn,
                      std::uint32_t oddPfn, bool evenValid, bool oddValid,
-                     bool evenDirty, bool oddDirty, bool global) noexcept {
-    if (index >= entries_.size() || (virtualPairBase & kPairMask) != 0U)
+                     bool evenDirty, bool oddDirty, bool global,
+                     std::uint32_t pageMask) noexcept {
+    if (index >= entries_.size() || !supportedPageMask(pageMask) ||
+        (virtualPairBase & pairAddressMask(pageMask)) != 0U)
         return false;
     Entry entry{};
-    entry.vpn2 = virtualPairBase >> 13U;
+    entry.vpn2 = virtualPairBase;
+    entry.pageMask = pageMask;
     entry.asid = asid;
     entry.pfn[0] = evenPfn & 0xFFFFFU;
     entry.pfn[1] = oddPfn & 0xFFFFFU;
@@ -31,7 +51,8 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
     if (index >= entries_.size()) return false;
     const Entry& entry = entries_[index];
     output.occupied = entry.occupied;
-    output.virtualPairBase = entry.vpn2 << 13U;
+    output.virtualPairBase = entry.vpn2;
+    output.pageMask = entry.pageMask;
     output.asid = entry.asid;
     output.evenPfn = entry.pfn[0];
     output.oddPfn = entry.pfn[1];
@@ -48,10 +69,11 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid) const noexcept {
     const std::uint64_t canonical = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
     if (virtualAddress != address && virtualAddress != canonical) return -1;
-    const std::uint32_t vpn2 = address >> 13U;
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& entry = entries_[i];
-        if (entry.occupied && entry.vpn2 == vpn2 &&
+        const std::uint32_t pairMask = pairAddressMask(entry.pageMask);
+        if (entry.occupied &&
+            (address & ~pairMask) == (entry.vpn2 & ~pairMask) &&
             (entry.global || entry.asid == asid))
             return static_cast<int>(i);
     }
@@ -71,10 +93,12 @@ TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
     const int index = probe(virtualAddress, asid);
     if (index < 0) return TlbResult::Miss;
     const Entry& entry = entries_[static_cast<std::size_t>(index)];
-    const unsigned page = (address >> 12U) & 1U;
+    const std::uint32_t offsetMask = pageOffsetMask(entry.pageMask);
+    const unsigned page = (address & (offsetMask + 1U)) != 0U ? 1U : 0U;
     if (!entry.valid[page]) return TlbResult::Invalid;
     if (store && !entry.dirty[page]) return TlbResult::Modified;
-    physicalAddress = (entry.pfn[page] << 12U) | (address & kPageMask);
+    physicalAddress = ((entry.pfn[page] << 12U) & ~offsetMask) |
+                      (address & offsetMask);
     return TlbResult::Success;
 }
 
