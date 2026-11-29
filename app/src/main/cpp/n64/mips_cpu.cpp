@@ -767,13 +767,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
     case 0x0E: destination = rt; result = a ^ immediate; writeRegister = true; break;
     case 0x0F: destination = rt; result = signExtend32(static_cast<std::uint32_t>(immediate) << 16U); writeRegister = true; break;
     // R4300 CACHE operations supported by the current coherent-memory model:
-    // 0x01 Index_Writeback_Inv_D, 0x08 Index_Store_Tag_I, 0x10 Hit_Invalidate_I, and 0x19 Hit_Writeback_D. There is no separate
+    // 0x00 Index_Invalidate_I, 0x01 Index_Writeback_Inv_D, 0x08 Index_Store_Tag_I, 0x10 Hit_Invalidate_I, and 0x19 Hit_Writeback_D. There is no separate
     // instruction/data cache yet, so these cache-maintenance operations have
     // no backing cache line to invalidate or write back. Unknown operations
     // remain explicit Reserved Instruction faults.
     case 0x2F: {
         const std::uint64_t effective = a + signExtend16(immediate);
-        if (rt != 0x01U && rt != 0x08U && rt != 0x10U && rt != 0x19U)
+        if (rt != 0x00U && rt != 0x01U && rt != 0x08U && rt != 0x10U && rt != 0x19U)
             return takeException(ExceptionCode::ReservedInstruction);
         if (effective > 0xFFFFFFFFULL &&
             effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
