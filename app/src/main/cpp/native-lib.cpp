@@ -830,6 +830,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[7] = static_cast<jlong>(cpu.lastExceptionBadVAddr());
     values[8] = static_cast<jlong>(cpu.lastExceptionPhysicalAddress());
     values[48] = cpu.lastExceptionTlbRefill() ? 1LL : 0LL;
+    values[49] = cpu.haltedOnException() ? 1LL : 0LL;
     for (unsigned i = 0; i < 32U; ++i)
         values[9U + i] = static_cast<jlong>(cpu.reg(i));
     values[41] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEntryHi));
