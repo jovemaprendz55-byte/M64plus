@@ -107,11 +107,11 @@ std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexce
         ++hostSteps;
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
-        // Any exception ends this CPU slice immediately. Do not execute the
-        // guest exception vector automatically: surface the fault so the
-        // diagnostic can be copied and the root cause investigated.
-        if (cpu_.instructionsExecuted() == countBefore) break;
-        ++executed;
+        // Exceptions redirect the guest PC to the architectural handler but
+        // do not retire the faulting instruction. Keep stepping so the guest
+        // can run its refill/exception handler; the host-step budget still
+        // bounds this loop even if the handler itself gets stuck.
+        if (cpu_.instructionsExecuted() != countBefore) ++executed;
     }
     return executed;
 }
