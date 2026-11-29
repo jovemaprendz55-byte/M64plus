@@ -92,6 +92,8 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
     if (address >= kPifRamBase &&
         static_cast<std::uint64_t>(address - kPifRamBase) < kPifRamSize)
         return BusRegion::PifRam;
+    if (address >= kDdAbsentRead && address < kDdAbsentRead + 4U)
+        return BusRegion::DdAbsent;
     if ((address >= kSpRegBase && address < kSpRegBase + 0x20U) ||
         (address >= kSpPc && address < kSpPc + 4U))
         return BusRegion::SpRegisters;
@@ -120,6 +122,8 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     case BusRegion::PifRam:
         value = pifRam_[address - kPifRamBase];
         return true;
+    case BusRegion::DdAbsent:
+        return false; // The absent 64DD read window is handled as a 32-bit open-bus value.
     case BusRegion::SpDmem:
         value = spDmem_[address - kSpDmemBase];
         return true;
@@ -147,6 +151,8 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
     case BusRegion::PifRam:
         pifRam_[address - kPifRamBase] = value;
         return true;
+    case BusRegion::DdAbsent:
+        return false; // Writes to the absent 64DD device are not modeled.
     case BusRegion::SpDmem:
         spDmem_[address - kSpDmemBase] = value;
         return true;
