@@ -30,3 +30,11 @@ GitHub Actions compila o APK debug com Android SDK 36, NDK 27.2.12479018 e CMake
 2. Completar os dispositivos MMIO do barramento e conectar a CPU ao barramento físico do VR4300.
 3. Ampliar o conjunto de instruções MIPS III e implementar FPU/caches.
 4. Ampliar RSP/RDP (mais formatos e modos de textura, filtragem, shade e Z), áudio, controles e carregamento de ROM.
+
+### Android CPU progress diagnostic (2026-11-29)
+
+- Commit: `573a3e612ebca292a214594b0a565612d89c321b`.
+- The Android status overlay now refreshes while the CPU worker retires instructions, showing the cumulative instruction count and current PC approximately every 500 ms.
+- CI workflow run: [46225614813](https://github.com/jovemaprendz55-byte/M64plus/actions/runs/46225614813). Both `assemble-debug` and `native-host-tests` completed successfully.
+- Debug APK artifact: `m64plus-debug-apk` (743,391 bytes; artifact ID `15296285293`).
+- This diagnostic does not establish game compatibility or successful rendering. The APK still requires installation and testing on a physical Android device; if execution stops, capture the displayed PC/exception diagnostic.
