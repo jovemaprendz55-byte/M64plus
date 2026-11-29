@@ -45,6 +45,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     instructionHistory_ = {};
     instructionHistoryNext_ = 0;
     instructionHistorySize_ = 0;
+    memoryWriteHistory_ = {};
+    memoryWriteHistoryNext_ = 0;
+    memoryWriteHistorySize_ = 0;
     tlbEnabled_ = false;
     hasLastException_ = false;
     lastExceptionTlbRefill_ = false;
@@ -150,6 +153,27 @@ bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
         (instructionHistoryNext_ + kInstructionHistoryCount - instructionHistorySize_) %
         kInstructionHistoryCount;
     output = instructionHistory_[(oldest + chronologicalIndex) % kInstructionHistoryCount];
+    return true;
+}
+void MipsCpu::recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
+                                std::uint32_t virtualAddress, std::uint32_t physicalAddress,
+                                std::uint32_t observedWord) noexcept {
+    auto& item = memoryWriteHistory_[memoryWriteHistoryNext_];
+    item.pc = pc;
+    item.instruction = instruction;
+    item.virtualAddress = virtualAddress;
+    item.physicalAddress = physicalAddress;
+    item.observedWord = observedWord;
+    memoryWriteHistoryNext_ = (memoryWriteHistoryNext_ + 1U) % kMemoryWriteHistoryCount;
+    if (memoryWriteHistorySize_ < kMemoryWriteHistoryCount) ++memoryWriteHistorySize_;
+}
+bool MipsCpu::readMemoryWrite(std::size_t chronologicalIndex,
+                              MemoryWriteSnapshot& output) const noexcept {
+    if (chronologicalIndex >= memoryWriteHistorySize_) return false;
+    const std::size_t oldest =
+        (memoryWriteHistoryNext_ + kMemoryWriteHistoryCount - memoryWriteHistorySize_) %
+        kMemoryWriteHistoryCount;
+    output = memoryWriteHistory_[(oldest + chronologicalIndex) % kMemoryWriteHistoryCount];
     return true;
 }
 
@@ -943,6 +967,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 return takeException(ExceptionCode::TlbModification, effective);
             address = translated;
         }
+        const std::uint32_t storeAddress = address;
+        const unsigned storeWidth = (opcode == 0x28 ? 1U : opcode == 0x29 ? 2U :
+                opcode == 0x38 || opcode == 0x2B || opcode == 0x2A || opcode == 0x2E ? 4U : 8U);
         bool stored = false;
         if (opcode == 0x38 || opcode == 0x3C) { // SC / SCD
             const bool reservationMatches = reservationValid_ && reservationAddress_ == address &&
@@ -1003,6 +1030,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
         }
         else stored = memory.write64(address, b);
         if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
+        if (stored) {
+            const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
+            for (const std::uint32_t watched : {0x0005DBF0U, 0x0005DBF4U}) {
+                if (storeAddress < watched + 4U && writeEnd > watched) {
+                    std::uint32_t observed = 0;
+                    if (memory.read32(watched, observed))
+                        recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
+                                          storeAddress, observed);
+                }
+            }
+        }
         if (opcode != 0x38 && opcode != 0x3C) reservationValid_ = false;
         break;
     }
