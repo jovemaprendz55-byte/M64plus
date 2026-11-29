@@ -185,7 +185,7 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         std::fill(output, output + width, 0xFFU);
         return true;
     }
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
