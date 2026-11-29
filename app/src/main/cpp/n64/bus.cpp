@@ -164,6 +164,7 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
         spImem_[address - kSpImemBase] = value;
         return true;
     case BusRegion::MiRegisters:
+    case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
