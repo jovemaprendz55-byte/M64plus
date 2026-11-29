@@ -175,6 +175,36 @@ void testMiResetClearsInterruptSourcesAndMasks() {
             "stale PI source does not survive reset");
 }
 
+
+void testViRegisterWindowAndCurrentRead() {
+    Bus bus;
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.region(Bus::kViCurrent) == m64plus::n64::BusRegion::ViRegisters,
+            "VI_CURRENT belongs to the Video Interface bus region");
+    require(bus.read32(Bus::kViCurrent, value) && value == 0U,
+            "VI_CURRENT is readable with deterministic reset scanline");
+    require(bus.write32(Bus::kViCurrent, 0x12345678U),
+            "writes to read-only VI_CURRENT are ignored");
+    require(bus.read32(Bus::kViCurrent, value) && value == 0U,
+            "VI_CURRENT remains hardware-owned after a write");
+    require(bus.write32(Bus::kViStatus, 0x00000003U) &&
+            bus.read32(Bus::kViStatus, value) && value == 0x00000003U,
+            "VI_STATUS stores display configuration");
+    require(bus.write32(Bus::kViOrigin, 0x00123450U) &&
+            bus.read32(Bus::kViOrigin, value) && value == 0x00123450U,
+            "VI_ORIGIN stores framebuffer origin");
+    require(bus.write32(Bus::kViWidth, 320U) &&
+            bus.read32(Bus::kViWidth, value) && value == 320U,
+            "VI_WIDTH stores horizontal framebuffer width");
+    require(bus.read32(Bus::kViYScale, value) && value == 0U,
+            "last VI register is inside the mapped register window");
+    require(!bus.read32(Bus::kViBase + 0x38U, value),
+            "address immediately after VI register window remains unmapped");
+    bus.reset();
+    require(bus.read32(Bus::kViStatus, value) && value == 0U,
+            "VI reset clears display configuration");
+}
+
 void testDpRegisterWindow() {
     Bus bus;
     std::uint32_t value = 0;
@@ -710,6 +740,7 @@ int main() {
     testMiInterruptMaskSetAndClearCommands();
     testMiResetClearsInterruptSourcesAndMasks();
     testMiVersionRegisterReportsRcpRevision();
+    testViRegisterWindowAndCurrentRead();
     testDpRegisterWindow();
     testDpResetClearsCommandStreamAndModes();
     testCartridgeByteOrderNormalization();
