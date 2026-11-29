@@ -319,6 +319,35 @@ public final class MainActivity extends Activity {
                .append(" v1=0x").append(Long.toHexString(info[base + 5]))
                .append(" a0=0x").append(Long.toHexString(info[base + 6]));
         }
+        // The native diagnostic array already carries the writes that touched
+        // the two suspect page-table words (0x5DBF0/0x5DBF4). Surface them
+        // during normal execution so the guest instruction that produced an
+        // invalid PTE can be identified without waiting for another exception.
+        final int memoryWriteHistoryOffset = instructionHistoryOffset + 1 + 64 * 9
+                + 18;
+        if (info.length > memoryWriteHistoryOffset) {
+            int writeCount = (int) Math.max(0L,
+                    Math.min(16L, info[memoryWriteHistoryOffset]));
+            int firstWrite = Math.max(0, writeCount - 8);
+            if (writeCount > 0) {
+                out.append("\\nEscritas recentes na tabela de páginas:");
+                for (int i = firstWrite; i < writeCount; i++) {
+                    int base = memoryWriteHistoryOffset + 1 + i * 9;
+                    if (base + 8 >= info.length) break;
+                    out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                       .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                       .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
+                       .append(" física=0x").append(Long.toHexString(info[base + 3]))
+                       .append(" PTE=0x").append(Long.toHexString(info[base + 4]))
+                       .append(" base(r").append(info[base + 5]).append(")=0x")
+                       .append(Long.toHexString(info[base + 7]))
+                       .append(" fonte(r").append(info[base + 6]).append(")=0x")
+                       .append(Long.toHexString(info[base + 8]));
+                }
+            } else {
+                out.append("\\nNenhuma escrita registrada nas PTEs observadas.");
+            }
+        }
         return out.toString();
     }
 
