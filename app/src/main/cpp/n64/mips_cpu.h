@@ -33,6 +33,7 @@ public:
     bool step(Rdram& memory);
     bool step(Bus& memory);
     void setTlbEnabled(bool enabled) noexcept;
+    void setHaltOnException(bool enabled) noexcept;
     void setRegister(unsigned index, std::uint64_t value) noexcept;
     bool setCp0Register(unsigned index, std::uint64_t value) noexcept;
     std::uint64_t reg(unsigned index) const noexcept;
@@ -75,6 +76,7 @@ private:
     std::size_t cp0WriteHistorySize_ = 0;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
+    bool haltOnExceptionEnabled_ = false;
     bool haltedOnException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
     std::uint32_t lastExceptionPhysicalAddress_ = 0;
