@@ -157,13 +157,19 @@ bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
 }
 void MipsCpu::recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
                                 std::uint32_t virtualAddress, std::uint32_t physicalAddress,
-                                std::uint32_t observedWord) noexcept {
+                                std::uint32_t observedWord, unsigned baseRegister,
+                                unsigned sourceRegister, std::uint64_t baseValue,
+                                std::uint64_t sourceValue) noexcept {
     auto& item = memoryWriteHistory_[memoryWriteHistoryNext_];
     item.pc = pc;
     item.instruction = instruction;
     item.virtualAddress = virtualAddress;
     item.physicalAddress = physicalAddress;
     item.observedWord = observedWord;
+    item.baseRegister = baseRegister;
+    item.sourceRegister = sourceRegister;
+    item.baseValue = baseValue;
+    item.sourceValue = sourceValue;
     memoryWriteHistoryNext_ = (memoryWriteHistoryNext_ + 1U) % kMemoryWriteHistoryCount;
     if (memoryWriteHistorySize_ < kMemoryWriteHistoryCount) ++memoryWriteHistorySize_;
 }
