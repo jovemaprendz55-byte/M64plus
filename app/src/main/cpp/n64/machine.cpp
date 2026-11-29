@@ -12,7 +12,6 @@ N64Machine::N64Machine() { reset(); }
 bool N64Machine::bootCartridgeHle() noexcept {
     constexpr std::uint32_t kRomPayloadOffset = 0x1000U;
     constexpr std::size_t kMaxBootPayload = 0x100000U;
-    constexpr std::uint32_t kBootDmemBase = Bus::kSpDmemBase;
     constexpr std::uint64_t kBootStatus = 0x34000000ULL;
 
     if (bus_.cartridgeSize() < kRomPayloadOffset + 4U) return false;
