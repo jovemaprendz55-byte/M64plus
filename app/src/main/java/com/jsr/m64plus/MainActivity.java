@@ -317,7 +317,12 @@ public final class MainActivity extends Activity {
                .append(" t1=0x").append(Long.toHexString(info[base + 3]))
                .append(" v0=0x").append(Long.toHexString(info[base + 4]))
                .append(" v1=0x").append(Long.toHexString(info[base + 5]))
-               .append(" a0=0x").append(Long.toHexString(info[base + 6]));
+               .append(" a0=0x").append(Long.toHexString(info[base + 6]))
+                   .append(" t2=0x").append(Long.toHexString(info[base + 9]))
+                   .append(" t8=0x").append(Long.toHexString(info[base + 10]))
+                   .append(" sp=0x").append(Long.toHexString(info[base + 11]))
+                   .append(" ra=0x").append(Long.toHexString(info[base + 12]))
+                   .append(" a1=0x").append(Long.toHexString(info[base + 13]));
         }
         // TLB/CP0 histories are already captured natively. Show their latest
         // operations during normal execution to determine whether the guest
@@ -385,8 +390,8 @@ public final class MainActivity extends Activity {
             out.append("\nHistórico preservado do código de tratamento TLB (0x70018000–0x7001AFFF):");
             int firstRefill = Math.max(0, refillCount - 64);
             for (int i = firstRefill; i < refillCount; i++) {
-                int base = refillHistoryOffset + 1 + i * 9;
-                if (base + 8 >= info.length) break;
+                int base = refillHistoryOffset + 1 + i * 14;
+                if (base + 13 >= info.length) break;
                 out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" t0=0x").append(Long.toHexString(info[base + 2]))
