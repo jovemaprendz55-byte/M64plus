@@ -4811,6 +4811,19 @@ void testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore() {
             "successful retry reaches the jump target without another exception");
 }
 
+void testAbsent64DdReadReturnsOpenBusValue() {
+    m64plus::n64::Bus bus;
+    std::uint32_t value = 0U;
+    require(bus.region(m64plus::n64::Bus::kDdAbsentRead) ==
+                m64plus::n64::BusRegion::DdAbsent,
+            "64DD absent-device read window is identified");
+    require(bus.read32(m64plus::n64::Bus::kDdAbsentRead, value) &&
+                value == 0xFFFFFFFFU,
+            "absent 64DD register read returns open-bus all-ones value");
+    require(!bus.read8(m64plus::n64::Bus::kDdAbsentRead, *new std::uint8_t),
+            "absent 64DD register window does not accept byte reads");
+}
+
 int main() {
     testCp0EffectivePrivilegeControls64BitMode();
     testCpuMips3InstructionModeRestrictions();
@@ -4822,6 +4835,7 @@ int main() {
     testEventSchedulerOrdersCancelsAndAdvancesDeterministically();
     testMachineResetClearsPiAndSpDmaRegisters();
     testSiStatusRegisterIsMappedAndAcknowledged();
+    testAbsent64DdReadReturnsOpenBusValue();
     testPifRamWindowIsMappedForHleAccess();
     testMachineResetClearsRspAndSpExecutionState();
     testMachineResetPreservesInsertedCartridgeAndClearsRdram();
