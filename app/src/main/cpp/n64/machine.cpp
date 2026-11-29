@@ -102,17 +102,15 @@ bool N64Machine::stepCpu() noexcept {
 
 std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexcept {
     std::size_t executed = 0;
-    while (executed < instructionBudget) {
+    std::size_t hostSteps = 0;
+    while (hostSteps < instructionBudget) {
+        ++hostSteps;
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
         // An exception changes CP0/PC but does not retire a guest instruction.
-        // Still consume one host step from this slice budget and continue at the
-        // architectural exception vector; the guest handler may recover (e.g. TLB refill).
-        if (cpu_.instructionsExecuted() == countBefore) {
-            ++executed;
-            continue;
-        }
-        ++executed;
+        // Consume host budget so a fault cannot spin forever, then continue at
+        // the architectural exception vector; the guest handler may recover.
+        if (cpu_.instructionsExecuted() != countBefore) ++executed;
     }
     return executed;
 }
