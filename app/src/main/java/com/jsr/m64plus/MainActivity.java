@@ -330,11 +330,11 @@ public final class MainActivity extends Activity {
                     Math.min(16L, info[memoryWriteHistoryOffset]));
             int firstWrite = Math.max(0, writeCount - 8);
             if (writeCount > 0) {
-                out.append("\\nEscritas recentes na tabela de páginas:");
+                out.append("\nEscritas recentes na tabela de páginas:");
                 for (int i = firstWrite; i < writeCount; i++) {
                     int base = memoryWriteHistoryOffset + 1 + i * 9;
                     if (base + 8 >= info.length) break;
-                    out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                    out.append("\nPC=0x").append(Long.toHexString(info[base]))
                        .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                        .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
                        .append(" física=0x").append(Long.toHexString(info[base + 3]))
