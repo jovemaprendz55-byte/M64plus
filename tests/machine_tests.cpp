@@ -3859,6 +3859,47 @@ void testCpuSpecialTrapInstructions() {
     }
 }
 
+void testCpuR4300DataCacheHitWritebackInstruction() {
+    {
+        N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD190000U),
+                "write CACHE Hit_Writeback D instruction");
+        machine.cpu().reset(0xFFFFFFFF80000000ULL);
+        machine.cpu().setRegister(8U, 0xFFFFFFFF80000000ULL);
+        require(machine.stepCpu(),
+                "execute aligned R4300 data-cache Hit_Writeback operation");
+        require(!machine.cpu().hasLastException() &&
+                    machine.cpu().pc() == 0xFFFFFFFF80000004ULL,
+                "CACHE 0x19 completes without exception in coherent-memory mode");
+    }
+    {
+        N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD190001U),
+                "write misaligned CACHE Hit_Writeback D instruction");
+        machine.cpu().reset(0xFFFFFFFF80000000ULL);
+        machine.cpu().setRegister(8U, 0xFFFFFFFF80000000ULL);
+        require(machine.stepCpu(),
+                "raise address error for misaligned CACHE address");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 4U &&
+                    machine.cpu().cp0().read(m64plus::n64::Cp0::kBadVAddr) ==
+                        0xFFFFFFFF80000001ULL,
+                "misaligned CACHE raises Address Error Load with BadVAddr");
+    }
+    {
+        N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD180000U),
+                "write unsupported CACHE operation");
+        machine.cpu().reset(0xFFFFFFFF80000000ULL);
+        machine.cpu().setRegister(8U, 0xFFFFFFFF80000000ULL);
+        require(machine.stepCpu(),
+                "stop on unsupported R4300 CACHE operation");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 10U,
+                "unsupported CACHE operation remains a Reserved Instruction");
+    }
+}
+
 void testCpuSyncInstructionAndReservedFields() {
     const std::uint32_t validSync[] = {
         0x0000000FU, // SYNC stype 0
@@ -4793,6 +4834,7 @@ int main() {
     testCpuSyscallAndBreakpointInBranchDelaySlot();
     testCpuSpecialTrapInstructions();
     testCpuRegimmTrapImmediateInstructions();
+    testCpuR4300DataCacheHitWritebackInstruction();
     testCpuSyncInstructionAndReservedFields();
     testCpuMoveConditionalInstructions();
     testCpuRejectsInvalidBlezBgtzEncodings();
