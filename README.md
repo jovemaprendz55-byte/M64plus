@@ -4,6 +4,7 @@ Emulador Nintendo 64 para Android. Alvo inicial: Android 16 ARM64 e testes no Po
 
 ## Estado atual
 
+- **Aplicativo Android:** seletor de ROM `.z64`, boot HLE experimental e painel na tela que informa quando a CPU para, incluindo código de exceção, PC da instrução e vetor de exceção. O painel é diagnóstico; não significa que o jogo já esteja executando.
 - **Gráficos:** aplicativo Android com OpenGL ES 2.0. O triângulo de diagnóstico foi confirmado visualmente no Poco C85. O núcleo RDP inicial já decodifica comandos, mantém estado de imagem/tiles/modos, carrega texturas para TMEM (incluindo formatos de 4/8/16/32 bits e bancos RGBA32) e rasteriza operações limitadas de preenchimento, triângulos flat-fill e texture rectangles RGBA16 normais e com flip, com amostragem nearest.
 - **RDRAM:** memória de 8 MiB em C++17, big-endian, com acessos de 8/16/32/64 bits e proteção de limites.
 - **Barramento físico parcial:** decodifica RDRAM (8 MiB), SP DMEM/IMEM (4 KiB cada), cartucho ROM e registradores MMIO iniciais de MI, SP, DP e PI. Inclui acessos big-endian, leitura de comandos DP por RDRAM ou XBUS/DMEM, DMA SP↔RDRAM com múltiplas linhas e skip, e DMA PI de cartucho para RDRAM (`PI_WR_LEN`), com validação de limites e interrupção MI. O cartucho `.z64` pode ser carregado no barramento; ainda não há fluxo completo de boot nem todos os dispositivos.
@@ -18,6 +19,8 @@ Emulador Nintendo 64 para Android. Alvo inicial: Android 16 ARM64 e testes no Po
 A tradução TLB continua opt-in e ainda não existe um fluxo completo de boot do N64. O barramento/MMIO implementado é parcial: VI, AI, SI, RI, RDRAM registers e diversos dispositivos auxiliares ainda não estão mapeados; o DMA PI atual cobre somente leitura de cartucho ROM para RDRAM, sem dispositivos de armazenamento graváveis. Também faltam modos de privilégio completos, FPU, caches, RSP completo (conjunto COP2 ainda parcial, instruções restantes e comportamento de pipeline/hazards), rasterização RDP geral com combinação/Z-buffer, áudio, integração do carregamento de ROM ao fluxo de boot e compatibilidade com jogos. O RDP atual é apenas uma base parcial: texture rectangles suportam os opcodes TEXTURE_RECTANGLE e TEXTURE_RECTANGLE_FLIP, imagens e tiles RGBA16, coordenadas alinhadas, derivadas unitárias, clamp S/T e amostragem nearest; não há filtragem bilinear, masks/mirror, combinação de cores ou suporte geral aos demais formatos e modos. Os triângulos rasterizados estão limitados ao caminho flat-fill sem shade, textura ou Z. O triângulo confirma somente a inicialização básica do OpenGL ES; não significa que jogos já executam.
 
 ## Build
+
+A execução GitHub Actions `46225152713` (commit `701bc328`) concluiu com sucesso nos jobs `assemble-debug` e `native-host-tests`. O APK debug gerado nessa execução contém o painel de diagnóstico; ainda precisa ser instalado e testado no Poco C85.
 
 GitHub Actions compila o APK debug com Android SDK 36, NDK 27.2.12479018 e CMake 3.22.1. A compilação do APK não executa automaticamente os autotestes JNI no aparelho; para confirmar os resultados deles, é necessário instalar e abrir o aplicativo e consultar o Logcat.
 
