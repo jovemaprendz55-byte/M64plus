@@ -339,6 +339,8 @@ public final class MainActivity extends Activity {
         }
 
         StringBuilder out = new StringBuilder();
+        out.append('\n').append("t0=0x").append(Long.toHexString(info[17]))
+           .append(" | t1=0x").append(Long.toHexString(info[18]));
         out.append('\n').append("Delay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
         out.append(" | TLB: ").append(matching < 0 ? "MISS" : "ENTRADA ENCONTRADA");
         out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
