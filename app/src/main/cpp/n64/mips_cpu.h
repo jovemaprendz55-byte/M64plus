@@ -51,6 +51,8 @@ public:
     std::uint64_t pc() const noexcept;
     std::uint64_t instructionsExecuted() const noexcept;
     bool hasLastException() const noexcept;
+    bool lastExceptionTlbRefill() const noexcept;
+    void clearLastException() noexcept;
     std::uint64_t lastExceptionPc() const noexcept;
     std::uint32_t lastExceptionPhysicalAddress() const noexcept;
     std::uint32_t lastExceptionInstruction() const noexcept;
@@ -98,6 +100,7 @@ private:
     void recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
+    bool lastExceptionTlbRefill_ = false;
     bool haltOnExceptionEnabled_ = false;
     bool haltedOnException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
