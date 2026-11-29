@@ -91,7 +91,8 @@ bool rasterizeTextureRectangleRgba16(Bus& bus, const RdpSyncState& state,
                                      const RdpTextureRectangleCommand& rectangle) noexcept {
     // Initial deterministic slice: aligned, non-flipped RGBA16 rectangles,
     // nearest sampling, unit derivatives, and an unmasked/unmirrored tile.
-    if (!state.hasColorImage || !state.hasTextureImage || !state.hasTile[rectangle.tile] ||
+    if (rectangle.tile >= state.tiles.size() ||
+        !state.hasColorImage || !state.hasTextureImage || !state.hasTile[rectangle.tile] ||
         !state.hasOtherModes || !state.hasScissor ||
         state.otherModes.cycleType > 1U) return false;
     const RdpImageState& color = state.colorImage;
