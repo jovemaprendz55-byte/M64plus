@@ -27,7 +27,6 @@ public final class MainActivity extends Activity {
     private GLSurfaceView glSurfaceView;
     private TextView cpuStatusView;
     private Button copyDiagnosticButton;
-    private Button continueTlbButton;
     private String lastCpuDiagnostic = "";
     private long nativeMachineHandle;
     private final Object nativeMachineLock = new Object();
@@ -53,7 +52,6 @@ public final class MainActivity extends Activity {
     private static native boolean nativeResetMachine(long handle);
     private static native long nativeMachineCpuPc(long handle);
     private static native long[] nativeMachineCpuExceptionInfo(long handle);
-    private static native void nativeMachineClearCpuException(long handle);
     static native int[] nativeGetFramebufferSnapshot(long handle);
     private static native boolean nativeLoadCartridge(long handle, byte[] romData);
     private static native boolean nativeBootCartridgeHle(long handle);
@@ -136,15 +134,6 @@ public final class MainActivity extends Activity {
                 android.view.Gravity.BOTTOM | android.view.Gravity.END);
         copyParams.setMargins(margin, 0, margin, margin);
         root.addView(copyDiagnosticButton, copyParams);
-        continueTlbButton = new Button(this);
-        continueTlbButton.setText("EXECUTAR VETOR TLB");
-        continueTlbButton.setVisibility(View.GONE);
-        continueTlbButton.setOnClickListener(view -> continueTlbRefill());
-        FrameLayout.LayoutParams continueParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.BOTTOM | android.view.Gravity.START);
-        continueParams.setMargins(margin, 0, margin, margin);
-        root.addView(continueTlbButton, continueParams);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
@@ -253,11 +242,6 @@ public final class MainActivity extends Activity {
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                         if (copyDiagnosticButton != null)
                             copyDiagnosticButton.setVisibility(View.VISIBLE);
-                        if (continueTlbButton != null) {
-                            continueTlbButton.setVisibility(
-                                    exceptionInfo[2] == 2L && exceptionInfo[48] != 0L
-                                            ? View.VISIBLE : View.GONE);
-                        }
                     });
                     cpuExecutionRequested = false;
                     break;
@@ -463,17 +447,6 @@ public final class MainActivity extends Activity {
             }
         }
         return out.toString();
-    }
-
-    private void continueTlbRefill() {
-        if (!cartridgeBooted || nativeMachineHandle == 0L || cpuExecutionRequested) return;
-        synchronized (nativeMachineLock) {
-            nativeMachineClearCpuException(nativeMachineHandle);
-        }
-        if (continueTlbButton != null) continueTlbButton.setVisibility(View.GONE);
-        if (cpuStatusView != null)
-            cpuStatusView.setText("Executando o vetor de tratamento da TLB em 0x80000000...");
-        startCpuExecution();
     }
 
     private void copyCpuDiagnostic() {
