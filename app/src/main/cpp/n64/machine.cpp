@@ -97,7 +97,9 @@ void N64Machine::reset() noexcept {
 }
 
 bool N64Machine::stepCpu() noexcept {
-    return cpu_.step(bus_);
+    const bool result = cpu_.step(bus_);
+    bus_.advanceViCountTicks(1U);
+    return result;
 }
 
 std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexcept {
