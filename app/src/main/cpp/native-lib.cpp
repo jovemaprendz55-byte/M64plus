@@ -814,7 +814,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kDiagnosticValues = kInstructionHistoryOffset + 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
             kInstructionHistoryEntryValues;
-    jlong values[kDiagnosticValues] = {};
+    constexpr jsize kBootMemoryProbeValues = 8;
+    jlong values[kDiagnosticValues + kBootMemoryProbeValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
@@ -910,6 +911,54 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     }
     jlongArray result = env->NewLongArray(kDiagnosticValues);
     if (result != nullptr) env->SetLongArrayRegion(result, 0, kDiagnosticValues, values);
+
+    // Compare the two TLB page-table words with the original cartridge bytes.
+    // This does not modify emulated memory or alter TLB validity.
+    const std::uint32_t probe0 = 0x0005DBF0U;
+    const std::uint32_t probe1 = 0x0005DBF4U;
+    std::uint32_t headerEntry = 0;
+    std::uint32_t rdram0 = 0, rdram1 = 0;
+    std::uint32_t rom0 = 0, rom1 = 0;
+    std::uint32_t romOffset0 = 0xFFFFFFFFU, romOffset1 = 0xFFFFFFFFU;
+    std::uint32_t physicalEntry = 0xFFFFFFFFU;
+    std::uint32_t payloadSize = 0;
+    if (machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + 8U, headerEntry) &&
+        headerEntry >= 0x80000000U && headerEntry < 0xC0000000U) {
+        physicalEntry = headerEntry & 0x1FFFFFFFU;
+        const std::size_t available = machine->bus().cartridgeSize() > 0x1000U
+                ? machine->bus().cartridgeSize() - 0x1000U : 0U;
+        payloadSize = static_cast<std::uint32_t>(
+                std::min<std::size_t>(available, 0x100000U));
+        if (probe0 >= physicalEntry) {
+            const std::uint64_t offset = 0x1000ULL +
+                    static_cast<std::uint64_t>(probe0 - physicalEntry);
+            if (offset + 4ULL <= machine->bus().cartridgeSize() &&
+                offset - 0x1000ULL < payloadSize) {
+                romOffset0 = static_cast<std::uint32_t>(offset);
+                machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + romOffset0, rom0);
+            }
+        }
+        if (probe1 >= physicalEntry) {
+            const std::uint64_t offset = 0x1000ULL +
+                    static_cast<std::uint64_t>(probe1 - physicalEntry);
+            if (offset + 4ULL <= machine->bus().cartridgeSize() &&
+                offset - 0x1000ULL + 4ULL <= payloadSize) {
+                romOffset1 = static_cast<std::uint32_t>(offset);
+                machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + romOffset1, rom1);
+            }
+        }
+    }
+    machine->bus().rdram().read32(probe0, rdram0);
+    machine->bus().rdram().read32(probe1, rdram1);
+    const jsize probeBase = kDiagnosticValues;
+    values[probeBase] = static_cast<jlong>(headerEntry);
+    values[probeBase + 1] = static_cast<jlong>(physicalEntry);
+    values[probeBase + 2] = static_cast<jlong>(payloadSize);
+    values[probeBase + 3] = static_cast<jlong>(romOffset0);
+    values[probeBase + 4] = static_cast<jlong>(rdram0);
+    values[probeBase + 5] = static_cast<jlong>(rom0);
+    values[probeBase + 6] = static_cast<jlong>(romOffset1);
+    values[probeBase + 7] = static_cast<jlong>(rdram1 ^ (static_cast<std::uint64_t>(rom1) << 32U));
     return result;
 }
 
