@@ -20,6 +20,7 @@ public:
     std::uint64_t instructionsExecuted() const noexcept;
     bool hasLastException() const noexcept;
     std::uint64_t lastExceptionPc() const noexcept;
+    std::uint32_t lastExceptionPhysicalAddress() const noexcept;
     std::uint32_t lastExceptionInstruction() const noexcept;
     std::uint8_t lastExceptionCode() const noexcept;
     const Cp0& cp0() const noexcept;
@@ -41,6 +42,7 @@ private:
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
     std::uint64_t lastExceptionPc_ = 0;
+    std::uint32_t lastExceptionPhysicalAddress_ = 0;
     std::uint32_t lastExceptionInstruction_ = 0;
     std::uint8_t lastExceptionCode_ = 0;
 };
