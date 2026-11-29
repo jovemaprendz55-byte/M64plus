@@ -3111,6 +3111,20 @@ void testCpuProgramsPiDmaAndExecutesCartridgePayload() {
 }
 
 
+void testSiStatusRegisterIsMappedAndAcknowledged() {
+    Bus bus;
+    std::uint32_t status = 0xFFFFFFFFU;
+    require(bus.region(Bus::kSiStatus) == m64plus::n64::BusRegion::SiRegisters,
+            "SI status address is decoded as SI registers");
+    require(bus.read32(Bus::kSiStatus, status) && status == 0U,
+            "idle SI status register is readable and reports no pending work");
+    require(bus.write32(Bus::kSiStatus, 0xFFFFFFFFU),
+            "writing SI status acknowledges SI interrupt/error flags");
+    require(bus.read32(Bus::kSiStatus, status) && status == 0U,
+            "SI status write does not store arbitrary written bits");
+}
+
+
 void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
@@ -4722,6 +4736,7 @@ int main() {
     testMachineOwnsAndResetsEventScheduler();
     testEventSchedulerOrdersCancelsAndAdvancesDeterministically();
     testMachineResetClearsPiAndSpDmaRegisters();
+    testSiStatusRegisterIsMappedAndAcknowledged();
     testMachineResetClearsRspAndSpExecutionState();
     testMachineResetPreservesInsertedCartridgeAndClearsRdram();
     testMachineResetClearsCpuAndMiInterruptState();
