@@ -44,7 +44,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     cp0WriteHistorySize_ = 0;
     instructionHistory_ = {};
     instructionHistoryNext_ = 0;
-    instructionHistorySize_ = 0;
+    instructionHistorySize_ = 0;\n    refillHistory_ = {};\n    refillHistoryNext_ = 0;\n    refillHistorySize_ = 0;
     memoryWriteHistory_ = {};
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
@@ -146,6 +146,23 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.k1 = gpr_[27];
     instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
     if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
+    const std::uint32_t pc32 = static_cast<std::uint32_t>(pc);
+    // Preserve the guest's page-fault/refill handler execution separately
+    // from the global trace, which is overwritten by the later wait loop.
+    if (pc32 >= 0x70018000U && pc32 < 0x7001B000U) {
+        auto& refill = refillHistory_[refillHistoryNext_];
+        refill = item;
+        refillHistoryNext_ = (refillHistoryNext_ + 1U) % kRefillTraceCount;
+        if (refillHistorySize_ < kRefillTraceCount) ++refillHistorySize_;
+    }
+}
+bool MipsCpu::readRefillInstruction(std::size_t chronologicalIndex,
+                                    InstructionSnapshot& output) const noexcept {
+    if (chronologicalIndex >= refillHistorySize_) return false;
+    const std::size_t oldest =
+        (refillHistoryNext_ + kRefillTraceCount - refillHistorySize_) % kRefillTraceCount;
+    output = refillHistory_[(oldest + chronologicalIndex) % kRefillTraceCount];
+    return true;
 }
 bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
                               InstructionSnapshot& output) const noexcept {
