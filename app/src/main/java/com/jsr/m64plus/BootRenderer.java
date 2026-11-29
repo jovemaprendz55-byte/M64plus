@@ -14,15 +14,9 @@ import java.util.List;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-/** GLES renderer: displays a valid native framebuffer snapshot, otherwise the diagnostic triangle. */
+/** GLES renderer: displays only framebuffer pixels produced by the emulated machine. */
 final class BootRenderer implements GLSurfaceView.Renderer {
     private static final String TAG = "M64plus-GPU";
-    private static final String TRIANGLE_VERTEX =
-            "attribute vec4 aPosition; attribute vec4 aColor; varying vec4 vColor;" +
-            "void main(){gl_Position=aPosition;vColor=aColor;}";
-    private static final String TRIANGLE_FRAGMENT =
-            "precision mediump float; varying vec4 vColor;" +
-            "void main(){gl_FragColor=vColor;}";
     private static final String TEXTURE_VERTEX =
             "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;" +
             "void main(){gl_Position=vec4(aPosition,0.0,1.0);vTexCoord=aTexCoord;}";
@@ -37,11 +31,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
             "GL_OES_mapbuffer", "GL_EXT_map_buffer_range",
             "GL_OES_vertex_array_object", "GL_EXT_texture_filter_anisotropic"
     };
-    private static final float[] TRIANGLE = {
-             0.0f,  0.62f, 1.0f, 0.25f, 0.18f, 1.0f,
-            -0.58f, -0.42f, 0.18f, 0.75f, 1.0f, 1.0f,
-             0.58f, -0.42f, 0.25f, 1.0f, 0.35f, 1.0f
-    };
     private static final float[] QUAD = {
             -1f,-1f, 0f,1f,  1f,-1f, 1f,1f,
             -1f, 1f, 0f,0f,  1f, 1f, 1f,0f
@@ -49,13 +38,9 @@ final class BootRenderer implements GLSurfaceView.Renderer {
 
     private final long machineHandle;
     private final Object machineLock;
-    private final FloatBuffer triangleBuffer;
     private final FloatBuffer quadBuffer;
-    private int triangleProgram;
     private int textureProgram;
     private int textureId;
-    private int positionHandle;
-    private int colorHandle;
     private int quadPositionHandle;
     private int quadTexCoordHandle;
     private int samplerHandle;
@@ -68,7 +53,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
     BootRenderer(long handle, Object lock) {
         machineHandle = handle;
         machineLock = lock;
-        triangleBuffer = floatBuffer(TRIANGLE);
         quadBuffer = floatBuffer(QUAD);
     }
 
@@ -84,9 +68,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
         logGraphicsCapabilities();
         GLES20.glClearColor(0.035f, 0.045f, 0.075f, 1f);
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
-        triangleProgram = linkProgram(TRIANGLE_VERTEX, TRIANGLE_FRAGMENT);
-        positionHandle = GLES20.glGetAttribLocation(triangleProgram, "aPosition");
-        colorHandle = GLES20.glGetAttribLocation(triangleProgram, "aColor");
         textureProgram = linkProgram(TEXTURE_VERTEX, TEXTURE_FRAGMENT);
         quadPositionHandle = GLES20.glGetAttribLocation(textureProgram, "aPosition");
         quadTexCoordHandle = GLES20.glGetAttribLocation(textureProgram, "aTexCoord");
@@ -189,7 +170,7 @@ final class BootRenderer implements GLSurfaceView.Renderer {
             }
             loggedFramebufferUnavailable = true;
         }
-        drawDiagnosticTriangle();
+        // No synthetic graphics: keep the surface cleared until the emulated RDP supplies pixels.
     }
 
     private void uploadSnapshot(int[] snapshot, int width, int height) {
@@ -236,16 +217,4 @@ final class BootRenderer implements GLSurfaceView.Renderer {
         GLES20.glDisableVertexAttribArray(quadTexCoordHandle);
     }
 
-    private void drawDiagnosticTriangle() {
-        GLES20.glUseProgram(triangleProgram);
-        triangleBuffer.position(0);
-        GLES20.glEnableVertexAttribArray(positionHandle);
-        GLES20.glVertexAttribPointer(positionHandle, 2, GLES20.GL_FLOAT, false, 6 * 4, triangleBuffer);
-        triangleBuffer.position(2);
-        GLES20.glEnableVertexAttribArray(colorHandle);
-        GLES20.glVertexAttribPointer(colorHandle, 4, GLES20.GL_FLOAT, false, 6 * 4, triangleBuffer);
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
-        GLES20.glDisableVertexAttribArray(positionHandle);
-        GLES20.glDisableVertexAttribArray(colorHandle);
-    }
 }
