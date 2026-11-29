@@ -88,6 +88,8 @@ public:
                          InstructionSnapshot& output) const noexcept;
     bool readMemoryWrite(std::size_t chronologicalIndex,
                          MemoryWriteSnapshot& output) const noexcept;
+    bool readRefillInstruction(std::size_t chronologicalIndex,
+                               InstructionSnapshot& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
