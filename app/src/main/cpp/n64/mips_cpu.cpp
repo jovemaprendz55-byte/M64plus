@@ -147,6 +147,11 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.a0 = gpr_[4];
     item.k0 = gpr_[26];
     item.k1 = gpr_[27];
+    item.t2 = gpr_[10];
+    item.t8 = gpr_[24];
+    item.sp = gpr_[29];
+    item.ra = gpr_[31];
+    item.a1 = gpr_[5];
     instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
     if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
     const std::uint32_t pc32 = static_cast<std::uint32_t>(pc);
