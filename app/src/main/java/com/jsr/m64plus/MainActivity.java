@@ -225,9 +225,11 @@ public final class MainActivity extends Activity {
                                 if (exceptionInfo != null && exceptionInfo.length >= 8
                                         && exceptionInfo[3] != 0L) {
                                     diagnostic += "\\nÚltima exceção: código=" + exceptionInfo[2]
+                                            + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
                                             + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
                                             + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
-                                            + " | Status=0x" + Long.toHexString(exceptionInfo[6]);
+                                            + " | Status=0x" + Long.toHexString(exceptionInfo[6])
+                                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7]);
                                 }
                                 cpuStatusView.setText(diagnostic);
                             }
