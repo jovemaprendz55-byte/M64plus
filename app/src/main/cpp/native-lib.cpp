@@ -792,7 +792,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     // Snapshot architectural state at the exact fault boundary. GPRs are
     // unchanged because a faulting instruction is not retired.
     constexpr jsize kBaseValues = 50;
-    constexpr jsize kTlbEntryValues = 6;
+    constexpr jsize kTlbEntryValues = 7;
     constexpr jsize kTlbHistoryOffset = kBaseValues +
             static_cast<jsize>(m64plus::n64::Tlb::kEntryCount) * kTlbEntryValues;
     constexpr jsize kTlbHistoryEntryValues = 7;
@@ -835,10 +835,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
                 i * static_cast<std::size_t>(kTlbEntryValues);
         values[offset] = entry.occupied ? 1LL : 0LL;
         values[offset + 1U] = static_cast<jlong>(entry.virtualPairBase);
-        values[offset + 2U] = static_cast<jlong>(entry.asid);
-        values[offset + 3U] = static_cast<jlong>(entry.evenPfn);
-        values[offset + 4U] = static_cast<jlong>(entry.oddPfn);
-        values[offset + 5U] = (entry.evenValid ? 1LL : 0LL) |
+        values[offset + 2U] = static_cast<jlong>(entry.pageMask);
+        values[offset + 3U] = static_cast<jlong>(entry.asid);
+        values[offset + 4U] = static_cast<jlong>(entry.evenPfn);
+        values[offset + 5U] = static_cast<jlong>(entry.oddPfn);
+        values[offset + 6U] = (entry.evenValid ? 1LL : 0LL) |
                 (entry.oddValid ? 2LL : 0LL) |
                 (entry.evenDirty ? 4LL : 0LL) |
                 (entry.oddDirty ? 8LL : 0LL) |
