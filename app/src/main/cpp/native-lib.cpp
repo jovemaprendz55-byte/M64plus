@@ -757,6 +757,7 @@ Java_com_jsr_m64plus_MainActivity_nativeBootCartridgeHle(
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeCreateMachine(JNIEnv*, jclass) {
     auto* machine = new (std::nothrow) m64plus::n64::N64Machine();
+    if (machine != nullptr) machine->cpu().setHaltOnException(true);
     return static_cast<jlong>(reinterpret_cast<std::uintptr_t>(machine));
 }
 
