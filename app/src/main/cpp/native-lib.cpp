@@ -788,14 +788,18 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             static_cast<std::uintptr_t>(handle));
     if (machine == nullptr) return nullptr;
     const auto& cpu = machine->cpu();
-    const jlong values[4] = {
+    const jlong values[8] = {
         static_cast<jlong>(cpu.lastExceptionPc()),
         static_cast<jlong>(cpu.lastExceptionInstruction()),
         static_cast<jlong>(cpu.lastExceptionCode()),
-        cpu.hasLastException() ? 1LL : 0LL
+        cpu.hasLastException() ? 1LL : 0LL,
+        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kCause)),
+        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEpc)),
+        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kStatus)),
+        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr))
     };
-    jlongArray result = env->NewLongArray(4);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 4, values);
+    jlongArray result = env->NewLongArray(8);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 8, values);
     return result;
 }
 
