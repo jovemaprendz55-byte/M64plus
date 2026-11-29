@@ -4820,7 +4820,8 @@ void testAbsent64DdReadReturnsOpenBusValue() {
     require(bus.read32(m64plus::n64::Bus::kDdAbsentRead, value) &&
                 value == 0xFFFFFFFFU,
             "absent 64DD register read returns open-bus all-ones value");
-    require(!bus.read8(m64plus::n64::Bus::kDdAbsentRead, *new std::uint8_t),
+    std::uint8_t byte = 0U;
+    require(!bus.read8(m64plus::n64::Bus::kDdAbsentRead, byte),
             "absent 64DD register window does not accept byte reads");
 }
 
