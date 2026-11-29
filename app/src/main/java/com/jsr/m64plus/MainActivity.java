@@ -335,12 +335,11 @@ public final class MainActivity extends Activity {
             if (vpn2 == requestedVpn2 && (global || asid == requestedAsid)) {
                 matching = i;
                 matchingFlags = flags;
-                break;
             }
         }
 
         StringBuilder out = new StringBuilder();
-        out.append("\\nDelay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
+        out.append('\n').append("Delay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
         out.append(" | TLB: ").append(matching < 0 ? "MISS" : "ENTRADA ENCONTRADA");
         out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
         out.append(" | ASID=0x").append(Long.toHexString(requestedAsid));
