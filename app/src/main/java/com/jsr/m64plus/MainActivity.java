@@ -434,6 +434,20 @@ public final class MainActivity extends Activity {
                .append(" | RDRAM=0x").append(Long.toHexString(info[bootProbeBase + 7] & 0xFFFFFFFFL))
                .append(" | ROM=0x").append(Long.toHexString((info[bootProbeBase + 7] >>> 32) & 0xFFFFFFFFL));
         }
+        final int writeBase = instructionHistoryOffset + 1 + 64 * 9 + 8;
+        if (info.length >= writeBase + 1) {
+            int writes = (int) Math.max(0L, Math.min(16L, info[writeBase]));
+            out.append("\nGravações da CPU em 0x5DBF0/0x5DBF4:");
+            if (writes == 0) out.append("\nNenhuma gravação da CPU registrada nesses endereços.");
+            for (int i = 0; i < writes; i++) {
+                int base = writeBase + 1 + i * 5;
+                out.append("\nPC=0x").append(Long.toHexString(info[base]))
+                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" físico=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" palavra após gravação=0x").append(Long.toHexString(info[base + 4]));
+            }
+        }
         return out.toString();
     }
 
