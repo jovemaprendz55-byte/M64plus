@@ -420,7 +420,7 @@ public final class MainActivity extends Activity {
         }
 
         final int bootProbeBase = instructionHistoryOffset + 1 + 64 * 9;
-        if (info.length >= bootProbeBase + 8) {
+        if (info.length >= bootProbeBase + 18) {
             out.append("\nComparação ROM/RDRAM (sonda TLB):")
                .append("\nEntryPoint=0x").append(Long.toHexString(info[bootProbeBase]))
                .append(" | entrada física=0x").append(Long.toHexString(info[bootProbeBase + 1]))
@@ -432,9 +432,19 @@ public final class MainActivity extends Activity {
                .append("\n0x5DBF4: ROM offset=0x")
                .append(Long.toHexString(info[bootProbeBase + 6]))
                .append(" | RDRAM=0x").append(Long.toHexString(info[bootProbeBase + 7] & 0xFFFFFFFFL))
-               .append(" | ROM=0x").append(Long.toHexString((info[bootProbeBase + 7] >>> 32) & 0xFFFFFFFFL));
+               .append(" | ROM=0x").append(Long.toHexString((info[bootProbeBase + 7] >>> 32) & 0xFFFFFFFFL))
+               .append("\nPonteiro da tabela em 0x5E4A4=0x").append(Long.toHexString(info[bootProbeBase + 8]))
+               .append("\nPTEs vizinhas: 0x5DBE8=0x").append(Long.toHexString(info[bootProbeBase + 9]))
+               .append(" 0x5DBEC=0x").append(Long.toHexString(info[bootProbeBase + 10]))
+               .append(" 0x5DBF8=0x").append(Long.toHexString(info[bootProbeBase + 11]))
+               .append(" 0x5DBFC=0x").append(Long.toHexString(info[bootProbeBase + 12]))
+               .append(" 0x5DC00=0x").append(Long.toHexString(info[bootProbeBase + 13]))
+               .append(" 0x5DC04=0x").append(Long.toHexString(info[bootProbeBase + 14]))
+               .append(" 0x5DC08=0x").append(Long.toHexString(info[bootProbeBase + 15]))
+               .append(" 0x5DC0C=0x").append(Long.toHexString(info[bootProbeBase + 16]))
+               .append(" 0x5DC10=0x").append(Long.toHexString(info[bootProbeBase + 17]));
         }
-        final int writeBase = instructionHistoryOffset + 1 + 64 * 9 + 8;
+        final int writeBase = instructionHistoryOffset + 1 + 64 * 9 + 18;
         if (info.length >= writeBase + 1) {
             int writes = (int) Math.max(0L, Math.min(16L, info[writeBase]));
             out.append("\nGravações da CPU em 0x5DBF0/0x5DBF4:");
