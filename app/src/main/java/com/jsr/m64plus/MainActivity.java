@@ -319,6 +319,36 @@ public final class MainActivity extends Activity {
                .append(" v1=0x").append(Long.toHexString(info[base + 5]))
                .append(" a0=0x").append(Long.toHexString(info[base + 6]));
         }
+        // TLB/CP0 histories are already captured natively. Show their latest
+        // operations during normal execution to determine whether the guest
+        // actually loads the page-table values into the hardware TLB.
+        int tlbOperationCount = (int) Math.max(0L,
+                Math.min(64L, info[tlbHistoryOffset]));
+        int firstTlbOperation = Math.max(0, tlbOperationCount - 8);
+        out.append("\\nOperações recentes da TLB (1=TLBP, 2=TLBR, 3=TLBWI, 4=TLBWR):");
+        for (int i = firstTlbOperation; i < tlbOperationCount; i++) {
+            int base = tlbHistoryOffset + 1 + i * 7;
+            if (base + 6 >= info.length) break;
+            out.append("\\nop=").append(info[base])
+               .append(" PC=0x").append(Long.toHexString(info[base + 1]))
+               .append(" EntryHi=0x").append(Long.toHexString(info[base + 2]))
+               .append(" Lo0=0x").append(Long.toHexString(info[base + 3]))
+               .append(" Lo1=0x").append(Long.toHexString(info[base + 4]))
+               .append(" Index=0x").append(Long.toHexString(info[base + 5]));
+        }
+        int cp0WriteCount = (int) Math.max(0L,
+                Math.min(32L, info[cp0HistoryOffset]));
+        int firstCp0Write = Math.max(0, cp0WriteCount - 6);
+        out.append("\\nGravações CP0 recentes:");
+        for (int i = firstCp0Write; i < cp0WriteCount; i++) {
+            int base = cp0HistoryOffset + 1 + i * 5;
+            if (base + 4 >= info.length) break;
+            out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+               .append(" reg=").append(info[base + 1])
+               .append(" origem=$").append(info[base + 2])
+               .append(" valor=0x").append(Long.toHexString(info[base + 3]))
+               .append(" resultado=0x").append(Long.toHexString(info[base + 4]));
+        }
         // The native diagnostic array already carries the writes that touched
         // the two suspect page-table words (0x5DBF0/0x5DBF4). Surface them
         // during normal execution so the guest instruction that produced an
