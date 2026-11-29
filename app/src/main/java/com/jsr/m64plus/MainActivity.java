@@ -313,22 +313,14 @@ public final class MainActivity extends Activity {
     }
 
     private static String formatCpuRegisterSnapshot(long[] info) {
-        if (info == null || info.length < 50 + 32 * 6) return "";
+        if (info == null || info.length < 50 + 32 * 7) return "";
 
-        // Keep the copyable diagnostic short: summarize only the TLB lookup
-        // relevant to BadVAddr instead of dumping all GPRs and all TLB slots.
+        // Compact diagnostic: only the registers, TLB summary and last 8 instructions.
         long badAddress = info[7] & 0xFFFFFFFFL;
-        long faultInstruction = info[1];
-        int faultOpcode = (int) ((faultInstruction >>> 26) & 0x3F);
-        int faultBaseRegister = (int) ((faultInstruction >>> 21) & 0x1F);
-        int faultImmediate = (short) (faultInstruction & 0xFFFF);
-        boolean isMemoryAccess = faultOpcode >= 0x20 && faultOpcode <= 0x3F;
-        long effectiveAddress = isMemoryAccess
-                ? info[9 + faultBaseRegister] + faultImmediate : badAddress;
-        if (isMemoryAccess) badAddress = effectiveAddress & 0xFFFFFFFFL;
         long requestedVpn2 = badAddress & 0xFFFFE000L;
         long requestedAsid = info[41] & 0xFFL;
         int occupied = 0;
+        int validEntries = 0;
         int matching = -1;
         long matchingFlags = 0L;
 
@@ -340,10 +332,11 @@ public final class MainActivity extends Activity {
             long pageMask = info[base + 2] & 0xFFFFFFFFL;
             long asid = info[base + 3] & 0xFFL;
             long flags = info[base + 6];
+            if ((flags & 3L) != 0L) validEntries++;
             long pageOffsetMask = (pageMask >>> 1) | 0xFFFL;
             long pairMask = (pageOffsetMask << 1) | 1L;
             boolean global = (flags & 16L) != 0L;
-            if ((requestedVpn2 & ~pairMask) == (vpn2 & ~pairMask) &&
+            if ((badAddress & ~pairMask) == (vpn2 & ~pairMask) &&
                     (global || asid == requestedAsid)) {
                 matching = i;
                 matchingFlags = flags;
@@ -351,109 +344,35 @@ public final class MainActivity extends Activity {
         }
 
         StringBuilder out = new StringBuilder();
-        out.append('\n').append("t0=0x").append(Long.toHexString(info[17]))
-           .append(" | t1=0x").append(Long.toHexString(info[18]))
-           .append(" | t6=0x").append(Long.toHexString(info[24]));
-        if (isMemoryAccess) {
-            out.append(" | endereço efetivo=0x").append(Long.toHexString(effectiveAddress));
-        }
-        out.append('\n').append("Delay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
-        out.append(" | TLB: ").append(matching < 0 ? "MISS" : "ENTRADA ENCONTRADA");
-        out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
-        out.append(" | ASID=0x").append(Long.toHexString(requestedAsid));
-        out.append(" | entradas ocupadas=").append(occupied);
-        // When a translation misses, print every occupied slot so the log
-        // reveals whether the required VPN2/ASID exists with valid page bits.
-        if (matching < 0) {
-            out.append('\n').append("Tabela TLB (índice | VPN2 | ASID | PageMask | PFN0/PFN1 | V/D/G):");
-            for (int i = 0; i < 32; i++) {
-                int base = 50 + i * 7;
-                if (info[base] == 0L) continue;
-                long flags = info[base + 6];
-                out.append('\n').append(i)
-                   .append(" VPN2=0x").append(Long.toHexString(info[base + 1] & 0xFFFFFFFFL))
-                   .append(" ASID=0x").append(Long.toHexString(info[base + 3] & 0xFFL))
-                   .append(" PM=0x").append(Long.toHexString(info[base + 2] & 0xFFFFFFFFL))
-                   .append(" PFN0=0x").append(Long.toHexString(info[base + 4] & 0xFFFFFL))
-                   .append(" PFN1=0x").append(Long.toHexString(info[base + 5] & 0xFFFFFL))
-                   .append(" V0=").append((flags & 1L) != 0L ? 1 : 0)
-                   .append(" V1=").append((flags & 2L) != 0L ? 1 : 0)
-                   .append(" D0=").append((flags & 4L) != 0L ? 1 : 0)
-                   .append(" D1=").append((flags & 8L) != 0L ? 1 : 0)
-                   .append(" G=").append((flags & 16L) != 0L ? 1 : 0);
-            }
-        }
+        out.append("\\nRegistradores: AT=0x").append(Long.toHexString(info[10]))
+           .append(" | T0=0x").append(Long.toHexString(info[17]))
+           .append(" | T1=0x").append(Long.toHexString(info[18]))
+           .append(" | T9=0x").append(Long.toHexString(info[34]))
+           .append(" | SP=0x").append(Long.toHexString(info[38]))
+           .append(" | RA=0x").append(Long.toHexString(info[40]));
+        out.append("\\nDelay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO")
+           .append(" | TLB: ").append(matching < 0 ? "MISS" : "MATCH")
+           .append(" | VPN2=0x").append(Long.toHexString(requestedVpn2))
+           .append(" | ASID=0x").append(Long.toHexString(requestedAsid))
+           .append(" | válidas=").append(validEntries).append("/").append(occupied);
         if (matching >= 0) {
             out.append(" | índice=").append(matching)
-               .append(" | PageMask=0x").append(Long.toHexString(info[50 + matching * 7 + 2]))
                .append(" | V0=").append((matchingFlags & 1L) != 0L ? 1 : 0)
-               .append(" V1=").append((matchingFlags & 2L) != 0L ? 1 : 0)
-               .append(" D0=").append((matchingFlags & 4L) != 0L ? 1 : 0)
-               .append(" D1=").append((matchingFlags & 8L) != 0L ? 1 : 0);
+               .append(" V1=").append((matchingFlags & 2L) != 0L ? 1 : 0);
         }
 
         final int historyOffset = 50 + 32 * 7;
-        final int historyEntrySize = 7;
-        int historyCount = (int) Math.max(0L, Math.min(8L, info[historyOffset]));
-        if (historyCount == 0) {
-            out.append('\n').append("Histórico TLB: nenhuma operação registrada");
-        } else {
-            String[] operationNames = {"?", "TLBP", "TLBR", "TLBWI", "TLBWR"};
-            int first = Math.max(0, historyCount - 3);
-            out.append('\n').append("Últimas operações TLB:");
-            for (int i = first; i < historyCount; i++) {
-                int base = historyOffset + 1 + i * historyEntrySize;
-                int operation = (int) info[base];
-                String name = operation > 0 && operation < operationNames.length
-                        ? operationNames[operation] : "TLB?";
-                out.append('\n').append(name)
-                   .append(" PC=0x").append(Long.toHexString(info[base + 1]))
-                   .append(" EH=0x").append(Long.toHexString(info[base + 2]))
-                   .append(" EL0=0x").append(Long.toHexString(info[base + 3]))
-                   .append(" EL1=0x").append(Long.toHexString(info[base + 4]))
-                   .append(" Index=0x").append(Long.toHexString(info[base + 5]))
-                   .append(" Random=0x").append(Long.toHexString(info[base + 6]));
-            }
-        }
-
-        final int cp0HistoryOffset = historyOffset + 1 + 8 * historyEntrySize;
-        int cp0Count = (int) Math.max(0L, Math.min(8L, info[cp0HistoryOffset]));
-        if (cp0Count > 0) {
-            String[] cp0Names = new String[32];
-            cp0Names[0] = "Index";
-            cp0Names[2] = "EntryLo0";
-            cp0Names[3] = "EntryLo1";
-            cp0Names[5] = "PageMask";
-            cp0Names[6] = "Wired";
-            cp0Names[10] = "EntryHi";
-            int firstCp0 = Math.max(0, cp0Count - 4);
-            out.append('\n').append("Últimas escritas CP0:");
-            for (int i = firstCp0; i < cp0Count; i++) {
-                int base = cp0HistoryOffset + 1 + i * 5;
-                int register = (int) info[base + 1];
-                String registerName = register >= 0 && register < cp0Names.length
-                        && cp0Names[register] != null ? cp0Names[register] : "CP0[" + register + "]";
-                out.append('\n').append(registerName)
-                   .append(" PC=0x").append(Long.toHexString(info[base]))
-                   .append(" rt=").append(info[base + 2])
-                   .append(" origem=0x").append(Long.toHexString(info[base + 3]))
-                   .append(" valor=0x").append(Long.toHexString(info[base + 4]));
-            }
-        }
+        final int cp0HistoryOffset = historyOffset + 1 + 8 * 7;
         final int instructionHistoryOffset = cp0HistoryOffset + 1 + 8 * 5;
         int instructionCount = (int) Math.max(0L, Math.min(32L, info[instructionHistoryOffset]));
         if (instructionCount > 0) {
-            int firstInstruction = Math.max(0, instructionCount - 24);
-            out.append('\n').append("Últimas 24 instruções (PC | opcode | t0 | t1):");
+            int firstInstruction = Math.max(0, instructionCount - 8);
+            out.append("\\nÚltimas ").append(instructionCount - firstInstruction)
+               .append(" instruções:");
             for (int i = firstInstruction; i < instructionCount; i++) {
                 int base = instructionHistoryOffset + 1 + i * 7;
-                out.append('\n').append("PC=0x").append(Long.toHexString(info[base]))
-                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
-                   .append(" t0=0x").append(Long.toHexString(info[base + 2]))
-                   .append(" t1=0x").append(Long.toHexString(info[base + 3]))
-                   .append(" v0=0x").append(Long.toHexString(info[base + 4]))
-                   .append(" v1=0x").append(Long.toHexString(info[base + 5]))
-                   .append(" a0=0x").append(Long.toHexString(info[base + 6]));
+                out.append("\\n0x").append(Long.toHexString(info[base]))
+                   .append("  instr=0x").append(Long.toHexString(info[base + 1]));
             }
         }
         return out.toString();
