@@ -3862,6 +3862,18 @@ void testCpuSpecialTrapInstructions() {
 void testCpuR4300DataCacheHitWritebackInstruction() {
     {
         N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD010000U),
+                "write CACHE Index_Writeback_Inv_D instruction");
+        machine.cpu().reset(0xFFFFFFFF80000000ULL);
+        machine.cpu().setRegister(8U, 0xFFFFFFFF80000000ULL);
+        require(machine.stepCpu(),
+                "execute R4300 data-cache Index_Writeback_Inv operation");
+        require(!machine.cpu().hasLastException() &&
+                    machine.cpu().pc() == 0xFFFFFFFF80000004ULL,
+                "CACHE 0x01 completes without exception in coherent-memory mode");
+    }
+    {
+        N64Machine machine;
         require(machine.bus().write32(0U, 0xBD080000U),
                 "write CACHE Index_Store_Tag_I instruction");
         machine.cpu().reset(0xFFFFFFFF80000000ULL);
