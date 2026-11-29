@@ -318,6 +318,14 @@ public final class MainActivity extends Activity {
         // Keep the copyable diagnostic short: summarize only the TLB lookup
         // relevant to BadVAddr instead of dumping all GPRs and all TLB slots.
         long badAddress = info[7] & 0xFFFFFFFFL;
+        long faultInstruction = info[1];
+        int faultOpcode = (int) ((faultInstruction >>> 26) & 0x3F);
+        int faultBaseRegister = (int) ((faultInstruction >>> 21) & 0x1F);
+        int faultImmediate = (short) (faultInstruction & 0xFFFF);
+        boolean isMemoryAccess = faultOpcode >= 0x20 && faultOpcode <= 0x3F;
+        long effectiveAddress = isMemoryAccess
+                ? info[9 + faultBaseRegister] + faultImmediate : badAddress;
+        if (isMemoryAccess) badAddress = effectiveAddress & 0xFFFFFFFFL;
         long requestedVpn2 = badAddress & 0xFFFFE000L;
         long requestedAsid = info[41] & 0xFFL;
         int occupied = 0;
@@ -344,7 +352,11 @@ public final class MainActivity extends Activity {
 
         StringBuilder out = new StringBuilder();
         out.append('\n').append("t0=0x").append(Long.toHexString(info[17]))
-           .append(" | t1=0x").append(Long.toHexString(info[18]));
+           .append(" | t1=0x").append(Long.toHexString(info[18]))
+           .append(" | t6=0x").append(Long.toHexString(info[24]));
+        if (isMemoryAccess) {
+            out.append(" | endereço efetivo=0x").append(Long.toHexString(effectiveAddress));
+        }
         out.append('\n').append("Delay slot: ").append((info[4] & 0x80000000L) != 0L ? "SIM" : "NÃO");
         out.append(" | TLB: ").append(matching < 0 ? "MISS" : "ENTRADA ENCONTRADA");
         out.append(" | VPN2=0x").append(Long.toHexString(requestedVpn2));
