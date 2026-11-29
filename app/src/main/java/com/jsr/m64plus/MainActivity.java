@@ -303,15 +303,15 @@ public final class MainActivity extends Activity {
         final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
         final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * 7;
         final int instructionHistoryOffset = cp0HistoryOffset + 1 + 32 * 5;
-        if (info == null || info.length <= instructionHistoryOffset) return "\\nHistórico de instruções indisponível.";
+        if (info == null || info.length <= instructionHistoryOffset) return "\nHistórico de instruções indisponível.";
         int count = (int) Math.max(0L, Math.min(64L, info[instructionHistoryOffset]));
-        if (count == 0) return "\\nNenhuma instrução registrada ainda.";
+        if (count == 0) return "\nNenhuma instrução registrada ainda.";
         int first = Math.max(0, count - 12);
-        StringBuilder out = new StringBuilder("\\nÚltimas instruções executadas:");
+        StringBuilder out = new StringBuilder("\nÚltimas instruções executadas:");
         for (int i = first; i < count; i++) {
             int base = instructionHistoryOffset + 1 + i * 9;
             if (base + 8 >= info.length) break;
-            out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+            out.append("\nPC=0x").append(Long.toHexString(info[base]))
                .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                .append(" t0=0x").append(Long.toHexString(info[base + 2]))
                .append(" t1=0x").append(Long.toHexString(info[base + 3]))
