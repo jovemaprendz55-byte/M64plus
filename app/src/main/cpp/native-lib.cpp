@@ -788,19 +788,30 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             static_cast<std::uintptr_t>(handle));
     if (machine == nullptr) return nullptr;
     const auto& cpu = machine->cpu();
-    const jlong values[9] = {
-        static_cast<jlong>(cpu.lastExceptionPc()),
-        static_cast<jlong>(cpu.lastExceptionInstruction()),
-        static_cast<jlong>(cpu.lastExceptionCode()),
-        cpu.hasLastException() ? 1LL : 0LL,
-        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kCause)),
-        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEpc)),
-        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kStatus)),
-        static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr)),
-        static_cast<jlong>(cpu.lastExceptionPhysicalAddress())
-    };
-    jlongArray result = env->NewLongArray(9);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 9, values);
+    // Snapshot architectural state at the exact fault boundary. GPRs are
+    // unchanged because a faulting instruction is not retired.
+    jlong values[50] = {};
+    values[0] = static_cast<jlong>(cpu.lastExceptionPc());
+    values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
+    values[2] = static_cast<jlong>(cpu.lastExceptionCode());
+    values[3] = cpu.hasLastException() ? 1LL : 0LL;
+    values[4] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kCause));
+    values[5] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEpc));
+    values[6] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kStatus));
+    values[7] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr));
+    values[8] = static_cast<jlong>(cpu.lastExceptionPhysicalAddress());
+    for (unsigned i = 0; i < 32U; ++i)
+        values[9U + i] = static_cast<jlong>(cpu.reg(i));
+    values[41] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEntryHi));
+    values[42] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0));
+    values[43] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1));
+    values[44] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kIndex));
+    values[45] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kContext));
+    values[46] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kWired));
+    values[47] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kRandom));
+    // HI/LO are exposed separately by the CPU in a later diagnostic revision.
+    jlongArray result = env->NewLongArray(50);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 50, values);
     return result;
 }
 
