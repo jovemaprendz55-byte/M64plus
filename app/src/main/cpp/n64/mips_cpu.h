@@ -55,6 +55,10 @@ public:
     std::uint32_t lastExceptionPhysicalAddress() const noexcept;
     std::uint32_t lastExceptionInstruction() const noexcept;
     std::uint8_t lastExceptionCode() const noexcept;
+    std::uint64_t lastExceptionCause() const noexcept;
+    std::uint64_t lastExceptionEpc() const noexcept;
+    std::uint64_t lastExceptionStatus() const noexcept;
+    std::uint64_t lastExceptionBadVAddr() const noexcept;
     const Cp0& cp0() const noexcept;
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     bool readTlbOperation(std::size_t chronologicalIndex,
@@ -100,5 +104,9 @@ private:
     std::uint32_t lastExceptionPhysicalAddress_ = 0;
     std::uint32_t lastExceptionInstruction_ = 0;
     std::uint8_t lastExceptionCode_ = 0;
+    std::uint64_t lastExceptionCause_ = 0;
+    std::uint64_t lastExceptionEpc_ = 0;
+    std::uint64_t lastExceptionStatus_ = 0;
+    std::uint64_t lastExceptionBadVAddr_ = 0;
 };
 }
