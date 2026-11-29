@@ -62,6 +62,7 @@ final class BootRenderer implements GLSurfaceView.Renderer {
     private int textureWidth;
     private int textureHeight;
     private boolean loggedFirstFrame;
+    private boolean loggedFramebufferUnavailable;
     private ByteBuffer rgbaBuffer;
 
     BootRenderer(long handle, Object lock) {
@@ -179,6 +180,14 @@ final class BootRenderer implements GLSurfaceView.Renderer {
                 }
                 return;
             }
+        }
+        if (!loggedFramebufferUnavailable) {
+            synchronized (machineLock) {
+                if (machineHandle != 0L) {
+                    Log.w(TAG, MainActivity.nativeGetFramebufferDiagnostic(machineHandle));
+                }
+            }
+            loggedFramebufferUnavailable = true;
         }
         drawDiagnosticTriangle();
     }
