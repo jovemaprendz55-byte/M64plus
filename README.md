@@ -20,7 +20,11 @@ A tradução TLB continua opt-in e ainda não existe um fluxo completo de boot d
 
 ## Build
 
-A execução GitHub Actions `46225152713` (commit `701bc328`) concluiu com sucesso nos jobs `assemble-debug` e `native-host-tests`. O APK debug gerado nessa execução contém o painel de diagnóstico; ainda precisa ser instalado e testado no Poco C85.
+A execução GitHub Actions `46225768088` (commit `56b3f43d`) concluiu com sucesso nos jobs `assemble-debug` e `native-host-tests`. O APK debug gerado nessa execução contém o painel de progresso da CPU e ainda precisa ser instalado e testado no Poco C85.
+
+- Artefato: `m64plus-debug-apk` (743.387 bytes; ID `15296350233`).
+- SHA-256 do artefato ZIP: `d832e14bbff21d1ee398f0d2be3dd9c6b163ed102f42200677270fd1244254c6`.
+- Execução: https://github.com/jovemaprendz55-byte/M64plus/actions/runs/46225768088.
 
 GitHub Actions compila o APK debug com Android SDK 36, NDK 27.2.12479018 e CMake 3.22.1. A compilação do APK não executa automaticamente os autotestes JNI no aparelho; para confirmar os resultados deles, é necessário instalar e abrir o aplicativo e consultar o Logcat.
 
@@ -34,7 +38,8 @@ GitHub Actions compila o APK debug com Android SDK 36, NDK 27.2.12479018 e CMake
 ### Android CPU progress diagnostic (2026-11-29)
 
 - Commit: `573a3e612ebca292a214594b0a565612d89c321b`.
-- The Android status overlay now refreshes while the CPU worker retires instructions, showing the cumulative instruction count and current PC approximately every 500 ms.
-- CI workflow run: [46225614813](https://github.com/jovemaprendz55-byte/M64plus/actions/runs/46225614813). Both `assemble-debug` and `native-host-tests` completed successfully.
-- Debug APK artifact: `m64plus-debug-apk` (743,391 bytes; artifact ID `15296285293`).
-- This diagnostic does not establish game compatibility or successful rendering. The APK still requires installation and testing on a physical Android device; if execution stops, capture the displayed PC/exception diagnostic.
+- The Android status overlay refreshes while the CPU worker retires instructions, showing the cumulative instruction count and current PC approximately every 500 ms.
+- The follow-up documentation commit is `56b3f43d83ee400c26c4b068363e4afb2fb034ab`.
+- CI workflow run: [46225768088](https://github.com/jovemaprendz55-byte/M64plus/actions/runs/46225768088). Both `assemble-debug` and `native-host-tests` completed successfully.
+- Debug APK artifact: `m64plus-debug-apk` (743,387 bytes; artifact ID `15296350233`; SHA-256 `d832e14bbff21d1ee398f0d2be3dd9c6b163ed102f42200677270fd1244254c6`).
+- This diagnostic does not establish game compatibility or successful rendering. The APK still requires installation and testing on a physical Android device; if execution stops, capture the displayed instruction count and PC/exception diagnostic.
