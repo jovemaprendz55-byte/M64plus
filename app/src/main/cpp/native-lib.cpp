@@ -917,16 +917,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 6U] = static_cast<jlong>(instruction.a0);
         values[offset + 7U] = static_cast<jlong>(instruction.k0);
         values[offset + 8U] = static_cast<jlong>(instruction.k1);
-        values[offset + 9U] = static_cast<jlong>(instruction.t2);
-        values[offset + 10U] = static_cast<jlong>(instruction.t8);
-        values[offset + 11U] = static_cast<jlong>(instruction.sp);
-        values[offset + 12U] = static_cast<jlong>(instruction.ra);
-        values[offset + 13U] = static_cast<jlong>(instruction.a1);
-        values[offset + 9U] = static_cast<jlong>(instruction.t2);
-        values[offset + 10U] = static_cast<jlong>(instruction.t8);
-        values[offset + 11U] = static_cast<jlong>(instruction.sp);
-        values[offset + 12U] = static_cast<jlong>(instruction.ra);
-        values[offset + 13U] = static_cast<jlong>(instruction.a1);
+        // O histórico comum usa stride 9; mantenha somente os campos legados
+        // para não sobrescrever o início da próxima instrução.
     }
     // Compare the two TLB page-table words with the original cartridge bytes.
     // This does not modify emulated memory or alter TLB validity.
@@ -1029,6 +1021,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 6U] = static_cast<jlong>(instruction.a0);
         values[offset + 7U] = static_cast<jlong>(instruction.k0);
         values[offset + 8U] = static_cast<jlong>(instruction.k1);
+        values[offset + 9U] = static_cast<jlong>(instruction.t2);
+        values[offset + 10U] = static_cast<jlong>(instruction.t8);
+        values[offset + 11U] = static_cast<jlong>(instruction.sp);
+        values[offset + 12U] = static_cast<jlong>(instruction.ra);
+        values[offset + 13U] = static_cast<jlong>(instruction.a1);
     }
     const jsize totalValues = kRefillHistoryOffset + kRefillHistoryValues;
     jlongArray result = env->NewLongArray(totalValues);
