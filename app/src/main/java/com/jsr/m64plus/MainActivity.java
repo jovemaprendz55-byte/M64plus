@@ -225,6 +225,7 @@ public final class MainActivity extends Activity {
                                 if (exceptionInfo != null && exceptionInfo.length >= 9
                                         && exceptionInfo[3] != 0L) {
                                     diagnostic += "\\nÚltima exceção: código=" + exceptionInfo[2]
+                                            + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
                                             + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
                                             + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
                                             + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
