@@ -6,6 +6,7 @@
 #include "n64/bus.h"
 #include "n64/machine.h"
 #include "n64/framebuffer.h"
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <vector>
@@ -909,9 +910,6 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 7U] = static_cast<jlong>(instruction.k0);
         values[offset + 8U] = static_cast<jlong>(instruction.k1);
     }
-    jlongArray result = env->NewLongArray(kDiagnosticValues);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, kDiagnosticValues, values);
-
     // Compare the two TLB page-table words with the original cartridge bytes.
     // This does not modify emulated memory or alter TLB validity.
     const std::uint32_t probe0 = 0x0005DBF0U;
@@ -959,6 +957,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[probeBase + 5] = static_cast<jlong>(rom0);
     values[probeBase + 6] = static_cast<jlong>(romOffset1);
     values[probeBase + 7] = static_cast<jlong>(rdram1 ^ (static_cast<std::uint64_t>(rom1) << 32U));
+
+    jlongArray result = env->NewLongArray(kDiagnosticValues + kBootMemoryProbeValues);
+    if (result != nullptr) {
+        env->SetLongArrayRegion(result, 0, kDiagnosticValues + kBootMemoryProbeValues, values);
+    }
     return result;
 }
 
