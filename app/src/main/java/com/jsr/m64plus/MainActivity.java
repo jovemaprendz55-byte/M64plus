@@ -222,14 +222,15 @@ public final class MainActivity extends Activity {
                                 String diagnostic = "CPU executando: " + displayedTotal
                                         + " instruções | PC=0x" + Long.toHexString(displayedPc)
                                         + " | imagem do jogo ainda não disponível";
-                                if (exceptionInfo != null && exceptionInfo.length >= 8
+                                if (exceptionInfo != null && exceptionInfo.length >= 9
                                         && exceptionInfo[3] != 0L) {
                                     diagnostic += "\\nÚltima exceção: código=" + exceptionInfo[2]
                                             + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
                                             + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
                                             + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
                                             + " | Status=0x" + Long.toHexString(exceptionInfo[6])
-                                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7]);
+                                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
+                                            + " | endereço físico da busca=0x" + Long.toHexString(exceptionInfo[8]);
                                 }
                                 cpuStatusView.setText(diagnostic);
                             }
