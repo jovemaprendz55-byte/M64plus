@@ -406,9 +406,11 @@ public final class MainActivity extends Activity {
             out.append("\nÚltimas ").append(instructionCount - firstInstruction)
                .append(" instruções:");
             for (int i = firstInstruction; i < instructionCount; i++) {
-                int base = instructionHistoryOffset + 1 + i * 7;
+                int base = instructionHistoryOffset + 1 + i * 9;
                 out.append("\n0x").append(Long.toHexString(info[base]))
-                   .append("  instr=0x").append(Long.toHexString(info[base + 1]));
+                   .append("  instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append("  k0=0x").append(Long.toHexString(info[base + 7]))
+                   .append("  k1=0x").append(Long.toHexString(info[base + 8]));
             }
         }
         return out.toString();
