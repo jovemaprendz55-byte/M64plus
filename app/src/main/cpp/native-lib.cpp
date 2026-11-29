@@ -811,10 +811,10 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
     values[3] = cpu.hasLastException() ? 1LL : 0LL;
-    values[4] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kCause));
-    values[5] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kEpc));
-    values[6] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kStatus));
-    values[7] = static_cast<jlong>(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr));
+    values[4] = static_cast<jlong>(cpu.lastExceptionCause());
+    values[5] = static_cast<jlong>(cpu.lastExceptionEpc());
+    values[6] = static_cast<jlong>(cpu.lastExceptionStatus());
+    values[7] = static_cast<jlong>(cpu.lastExceptionBadVAddr());
     values[8] = static_cast<jlong>(cpu.lastExceptionPhysicalAddress());
     for (unsigned i = 0; i < 32U; ++i)
         values[9U + i] = static_cast<jlong>(cpu.reg(i));
