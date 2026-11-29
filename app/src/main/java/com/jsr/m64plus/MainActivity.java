@@ -402,15 +402,20 @@ public final class MainActivity extends Activity {
         int instructionCount = (int) Math.max(0L,
                 Math.min(64L, info[instructionHistoryOffset]));
         if (instructionCount > 0) {
-            int firstInstruction = Math.max(0, instructionCount - 24);
+            int firstInstruction = Math.max(0, instructionCount - 64);
             out.append("\nÚltimas ").append(instructionCount - firstInstruction)
-               .append(" instruções:");
+               .append(" instruções (PC, registradores):");
             for (int i = firstInstruction; i < instructionCount; i++) {
                 int base = instructionHistoryOffset + 1 + i * 9;
                 out.append("\n0x").append(Long.toHexString(info[base]))
-                   .append("  instr=0x").append(Long.toHexString(info[base + 1]))
-                   .append("  k0=0x").append(Long.toHexString(info[base + 7]))
-                   .append("  k1=0x").append(Long.toHexString(info[base + 8]));
+                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" t0=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" t1=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" v0=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" v1=0x").append(Long.toHexString(info[base + 5]))
+                   .append(" a0=0x").append(Long.toHexString(info[base + 6]))
+                   .append(" k0=0x").append(Long.toHexString(info[base + 7]))
+                   .append(" k1=0x").append(Long.toHexString(info[base + 8]));
             }
         }
         return out.toString();
