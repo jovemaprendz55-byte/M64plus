@@ -766,6 +766,25 @@ bool MipsCpu::stepMemory(Memory& memory) {
     case 0x0D: destination = rt; result = a | immediate; writeRegister = true; break;
     case 0x0E: destination = rt; result = a ^ immediate; writeRegister = true; break;
     case 0x0F: destination = rt; result = signExtend32(static_cast<std::uint32_t>(immediate) << 16U); writeRegister = true; break;
+    // R4300 CACHE: implement the data-cache Hit_Writeback operation used by
+    // CACHE 0x19. CPU memory is currently coherent/direct-to-bus, so there is
+    // no dirty cache line to flush; validating the address is still required.
+    // Other cache operations remain explicit Reserved Instruction faults until
+    // their cache/tag behavior is modeled.
+    case 0x2F: {
+        const effective = a + signExtend16(immediate);
+        if (rt != 0x19U)
+            return takeException(ExceptionCode::ReservedInstruction);
+        if (effective > 0xFFFFFFFFULL &&
+            effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
+                static_cast<std::int32_t>(static_cast<std::uint32_t>(effective)))))
+            return takeException(ExceptionCode::AddressLoad, effective);
+        if ((effective & 3U) != 0U)
+            return takeException(ExceptionCode::AddressLoad, effective);
+        destination = 0;
+        writeRegister = false;
+        break;
+    }
     // Integer loads use the selected physical memory interface; optional TLB
     // translation is applied before the bus or RDRAM access.
     case 0x1A: case 0x1B: case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x30: case 0x34: case 0x37: {
