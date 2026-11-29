@@ -455,6 +455,23 @@ void testTlbPairedPagesAsidGlobalAndPermissions() {
 }
 
 
+void testTlbLargeFourMiBPagesRespectPageMask() {
+    m64plus::n64::Tlb tlb;
+    std::uint32_t physical = 0;
+    require(tlb.writeEntry(1U, 0x70000000U, 0U, 0U, 0U,
+                           true, false, true, false, true, 0x007FE000U),
+            "install 4 MiB even page with 8 MiB pair mask");
+    require(tlb.probe(0x701EE400U, 0U) == 1,
+            "large-page TLB match ignores low VPN bits within the 8 MiB pair");
+    require(tlb.translate(0x701EE400U, 0U, true, physical) ==
+                m64plus::n64::TlbResult::Success && physical == 0x001EE400U,
+            "4 MiB even page translates address and preserves its 4 MiB offset");
+    require(tlb.translate(0x70400000U, 0U, false, physical) ==
+                m64plus::n64::TlbResult::Invalid,
+            "4 MiB odd page validity is selected at the 4 MiB boundary");
+}
+
+
 
 void testCpuSupervisorSsegUsesTlbForFetchLoadAndStore() {
     N64Machine machine;
@@ -4685,6 +4702,7 @@ int main() {
     testMachineResetPreservesInsertedCartridgeAndClearsRdram();
     testMachineResetClearsCpuAndMiInterruptState();
     testTlbPairedPagesAsidGlobalAndPermissions();
+    testTlbLargeFourMiBPagesRespectPageMask();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
