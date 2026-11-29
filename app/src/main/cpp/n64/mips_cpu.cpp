@@ -52,6 +52,10 @@ void MipsCpu::reset(std::uint64_t pc) {
     lastExceptionPhysicalAddress_ = 0;
     lastExceptionInstruction_ = 0;
     lastExceptionCode_ = 0;
+    lastExceptionCause_ = 0;
+    lastExceptionEpc_ = 0;
+    lastExceptionStatus_ = 0;
+    lastExceptionBadVAddr_ = 0;
 }
 std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
     return index < gpr_.size() ? (index == 0 ? 0 : gpr_[index]) : 0;
@@ -63,6 +67,10 @@ std::uint64_t MipsCpu::lastExceptionPc() const noexcept { return lastExceptionPc
 std::uint32_t MipsCpu::lastExceptionPhysicalAddress() const noexcept { return lastExceptionPhysicalAddress_; }
 std::uint32_t MipsCpu::lastExceptionInstruction() const noexcept { return lastExceptionInstruction_; }
 std::uint8_t MipsCpu::lastExceptionCode() const noexcept { return lastExceptionCode_; }
+std::uint64_t MipsCpu::lastExceptionCause() const noexcept { return lastExceptionCause_; }
+std::uint64_t MipsCpu::lastExceptionEpc() const noexcept { return lastExceptionEpc_; }
+std::uint64_t MipsCpu::lastExceptionStatus() const noexcept { return lastExceptionStatus_; }
+std::uint64_t MipsCpu::lastExceptionBadVAddr() const noexcept { return lastExceptionBadVAddr_; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
 void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
@@ -158,6 +166,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
                                    coprocessorNumber);
+        // Preserve CP0 state at the fault boundary. The guest handler may later
+        // modify Cause/EPC/Status and return with ERET; diagnostics must not mix
+        // those live values with the older exception PC and instruction.
+        lastExceptionCause_ = cp0_.read(Cp0::kCause);
+        lastExceptionEpc_ = cp0_.read(Cp0::kEpc);
+        lastExceptionStatus_ = cp0_.read(Cp0::kStatus);
+        lastExceptionBadVAddr_ = cp0_.read(Cp0::kBadVAddr);
         haltedOnException_ = haltOnExceptionEnabled_;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
