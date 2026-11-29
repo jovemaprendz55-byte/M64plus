@@ -4644,7 +4644,7 @@ void testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore() {
     cpu.setRegister(14U, 0x47U);        // EntryLo1: PFN 1, valid, dirty, global
     cpu.setRegister(15U, 0U);           // Index 0
 
-    for (unsigned i = 0; i < 4U; ++i)
+    for (unsigned i = 0; i < 3U; ++i)
         require(machine.stepCpu(), "execute setup instruction before TLB store miss");
     require(machine.stepCpu(), "execute jump before delay-slot TLB store miss");
     require(machine.stepCpu(), "raise TLB store miss from branch delay slot");
