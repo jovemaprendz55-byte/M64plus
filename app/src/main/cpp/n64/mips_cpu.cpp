@@ -684,6 +684,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const std::uint64_t oddLo = (static_cast<std::uint64_t>(entry.oddPfn) << 6U) |
                     (entry.oddDirty ? 4ULL : 0ULL) | (entry.oddValid ? 2ULL : 0ULL) | globalBit;
                 cp0_.write(Cp0::kEntryHi, static_cast<std::uint64_t>(entry.virtualPairBase) | entry.asid);
+                cp0_.write(Cp0::kPageMask, entry.pageMask);
                 cp0_.write(Cp0::kEntryLo0, evenLo);
                 cp0_.write(Cp0::kEntryLo1, oddLo);
                 recordTlbOperation(2U);
@@ -699,7 +700,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     static_cast<std::uint32_t>((evenLo >> 6U) & 0xFFFFFU),
                     static_cast<std::uint32_t>((oddLo >> 6U) & 0xFFFFFU),
                     (evenLo & 2ULL) != 0, (oddLo & 2ULL) != 0,
-                    (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global))
+                    (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global,
+                    static_cast<std::uint32_t>(cp0_.read(Cp0::kPageMask))))
                     return takeException(ExceptionCode::ReservedInstruction);
                 recordTlbOperation(function == 0x02 ? 3U : 4U);
             } else return takeException(ExceptionCode::ReservedInstruction);
