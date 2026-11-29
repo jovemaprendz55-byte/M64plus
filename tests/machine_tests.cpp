@@ -2289,12 +2289,32 @@ void testCpuCop1WordRegisterTransfers() {
             "MTC1 preserves the FPR upper word while replacing its lower word");
 }
 
+void testCpuCop1ControlRegisterTransfers() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    constexpr std::uint32_t cfc1Fcr31 = (0x11U << 26U) | (0x02U << 21U) |
+                                         (2U << 16U) | (31U << 11U);
+    constexpr std::uint32_t ctc1Fcr31 = (0x11U << 26U) | (0x06U << 21U) |
+                                         (8U << 16U) | (31U << 11U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for FCR31 transfer test");
+    cpu.setRegister(8U, 0x00000000A5A55A5AULL);
+    require(bus.write32(0U, ctc1Fcr31), "write CTC1 FCR31 instruction");
+    require(bus.write32(4U, cfc1Fcr31), "write CFC1 FCR31 instruction");
+    require(machine.stepCpu(), "CTC1 writes FCR31");
+    require(machine.stepCpu(), "CFC1 reads FCR31");
+    require(!cpu.hasLastException() && cpu.reg(2U) == 0xFFFFFFFFA5A55A5AULL,
+            "CFC1 sign-extends the FCR31 value into the GPR");
+}
+
 void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
     N64Machine machine;
     Bus& bus = machine.bus();
     auto& cpu = machine.cpu();
     const std::vector<unsigned> cop1Formats = {
-        0U, 1U, 2U, 4U, 5U, 6U, 8U, 16U, 17U, 20U, 21U, 22U
+        0U, 1U, 4U, 5U, 8U, 16U, 17U, 20U, 21U, 22U
     };
 
     for (const unsigned format : cop1Formats) {
@@ -4737,6 +4757,7 @@ int main() {
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
     testCpuCop1WithCu1EnabledIsStillUnimplemented();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
+    testCpuCop1ControlRegisterTransfers();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
