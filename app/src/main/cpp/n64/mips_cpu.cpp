@@ -63,6 +63,7 @@ const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
 template <typename Memory>
 bool MipsCpu::stepMemory(Memory& memory) {
     const bool inDelaySlot = pendingBranch_;
+    std::uint32_t instructionAddress = static_cast<std::uint32_t>(pc_);
     std::uint32_t currentInstruction = 0;
     const auto takeException = [&](ExceptionCode code, std::uint64_t badAddress = 0,
                                     bool tlbRefill = false, unsigned coprocessorNumber = 0) {
@@ -83,7 +84,6 @@ bool MipsCpu::stepMemory(Memory& memory) {
     if (!inDelaySlot && cp0_.interruptRequested())
         return takeException(ExceptionCode::Interrupt);
     if ((pc_ & 3U) != 0) return takeException(ExceptionCode::AddressLoad, pc_);
-    std::uint32_t instructionAddress = static_cast<std::uint32_t>(pc_);
     if (pc_ > 0xFFFFFFFFULL &&
         pc_ != static_cast<std::uint64_t>(static_cast<std::int64_t>(
             static_cast<std::int32_t>(instructionAddress))))
