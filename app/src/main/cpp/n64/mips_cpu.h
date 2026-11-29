@@ -117,7 +117,10 @@ private:
     std::size_t cp0WriteHistorySize_ = 0;
     std::array<InstructionSnapshot, kInstructionHistoryCount> instructionHistory_{};
     std::size_t instructionHistoryNext_ = 0;
-    std::size_t instructionHistorySize_ = 0;\n    std::array<InstructionSnapshot, kRefillTraceCount> refillHistory_{};\n    std::size_t refillHistoryNext_ = 0;\n    std::size_t refillHistorySize_ = 0;
+    std::size_t instructionHistorySize_ = 0;
+    std::array<InstructionSnapshot, kRefillTraceCount> refillHistory_{};
+    std::size_t refillHistoryNext_ = 0;
+    std::size_t refillHistorySize_ = 0;
     void recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept;
     void recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
                            std::uint32_t virtualAddress, std::uint32_t physicalAddress,
