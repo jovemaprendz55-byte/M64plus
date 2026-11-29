@@ -819,8 +819,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
     constexpr jsize kBootMemoryProbeValues = 18;
     constexpr jsize kMemoryWriteHistoryValues = 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 9;
-    jlong values[kDiagnosticValues + kBootMemoryProbeValues +
-                 kMemoryWriteHistoryValues] = {};
+    constexpr jsize kRefillHistoryOffset = kDiagnosticValues + kBootMemoryProbeValues +
+            kMemoryWriteHistoryValues;
+    constexpr jsize kRefillHistoryValues = 1 +
+            static_cast<jsize>(m64plus::n64::MipsCpu::kRefillTraceCount) * 9;
+    jlong values[kRefillHistoryOffset + kRefillHistoryValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
@@ -998,8 +1001,26 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 8U] = static_cast<jlong>(write.sourceValue);
     }
 
-    const jsize totalValues = kDiagnosticValues + kBootMemoryProbeValues +
-            kMemoryWriteHistoryValues;
+    values[kRefillHistoryOffset] = static_cast<jlong>(
+            m64plus::n64::MipsCpu::kRefillTraceCount);
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount; ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readRefillInstruction(i, instruction)) {
+            values[kRefillHistoryOffset] = static_cast<jlong>(i);
+            break;
+        }
+        const std::size_t offset = static_cast<std::size_t>(kRefillHistoryOffset + 1) + i * 9U;
+        values[offset] = static_cast<jlong>(instruction.pc);
+        values[offset + 1U] = static_cast<jlong>(instruction.instruction);
+        values[offset + 2U] = static_cast<jlong>(instruction.t0);
+        values[offset + 3U] = static_cast<jlong>(instruction.t1);
+        values[offset + 4U] = static_cast<jlong>(instruction.v0);
+        values[offset + 5U] = static_cast<jlong>(instruction.v1);
+        values[offset + 6U] = static_cast<jlong>(instruction.a0);
+        values[offset + 7U] = static_cast<jlong>(instruction.k0);
+        values[offset + 8U] = static_cast<jlong>(instruction.k1);
+    }
+    const jsize totalValues = kRefillHistoryOffset + kRefillHistoryValues;
     jlongArray result = env->NewLongArray(totalValues);
     if (result != nullptr) {
         env->SetLongArrayRegion(result, 0, totalValues, values);
