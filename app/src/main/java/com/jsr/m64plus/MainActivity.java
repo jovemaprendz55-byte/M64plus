@@ -213,6 +213,28 @@ public final class MainActivity extends Activity {
                 }
                 if (executed > 0) {
                     totalInstructions += executed;
+                }
+                // A latched CPU exception must stop the Android execution loop immediately.
+                // Otherwise later slices repeatedly execute the exception vector and hide
+                // the original fault behind millions of additional instructions.
+                if (exceptionInfo != null && exceptionInfo.length >= 9 && exceptionInfo[3] != 0L) {
+                    final String diagnostic = "CPU parada por exceção: código=" + exceptionInfo[2]
+                            + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
+                            + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
+                            + " | vetor=0x" + Long.toHexString(pc)
+                            + " | EPC=0x" + Long.toHexString(exceptionInfo[5])
+                            + " | Cause=0x" + Long.toHexString(exceptionInfo[4])
+                            + " | Status=0x" + Long.toHexString(exceptionInfo[6])
+                            + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
+                            + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8]);
+                    Log.e(TAG, diagnostic);
+                    runOnUiThread(() -> {
+                        if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                    });
+                    cpuExecutionRequested = false;
+                    break;
+                }
+                if (executed > 0) {
                     long now = SystemClock.uptimeMillis();
                     if (now - lastStatusUpdate >= 500L) {
                         final long displayedTotal = totalInstructions;
