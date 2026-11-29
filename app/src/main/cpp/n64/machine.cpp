@@ -45,13 +45,8 @@ bool N64Machine::bootCartridgeHle() noexcept {
     // Reset hardware state while preserving the inserted cartridge.
     reset();
 
-    // HLE the PIF/IPL2 handoff: make the cartridge header and IPL3 visible in DMEM.
-    for (std::uint32_t i = 0; i < kRomPayloadOffset; ++i) {
-        std::uint8_t byte = 0;
-        if (!bus_.read8(Bus::kCartridgeBase + i, byte) ||
-            !bus_.write8(kBootDmemBase + i, byte)) return false;
-    }
-
+    // HLE the post-IPL3 handoff. The real IPL3 clears SP DMEM and IMEM
+    // before entering the cartridge program; reset() has already done that.
     // HLE the common IPL3 action: copy up to 1 MiB from ROM offset 0x1000
     // to the entry point specified by the cartridge header.
     for (std::size_t i = 0; i < payloadSize; ++i) {
