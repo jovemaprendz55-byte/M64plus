@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <sstream>
+#include <iomanip>
 #include <string>
 #include <vector>
 extern "C" JNIEXPORT jboolean JNICALL
@@ -799,6 +801,42 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuPc(JNIEnv*, jclass, jlong hand
     auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(static_cast<std::uintptr_t>(handle));
     if (machine == nullptr) return 0;
     return static_cast<jlong>(machine->cpu().pc());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
+        JNIEnv* env, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return env->NewStringUTF("Estado do barramento indisponível.");
+    using m64plus::n64::Bus;
+    const Bus& bus = machine->bus();
+    std::ostringstream out;
+    out << std::hex << std::setfill('0');
+    const auto append = [&](const char* name, std::uint32_t address) {
+        std::uint32_t value = 0;
+        out << "\\n" << name << "[0x" << std::setw(8) << address << "]=0x";
+        if (bus.read32(address, value)) out << std::setw(8) << value;
+        else out << "UNMAPPED";
+    };
+    out << "Estado MMIO no momento da parada:"
+        << "\\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
+        << " pending=" << (bus.miInterruptPending() ? 1 : 0);
+    append("MI_MODE", Bus::kMiMode);
+    append("MI_VERSION", Bus::kMiVersion);
+    append("MI_INTR", Bus::kMiInterrupt);
+    append("VI_CURRENT", Bus::kViCurrent);
+    append("VI_INTR", Bus::kViIntr);
+    append("SP_STATUS", Bus::kSpStatus);
+    append("SP_DMA_BUSY", Bus::kSpDmaBusy);
+    append("DP_STATUS", Bus::kDpStatus);
+    append("DP_CURRENT", Bus::kDpCurrent);
+    append("DP_END", Bus::kDpEnd);
+    append("PI_STATUS", Bus::kPiStatus);
+    append("PI_DRAM_ADDR", Bus::kPiDramAddr);
+    append("PI_CART_ADDR", Bus::kPiCartAddr);
+    append("SI_STATUS", Bus::kSiStatus);
+    return env->NewStringUTF(out.str().c_str());
 }
 
 extern "C" JNIEXPORT void JNICALL
