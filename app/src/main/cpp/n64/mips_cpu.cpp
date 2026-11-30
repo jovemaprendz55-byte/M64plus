@@ -48,6 +48,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     refillHistory_ = {};
     refillHistoryNext_ = 0;
     refillHistorySize_ = 0;
+    capturingTlbRefillHandler_ = false;
     memoryWriteHistory_ = {};
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
@@ -155,10 +156,9 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.a1 = gpr_[5];
     instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
     if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
-    const std::uint32_t pc32 = static_cast<std::uint32_t>(pc);
-    // Preserve the guest's page-fault/refill handler execution separately
-    // from the global trace, which is overwritten by the later wait loop.
-    if (pc32 >= 0x70018000U && pc32 < 0x7001B000U) {
+    // Capture only instructions executed after the architectural TLB-refill
+    // vector was entered; address ranges alone do not identify an exception handler.
+    if (capturingTlbRefillHandler_) {
         auto& refill = refillHistory_[refillHistoryNext_];
         refill = item;
         refillHistoryNext_ = (refillHistoryNext_ + 1U) % kRefillTraceCount;
@@ -228,6 +228,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
                                    coprocessorNumber);
+        capturingTlbRefillHandler_ = tlbRefill &&
+            (pc_ == 0xFFFFFFFF80000000ULL || pc_ == 0xFFFFFFFFBFC00200ULL);
         // Preserve CP0 state at the fault boundary. The guest handler may later
         // modify Cause/EPC/Status and return with ERET; diagnostics must not mix
         // those live values with the older exception PC and instruction.
@@ -1079,6 +1081,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
     gpr_[0] = 0;
     cp0_.tick();
     if (doExceptionReturn) {
+        capturingTlbRefillHandler_ = false;
         pc_ = cp0_.exceptionReturn();
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
