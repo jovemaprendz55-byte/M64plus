@@ -294,7 +294,7 @@ public final class MainActivity extends Activity {
                     if (repeatedPcSlices >= 32) {
                         final String diagnostic = "CPU PARADA: possível loop infinito | PC repetido=0x"
                                 + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
-                                + "\\n" + formatRecentInstructionTrace(exceptionInfo);
+                                + "\n" + formatRecentInstructionTrace(exceptionInfo);
                         Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace("\n", " "));
                         runOnUiThread(() -> {
                             lastCpuDiagnostic = diagnostic;
@@ -468,12 +468,12 @@ public final class MainActivity extends Activity {
         if (info.length > memoryReadHistoryOffset) {
             int readCount = (int) Math.max(0L,
                     Math.min(128L, info[memoryReadHistoryOffset]));
-            out.append("\\nLeituras feitas pelo handler de refill TLB:");
+            out.append("\nLeituras feitas pelo handler de refill TLB:");
             int firstRead = Math.max(0, readCount - 64);
             for (int i = firstRead; i < readCount; i++) {
                 int base = memoryReadHistoryOffset + 1 + i * 8;
                 if (base + 7 >= info.length) break;
-                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
                    .append(" física=0x").append(Long.toHexString(info[base + 3]))
@@ -653,12 +653,12 @@ public final class MainActivity extends Activity {
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
                     Math.min(128L, info[refillHistoryOffset]));
-            out.append("\\nInstruções capturadas após entrada no vetor real de refill TLB:");
+            out.append("\nInstruções capturadas após entrada no vetor real de refill TLB:");
             int firstRefill = Math.max(0, refillCount - 64);
             for (int i = firstRefill; i < refillCount; i++) {
                 int base = refillHistoryOffset + 1 + i * 14;
                 if (base + 13 >= info.length) break;
-                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" t0=0x").append(Long.toHexString(info[base + 2]))
                    .append(" t1=0x").append(Long.toHexString(info[base + 3]))
@@ -678,12 +678,12 @@ public final class MainActivity extends Activity {
         if (info.length > memoryReadHistoryOffset) {
             int readCount = (int) Math.max(0L,
                     Math.min(128L, info[memoryReadHistoryOffset]));
-            out.append("\\nLeituras feitas pelo handler de refill TLB:");
+            out.append("\nLeituras feitas pelo handler de refill TLB:");
             int firstRead = Math.max(0, readCount - 64);
             for (int i = firstRead; i < readCount; i++) {
                 int base = memoryReadHistoryOffset + 1 + i * 8;
                 if (base + 7 >= info.length) break;
-                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
                    .append(" física=0x").append(Long.toHexString(info[base + 3]))
@@ -693,7 +693,7 @@ public final class MainActivity extends Activity {
                    .append(Long.toHexString(info[base + 7]));
             }
             if (readCount == 0) {
-                out.append("\\nNenhuma leitura registrada durante o vetor.");
+                out.append("\nNenhuma leitura registrada durante o vetor.");
             }
         }
         return out.toString();
