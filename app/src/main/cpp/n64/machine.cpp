@@ -91,9 +91,6 @@ bool N64Machine::bootCartridgeHle() noexcept {
 void N64Machine::reset() noexcept {
     bus_.reset();
     cpu_.reset();
-    // Diagnostic mode: freeze the CPU at the first exception so the faulting
-    // PC/instruction remain visible instead of executing the guest handler.
-    cpu_.setHaltOnException(true);
     rsp_.reset();
     rdp_ = RdpSyncState{};
     eventScheduler_.reset();
