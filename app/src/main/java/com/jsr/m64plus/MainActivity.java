@@ -445,6 +445,25 @@ public final class MainActivity extends Activity {
                    .append(" a1=0x").append(Long.toHexString(info[base + 13]));
             }
         }
+        final int memoryReadHistoryOffset = refillHistoryOffset + 1 + 128 * 14;
+        if (info.length > memoryReadHistoryOffset) {
+            int readCount = (int) Math.max(0L,
+                    Math.min(128L, info[memoryReadHistoryOffset]));
+            out.append("\\nLeituras feitas pelo handler de refill TLB:");
+            int firstRead = Math.max(0, readCount - 64);
+            for (int i = firstRead; i < readCount; i++) {
+                int base = memoryReadHistoryOffset + 1 + i * 8;
+                if (base + 7 >= info.length) break;
+                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" física=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" base(r").append(info[base + 4]).append(")=0x")
+                   .append(Long.toHexString(info[base + 5]))
+                   .append(" destino(r").append(info[base + 6]).append(")=0x")
+                   .append(Long.toHexString(info[base + 7]));
+            }
+        }
         return out.toString();
     }
 
