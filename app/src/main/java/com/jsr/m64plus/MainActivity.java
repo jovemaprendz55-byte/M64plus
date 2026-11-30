@@ -637,6 +637,23 @@ public final class MainActivity extends Activity {
         return out.toString();
     }
 
+    private void enterTlbRefillVector() {
+        boolean resumed;
+        synchronized (nativeMachineLock) {
+            resumed = nativeMachineHandle != 0L &&
+                    nativeMachineResumeTlbRefillHandler(nativeMachineHandle);
+        }
+        if (!resumed) {
+            Toast.makeText(this, "Não foi possível entrar no vetor TLB.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (enterTlbVectorButton != null)
+            enterTlbVectorButton.setVisibility(View.GONE);
+        if (cpuStatusView != null)
+            cpuStatusView.setText("Vetor de refill TLB iniciado. A CPU vai parar novamente se ocorrer outra exceção.");
+        startCpuExecution();
+    }
+
     private void copyCpuDiagnostic() {
         if (lastCpuDiagnostic == null || lastCpuDiagnostic.isEmpty()) {
             Toast.makeText(this, "Nenhum diagnóstico disponível.", Toast.LENGTH_SHORT).show();
