@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private GLSurfaceView glSurfaceView;
     private TextView cpuStatusView;
     private Button copyDiagnosticButton;
+    private Button enterTlbVectorButton;
     private String lastCpuDiagnostic = "";
     private long nativeMachineHandle;
     private final Object nativeMachineLock = new Object();
