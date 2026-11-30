@@ -796,6 +796,15 @@ Java_com_jsr_m64plus_MainActivity_nativeResetMachine(JNIEnv*, jclass, jlong hand
     return JNI_TRUE;
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeClearMachine(JNIEnv*, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return JNI_FALSE;
+    machine->bus().unloadCartridge();
+    machine->reset();
+    return JNI_TRUE;
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeMachineCpuPc(JNIEnv*, jclass, jlong handle) {
     auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(static_cast<std::uintptr_t>(handle));
