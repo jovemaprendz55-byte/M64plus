@@ -844,8 +844,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             static_cast<jsize>(m64plus::n64::MipsCpu::kInstructionHistoryCount) *
             kInstructionHistoryEntryValues;
     constexpr jsize kBootMemoryProbeValues = 18;
+    constexpr jsize kMemoryWriteHistoryEntryValues = 10 +
+            static_cast<jsize>(m64plus::n64::MemoryWriteSnapshot::kContextInstructionCount) * 14;
     constexpr jsize kMemoryWriteHistoryValues = 1 +
-            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) * 9;
+            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryWriteHistoryCount) *
+            kMemoryWriteHistoryEntryValues;
     constexpr jsize kRefillHistoryOffset = kDiagnosticValues + kBootMemoryProbeValues +
             kMemoryWriteHistoryValues;
     constexpr jsize kRefillHistoryValues = 1 +
@@ -1022,7 +1025,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             values[writeBase] = static_cast<jlong>(i);
             break;
         }
-        const std::size_t offset = static_cast<std::size_t>(writeBase + 1) + i * 9U;
+        const std::size_t offset = static_cast<std::size_t>(writeBase + 1) +
+                i * static_cast<std::size_t>(kMemoryWriteHistoryEntryValues);
         values[offset] = static_cast<jlong>(write.pc);
         values[offset + 1U] = static_cast<jlong>(write.instruction);
         values[offset + 2U] = static_cast<jlong>(write.virtualAddress);
@@ -1032,6 +1036,13 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 6U] = static_cast<jlong>(write.sourceRegister);
         values[offset + 7U] = static_cast<jlong>(write.baseValue);
         values[offset + 8U] = static_cast<jlong>(write.sourceValue);
+        values[offset + 9U] = static_cast<jlong>(write.instructionContextCount);
+        for (std::size_t k = 0; k < write.instructionContextCount; ++k) {
+            for (std::size_t field = 0; field < 14U; ++field) {
+                values[offset + 10U + k * 14U + field] =
+                        static_cast<jlong>(write.instructionContext[k * 14U + field]);
+            }
+        }
     }
 
     values[kRefillHistoryOffset] = static_cast<jlong>(
