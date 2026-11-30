@@ -819,9 +819,23 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (bus.read32(address, value)) out << std::setw(8) << value;
         else out << "UNMAPPED";
     };
+    const auto& rsp = machine->rsp();
+    const auto& cpu = machine->cpu();
     out << "Estado MMIO no momento da parada:"
-        << "\\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
-        << " pending=" << (bus.miInterruptPending() ? 1 : 0);
+        << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
+        << " pending=" << (bus.miInterruptPending() ? 1 : 0)
+        << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
+        << " halted=" << (rsp.halted() ? 1 : 0)
+        << " faulted=" << (rsp.faulted() ? 1 : 0)
+        << " instructions=" << std::dec << rsp.instructionsExecuted() << std::hex
+        << "\nCPU CP0 Status=0x" << std::setw(16) << cpu.cp0().read(12U)
+        << " Cause=0x" << std::setw(16) << cpu.cp0().read(13U)
+        << " Count=0x" << std::setw(16) << cpu.cp0().read(9U);
+    append("SP_PC", Bus::kSpPc);
+    append("SP_MEM_ADDR", Bus::kSpMemAddr);
+    append("SP_DRAM_ADDR", Bus::kSpDramAddr);
+    append("SP_READ_LENGTH", Bus::kSpReadLength);
+    append("SP_WRITE_LENGTH", Bus::kSpWriteLength);
     append("MI_MODE", Bus::kMiMode);
     append("MI_VERSION", Bus::kMiVersion);
     append("MI_INTR", Bus::kMiInterrupt);
