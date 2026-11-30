@@ -26,6 +26,17 @@ struct MemoryWriteSnapshot {
     std::uint64_t sourceValue = 0;
 };
 
+struct MemoryReadSnapshot {
+    std::uint64_t pc = 0;
+    std::uint32_t instruction = 0;
+    std::uint32_t virtualAddress = 0;
+    std::uint32_t physicalAddress = 0;
+    std::uint64_t baseRegister = 0;
+    std::uint64_t baseValue = 0;
+    std::uint64_t targetRegister = 0;
+    std::uint64_t loadedValue = 0;
+};
+
 struct InstructionSnapshot {
     std::uint64_t pc = 0;
     std::uint64_t instruction = 0;
@@ -61,6 +72,7 @@ public:
     static constexpr std::size_t kInstructionHistoryCount = 64;
     static constexpr std::size_t kMemoryWriteHistoryCount = 16;
     static constexpr std::size_t kRefillTraceCount = 128;
+    static constexpr std::size_t kMemoryReadHistoryCount = 128;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -98,6 +110,8 @@ public:
                          MemoryWriteSnapshot& output) const noexcept;
     bool readRefillInstruction(std::size_t chronologicalIndex,
                                InstructionSnapshot& output) const noexcept;
+    bool readMemoryRead(std::size_t chronologicalIndex,
+                        MemoryReadSnapshot& output) const noexcept;
 private:
     template <typename Memory> bool stepMemory(Memory& memory);
     std::array<std::uint64_t, 32> gpr_{};
@@ -130,6 +144,13 @@ private:
     std::size_t refillHistoryNext_ = 0;
     std::size_t refillHistorySize_ = 0;
     bool capturingTlbRefillHandler_ = false;
+    std::array<MemoryReadSnapshot, kMemoryReadHistoryCount> memoryReadHistory_{};
+    std::size_t memoryReadHistoryNext_ = 0;
+    std::size_t memoryReadHistorySize_ = 0;
+    void recordMemoryRead(std::uint64_t pc, std::uint32_t instruction,
+                          std::uint32_t virtualAddress, std::uint32_t physicalAddress,
+                          unsigned baseRegister, std::uint64_t baseValue,
+                          unsigned targetRegister, std::uint64_t loadedValue) noexcept;
     void recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept;
     void recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
                            std::uint32_t virtualAddress, std::uint32_t physicalAddress,
