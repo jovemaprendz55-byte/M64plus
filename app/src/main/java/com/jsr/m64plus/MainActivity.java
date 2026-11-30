@@ -63,23 +63,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
-        boolean memoryPassed = nativeRdramSelfTest();
-        boolean cpuPassed = nativeCpuSelfTest();
-        boolean branchPassed = nativeCpuBranchSelfTest();
-        boolean memoryCpuPassed = nativeCpuMemorySelfTest();
-        boolean cp0Passed = nativeCp0SelfTest();
-        boolean exceptionIntegrationPassed = nativeCpuExceptionIntegrationSelfTest();
-        boolean tlbInstructionsPassed = nativeCpuTlbInstructionSelfTest();
-        boolean tlbTranslationPassed = nativeCpuTlbTranslationSelfTest();
-        boolean tlbProtectionPassed = nativeCpuTlbProtectionSelfTest();
-        boolean busPassed = nativeBusSelfTest();
-        boolean cpuBusPassed = nativeCpuBusIntegrationSelfTest();
-        boolean miInterruptPassed = nativeCpuMiInterruptSelfTest();
-        boolean rspMachinePassed = nativeRspMachineSelfTest();
-                                                                                                                nativeMachineHandle = nativeCreateMachine();
-        if (nativeMachineHandle != 0L) {
-                    } else {
-                    }
+        nativeMachineHandle = nativeCreateMachine();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         glSurfaceView = new GLSurfaceView(this);
@@ -153,6 +137,9 @@ public final class MainActivity extends Activity {
 
     private void loadRomInBackground(Uri uri) {
         stopCpuExecution();
+        synchronized (nativeMachineLock) {
+            if (nativeMachineHandle != 0L) nativeClearMachine(nativeMachineHandle);
+        }
         lastCpuDiagnostic = "";
         cartridgeBooted = false;
         if (cpuStatusView != null) cpuStatusView.setText("Limpando estado anterior e carregando ROM...");
@@ -175,9 +162,6 @@ public final class MainActivity extends Activity {
                 boolean loaded;
                 boolean booted = false;
                 synchronized (nativeMachineLock) {
-                    lastCpuDiagnostic = "";
-                    cartridgeBooted = false;
-                    if (nativeMachineHandle != 0L) nativeClearMachine(nativeMachineHandle);
                     loaded = nativeMachineHandle != 0L &&
                             nativeLoadCartridge(nativeMachineHandle, romData);
                     if (loaded) booted = nativeBootCartridgeHle(nativeMachineHandle);
@@ -188,7 +172,7 @@ public final class MainActivity extends Activity {
                         : (booted
                             ? "ROM carregada e boot HLE iniciado. A execução completa do jogo ainda está em desenvolvimento."
                             : "ROM carregada, mas o boot HLE não aceitou o cabeçalho.");
-                            } catch (IOException exception) {
+            } catch (IOException exception) {
                 message = "Erro ao abrir ROM: " + exception.getMessage();
                             }
             final String resultMessage = message;
@@ -208,7 +192,7 @@ public final class MainActivity extends Activity {
         if (!cartridgeBooted || nativeMachineHandle == 0L || cpuExecutionRequested) return;
         cpuExecutionRequested = true;
         cpuExecutionThread = new Thread(() -> {
-                        long totalInstructions = 0L;
+            long totalInstructions = 0L;
             long lastStatusUpdate = SystemClock.uptimeMillis();
             long previousSlicePc = Long.MIN_VALUE;
             int repeatedPcSlices = 0;
@@ -243,8 +227,8 @@ public final class MainActivity extends Activity {
                         }
                         if (resumed) {
                             totalInstructions += Math.max(0, executed);
-                                                        if (enterTlbVectorButton != null) {
-                                runOnUiThread(() -> enterTlbVectorButton.setVisibility(View.GONE));
+                            if (enterTlbVectorButton != null) {
+                    runOnUiThread(() -> enterTlbVectorButton.setVisibility(View.GONE));
                             }
                             continue;
                         }
@@ -258,12 +242,12 @@ public final class MainActivity extends Activity {
                             + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
                             + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8])
                             + formatCpuRegisterSnapshot(exceptionInfo);
-                                        runOnUiThread(() -> {
+                    runOnUiThread(() -> {
                         lastCpuDiagnostic = diagnostic;
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                         if (copyDiagnosticButton != null)
                             copyDiagnosticButton.setVisibility(View.VISIBLE);
-                        if (enterTlbVectorButton != null)
+                            if (enterTlbVectorButton != null)
                             enterTlbVectorButton.setVisibility(View.VISIBLE);
                     });
                     cpuExecutionRequested = false;
@@ -282,7 +266,7 @@ public final class MainActivity extends Activity {
                                 + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
                                 + "\n" + formatRecentInstructionTrace(exceptionInfo)
                                 + "\n" + busDiagnostic;
-                                                runOnUiThread(() -> {
+                    runOnUiThread(() -> {
                             lastCpuDiagnostic = diagnostic;
                             if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                             if (copyDiagnosticButton != null)
@@ -305,7 +289,7 @@ public final class MainActivity extends Activity {
                                 + " | imagem do jogo ainda não disponível"
                                 + instructionTrace;
                         lastCpuDiagnostic = diagnostic;
-                                                runOnUiThread(() -> {
+                    runOnUiThread(() -> {
                             if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                             if (copyDiagnosticButton != null)
                                 copyDiagnosticButton.setVisibility(View.VISIBLE);
@@ -317,7 +301,7 @@ public final class MainActivity extends Activity {
                 if (executed <= 0) {
                     final String diagnostic = "CPU parou sem executar instrução | PC=0x"
                             + Long.toHexString(pc);
-                                        runOnUiThread(() -> {
+                    runOnUiThread(() -> {
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                     });
                     cpuExecutionRequested = false;
@@ -330,7 +314,7 @@ public final class MainActivity extends Activity {
                     break;
                 }
             }
-                    }, "M64plus-CPU");
+        }, "M64plus-CPU");
         cpuExecutionThread.start();
     }
 
