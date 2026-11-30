@@ -1071,13 +1071,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
         if (stored) {
             const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
-            for (const std::uint32_t watched : {0x0005DBF0U, 0x0005DBF4U}) {
-                if (storeAddress < watched + 4U && writeEnd > watched) {
-                    std::uint32_t observed = 0;
-                    if (memory.read32(watched, observed))
-                        recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
-                                          storeAddress, observed, rs, rt, a, b);
-                }
+            // Trace the complete page-table neighborhood, not just the two PTE
+            // words consumed by the refill handler. This identifies earlier
+            // guest stores that may have built or corrupted the invalid entry.
+            constexpr std::uint32_t kPageTableTraceStart = 0x0005DB00U;
+            constexpr std::uint32_t kPageTableTraceEnd = 0x0005DC40U;
+            if (storeAddress < kPageTableTraceEnd &&
+                writeEnd > kPageTableTraceStart) {
+                const std::uint32_t observedAddress = storeAddress & ~3U;
+                std::uint32_t observed = 0;
+                if (memory.read32(observedAddress, observed))
+                    recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
+                                      storeAddress, observed, rs, rt, a, b);
             }
         }
         if (opcode != 0x38 && opcode != 0x3C) reservationValid_ = false;
