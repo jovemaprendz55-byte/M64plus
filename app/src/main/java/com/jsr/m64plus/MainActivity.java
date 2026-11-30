@@ -137,6 +137,15 @@ public final class MainActivity extends Activity {
                 android.view.Gravity.BOTTOM | android.view.Gravity.END);
         copyParams.setMargins(margin, 0, margin, margin);
         root.addView(copyDiagnosticButton, copyParams);
+        enterTlbVectorButton = new Button(this);
+        enterTlbVectorButton.setText("ENTRAR NO VETOR TLB");
+        enterTlbVectorButton.setVisibility(View.GONE);
+        enterTlbVectorButton.setOnClickListener(view -> enterTlbRefillVector());
+        FrameLayout.LayoutParams vectorParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        vectorParams.setMargins(margin, 0, margin, margin + (int) (64 * getResources().getDisplayMetrics().density));
+        root.addView(enterTlbVectorButton, vectorParams);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
