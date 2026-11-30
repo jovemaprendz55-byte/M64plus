@@ -326,7 +326,10 @@ public final class MainActivity extends Activity {
         final int tlbEntryOffset = 50;
         final int tlbEntryValues = 7;
         final int tlbHistoryOffset = tlbEntryOffset + 32 * tlbEntryValues;
-        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * 7;
+        // Each native TLB history record contains 8 longs, not 7.
+        // Keep the Java offsets in sync with nativeMachineCpuExceptionInfo().
+        final int tlbHistoryEntryValues = 8;
+        final int cp0HistoryOffset = tlbHistoryOffset + 1 + 64 * tlbHistoryEntryValues;
         final int instructionHistoryOffset = cp0HistoryOffset + 1 + 32 * 5;
         if (info == null || info.length <= instructionHistoryOffset) return "\nHistórico de instruções indisponível.";
         int count = (int) Math.max(0L, Math.min(64L, info[instructionHistoryOffset]));
