@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
                         final String diagnostic = "CPU PARADA: possível loop infinito | PC repetido=0x"
                                 + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
                                 + "\\n" + formatRecentInstructionTrace(exceptionInfo);
-                        Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace('\\n', ' '));
+                        Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace("\n", " "));
                         runOnUiThread(() -> {
                             lastCpuDiagnostic = diagnostic;
                             if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
