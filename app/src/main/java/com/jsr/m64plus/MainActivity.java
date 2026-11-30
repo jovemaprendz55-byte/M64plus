@@ -593,8 +593,8 @@ public final class MainActivity extends Activity {
         final int writeBase = instructionHistoryOffset + 1 + 64 * 9 + 18;
         if (info.length >= writeBase + 1) {
             int writes = (int) Math.max(0L, Math.min(16L, info[writeBase]));
-            out.append("\nGravações da CPU em 0x5DBF0/0x5DBF4:");
-            if (writes == 0) out.append("\nNenhuma gravação da CPU registrada nesses endereços.");
+            out.append("\nGravações da CPU na região da tabela de páginas (0x5DB00–0x5DC40):");
+            if (writes == 0) out.append("\nNenhuma gravação da CPU registrada nessa região.");
             for (int i = 0; i < writes; i++) {
                 int base = writeBase + 1 + i * 9;
                 out.append("\nPC=0x").append(Long.toHexString(info[base]))
