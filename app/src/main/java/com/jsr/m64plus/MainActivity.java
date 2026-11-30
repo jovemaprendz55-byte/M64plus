@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private static native boolean nativeRspMachineSelfTest();
     private static native long nativeCreateMachine();
     private static native void nativeDestroyMachine(long handle);
+    private static native boolean nativeMachineResumeTlbRefillHandler(long handle);
     private static native boolean nativeResetMachine(long handle);
     private static native long nativeMachineCpuPc(long handle);
     private static native long[] nativeMachineCpuExceptionInfo(long handle);
