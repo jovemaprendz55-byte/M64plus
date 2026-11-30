@@ -1134,13 +1134,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
         if (stored) {
             const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
-            // Trace the complete page-table neighborhood, not just the two PTE
-            // words consumed by the refill handler. This identifies earlier
-            // guest stores that may have built or corrupted the invalid entry.
-            constexpr std::uint32_t kPageTableTraceStart = 0x0005DB00U;
-            constexpr std::uint32_t kPageTableTraceEnd = 0x0005DC40U;
-            if (storeAddress < kPageTableTraceEnd &&
-                writeEnd > kPageTableTraceStart) {
+            // Keep the diagnostic ring focused on the exact PTE pair read
+            // by the failing refill. The broader table range is initialized by
+            // many stores and would evict these entries from the 16-write ring.
+            constexpr std::uint32_t kSuspectPteStart = 0x0005DBF0U;
+            constexpr std::uint32_t kSuspectPteEnd = 0x0005DBF8U;
+            if (storeAddress < kSuspectPteEnd &&
+                writeEnd > kSuspectPteStart) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
