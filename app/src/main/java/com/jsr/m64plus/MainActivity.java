@@ -412,7 +412,7 @@ public final class MainActivity extends Activity {
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
                     Math.min(128L, info[refillHistoryOffset]));
-            out.append("\nHistórico preservado do código de tratamento TLB (0x70018000–0x7001AFFF):");
+            out.append("\nInstruções capturadas após entrada no vetor real de refill TLB:");
             int firstRefill = Math.max(0, refillCount - 64);
             for (int i = firstRefill; i < refillCount; i++) {
                 int base = refillHistoryOffset + 1 + i * 14;
@@ -601,7 +601,7 @@ public final class MainActivity extends Activity {
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
                     Math.min(128L, info[refillHistoryOffset]));
-            out.append("\\nInstruções preservadas do tratamento TLB (0x70018000–0x7001AFFF):");
+            out.append("\\nInstruções capturadas após entrada no vetor real de refill TLB:");
             int firstRefill = Math.max(0, refillCount - 64);
             for (int i = firstRefill; i < refillCount; i++) {
                 int base = refillHistoryOffset + 1 + i * 14;
