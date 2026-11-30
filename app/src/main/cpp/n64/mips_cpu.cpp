@@ -937,6 +937,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if (translation == TlbResult::Modified)                return takeException(ExceptionCode::TlbModification, effective);
             address = translated;
         }
+        physicalReadAddress = address;
         if (opcode == 0x20 || opcode == 0x24) {
             std::uint8_t value = 0;
             if (!memory.read8(address, value)) return takeException(ExceptionCode::BusData, effective);
