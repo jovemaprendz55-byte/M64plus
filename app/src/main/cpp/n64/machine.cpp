@@ -91,6 +91,9 @@ bool N64Machine::bootCartridgeHle() noexcept {
 void N64Machine::reset() noexcept {
     bus_.reset();
     cpu_.reset();
+    // Diagnostic mode: freeze the CPU at the first exception so the faulting
+    // PC/instruction remain visible instead of executing the guest handler.
+    cpu_.setHaltOnException(true);
     rsp_.reset();
     rdp_ = RdpSyncState{};
     eventScheduler_.reset();
@@ -109,10 +112,10 @@ std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexce
         ++hostSteps;
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
-        // Exceptions redirect the guest PC to the architectural handler but
-        // do not retire the faulting instruction. Keep stepping so the guest
-        // can run its refill/exception handler; the host-step budget still
-        // bounds this loop even if the handler itself gets stuck.
+        // In diagnostic mode, stop on the same host step that records an
+        // exception. Do not execute the exception vector until explicitly
+        // resumed by a future debugger control.
+        if (cpu_.haltedOnException()) break;
         if (cpu_.instructionsExecuted() != countBefore) ++executed;
     }
     return executed;
