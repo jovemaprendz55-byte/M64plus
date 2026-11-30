@@ -242,6 +242,25 @@ public final class MainActivity extends Activity {
                         exceptionInfo.length >= 50 && exceptionInfo[3] != 0L &&
                         exceptionInfo[49] != 0L;
                 if (hasException) {
+                    // Automatically continue through the architectural TLB refill
+                    // vector. The halt remains armed, so a later fault in the handler
+                    // or guest code will still stop and produce a diagnostic.
+                    if (exceptionInfo[48] != 0L && exceptionInfo[49] != 0L) {
+                        boolean resumed;
+                        synchronized (nativeMachineLock) {
+                            resumed = nativeMachineHandle != 0L &&
+                                    nativeMachineResumeTlbRefillHandler(nativeMachineHandle);
+                        }
+                        if (resumed) {
+                            totalInstructions += Math.max(0, executed);
+                            Log.i(TAG, "TLB_REFILL_AUTO_RESUMED; vector PC=0x" +
+                                    Long.toHexString(pc));
+                            if (enterTlbVectorButton != null) {
+                                runOnUiThread(() -> enterTlbVectorButton.setVisibility(View.GONE));
+                            }
+                            continue;
+                        }
+                    }
                     final String diagnostic = "CPU PARADA: exceção " + exceptionInfo[2]
                             + " | PC da falha=0x" + Long.toHexString(exceptionInfo[0])
                             + " | instrução=0x" + Long.toHexString(exceptionInfo[1])
