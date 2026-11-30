@@ -795,6 +795,15 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineClearCpuException(
     if (machine != nullptr) machine->cpu().clearLastException();
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeMachineResumeTlbRefillHandler(
+        JNIEnv*, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return JNI_FALSE;
+    return machine->resumeTlbRefillHandler() ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         JNIEnv* env, jclass, jlong handle) {
