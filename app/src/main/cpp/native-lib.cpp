@@ -380,6 +380,20 @@ Java_com_jsr_m64plus_MainActivity_nativeCpuTlbTranslationSelfTest(JNIEnv*, jclas
     if (missCpu.cp0().read(Cp0::kEntryHi) != 0x00500000ULL) return JNI_FALSE;
     if ((missCpu.cp0().read(Cp0::kContext) & 0x7FFFF0ULL) !=
         ((0x00500000ULL >> 9U) & 0x7FFFF0ULL)) return JNI_FALSE;
+
+    // Diagnostic mode must pause at the first refill, then permit the vector
+    // to execute exactly after an explicit resume while keeping future faults latched.
+    MipsCpu resumeCpu;
+    resumeCpu.reset(0x00500000ULL);
+    resumeCpu.setTlbEnabled(true);
+    resumeCpu.setHaltOnException(true);
+    if (!resumeCpu.step(memory) || !resumeCpu.haltedOnException() ||
+        !resumeCpu.lastExceptionTlbRefill()) return JNI_FALSE;
+    if (!resumeCpu.resumeTlbRefillHandler() || resumeCpu.haltedOnException())
+        return JNI_FALSE;
+    if (!resumeCpu.step(memory) || resumeCpu.instructionsExecuted() != 1U ||
+        resumeCpu.pc() != 0xFFFFFFFF80000004ULL || resumeCpu.haltedOnException())
+        return JNI_FALSE;
     return JNI_TRUE;
 }
 
