@@ -1,4 +1,4 @@
-CPU PARADA: possível loop infinito | PC repetido=0x70000720 | instruções executadas=82297
+CPU PARADA: PC repetido (possível loop de espera ou travamento) | PC=0x70000720 | instruções executadas=82297
 
 Últimas instruções executadas:
 PC=0x70000720 instr=0x0 t0=0x0 t1=0x0 v0=0x0 v1=0x0 a0=0x0 k0=0xffffffffa430000c k1=0xaaa
@@ -122,3 +122,18 @@ PC=0xffffffff80000014 instr=0x8f7b0000 virtual=0x8005e4a4 física=0x5e4a4 base(r
 PC=0xffffffff8000001c instr=0x8f5b0000 virtual=0x8005e1d0 física=0x5e1d0 base(r26)=0xffffffff8005e1d0 destino(r27)=0x1
 PC=0xffffffff80000014 instr=0x8f7b0000 virtual=0x8005e4a4 física=0x5e4a4 base(r27)=0xffffffff8005e4a4 destino(r27)=0x7fc65bf0
 PC=0xffffffff8000001c instr=0x8f5b0000 virtual=0x8005e1d0 física=0x5e1d0 base(r26)=0xffffffff8005e1d0 destino(r27)=0xdb9f
+Estado MMIO no momento da parada:\nMI interruptMask=0x0000003f pending=0
+MI_MODE[0x04300000]=0x00000000
+MI_VERSION[0x04300004]=0x02020102
+MI_INTR[0x04300008]=0x00000000
+VI_CURRENT[0x04400010]=0x00000138
+VI_INTR[0x0440000c]=0x00000002
+SP_STATUS[0x04040010]=0x00000001
+SP_DMA_BUSY[0x04040018]=0x00000000
+DP_STATUS[0x0410000c]=0x00000000
+DP_CURRENT[0x04100008]=0x00000000
+DP_END[0x04100004]=0x00000000
+PI_STATUS[0x04600010]=0x00000000
+PI_DRAM_ADDR[0x04600000]=0x00370000
+PI_CART_ADDR[0x04600004]=0x100f2b30
+SI_STATUS[0x04800018]=0x00000000
