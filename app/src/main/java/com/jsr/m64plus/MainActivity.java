@@ -441,7 +441,8 @@ public final class MainActivity extends Activity {
                 out.append("\nNenhuma escrita registrada nas PTEs observadas.");
             }
         }
-        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * 9;
+        final int memoryWriteEntryValues = 10 + 16 * 14;
+        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * memoryWriteEntryValues;
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
                     Math.min(128L, info[refillHistoryOffset]));
@@ -634,7 +635,7 @@ public final class MainActivity extends Activity {
             out.append("\nGravações da CPU na região da tabela de páginas (0x5DB00–0x5DC40):");
             if (writes == 0) out.append("\nNenhuma gravação da CPU registrada nessa região.");
             for (int i = 0; i < writes; i++) {
-                int base = writeBase + 1 + i * 9;
+                int base = writeBase + 1 + i * memoryWriteEntryValues;
                 out.append("\nPC=0x").append(Long.toHexString(info[base]))
                    .append(" instr=0x").append(Long.toHexString(info[base + 1]))
                    .append(" virtual=0x").append(Long.toHexString(info[base + 2]))
@@ -644,12 +645,34 @@ public final class MainActivity extends Activity {
                    .append(" valorBase=0x").append(Long.toHexString(info[base + 7]))
                    .append(" fonte=$").append(info[base + 6])
                    .append(" valorFonte=0x").append(Long.toHexString(info[base + 8]));
+                int contextCount = (int) Math.max(0L,
+                        Math.min(16L, info[base + 9]));
+                out.append("\n  Contexto capturado no instante do SW (")
+                   .append(contextCount).append(" instruções):");
+                for (int k = 0; k < contextCount; k++) {
+                    int ctx = base + 10 + k * 14;
+                    if (ctx + 13 >= info.length) break;
+                    out.append("\n  PC=0x").append(Long.toHexString(info[ctx]))
+                       .append(" instr=0x").append(Long.toHexString(info[ctx + 1]))
+                       .append(" t0=0x").append(Long.toHexString(info[ctx + 2]))
+                       .append(" t1=0x").append(Long.toHexString(info[ctx + 3]))
+                       .append(" v0=0x").append(Long.toHexString(info[ctx + 4]))
+                       .append(" v1=0x").append(Long.toHexString(info[ctx + 5]))
+                       .append(" a0=0x").append(Long.toHexString(info[ctx + 6]))
+                       .append(" k0=0x").append(Long.toHexString(info[ctx + 7]))
+                       .append(" k1=0x").append(Long.toHexString(info[ctx + 8]))
+                       .append(" t2=0x").append(Long.toHexString(info[ctx + 9]))
+                       .append(" t8=0x").append(Long.toHexString(info[ctx + 10]))
+                       .append(" sp=0x").append(Long.toHexString(info[ctx + 11]))
+                       .append(" ra=0x").append(Long.toHexString(info[ctx + 12]))
+                       .append(" a1=0x").append(Long.toHexString(info[ctx + 13]));
+                }
             }
         }
         // Keep the guest refill-handler instructions visible in the exception report.
         // Without this section, the 0x70019000 handler path is hidden by the general trace.
         final int memoryWriteHistoryOffset = instructionHistoryOffset + 1 + 64 * 9 + 18;
-        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * 9;
+        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * memoryWriteEntryValues;
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
                     Math.min(128L, info[refillHistoryOffset]));
