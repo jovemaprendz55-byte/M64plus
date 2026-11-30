@@ -629,6 +629,7 @@ public final class MainActivity extends Activity {
                .append(" 0x5DC0C=0x").append(Long.toHexString(info[bootProbeBase + 16]))
                .append(" 0x5DC10=0x").append(Long.toHexString(info[bootProbeBase + 17]));
         }
+        final int memoryWriteEntryValues = 10 + 16 * 14;
         final int writeBase = instructionHistoryOffset + 1 + 64 * 9 + 18;
         if (info.length >= writeBase + 1) {
             int writes = (int) Math.max(0L, Math.min(16L, info[writeBase]));
