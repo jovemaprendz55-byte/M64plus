@@ -850,7 +850,10 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
             kMemoryWriteHistoryValues;
     constexpr jsize kRefillHistoryValues = 1 +
             static_cast<jsize>(m64plus::n64::MipsCpu::kRefillTraceCount) * 14;
-    jlong values[kRefillHistoryOffset + kRefillHistoryValues] = {};
+    constexpr jsize kMemoryReadHistoryOffset = kRefillHistoryOffset + kRefillHistoryValues;
+    constexpr jsize kMemoryReadHistoryValues = 1 +
+            static_cast<jsize>(m64plus::n64::MipsCpu::kMemoryReadHistoryCount) * 8;
+    jlong values[kMemoryReadHistoryOffset + kMemoryReadHistoryValues] = {};
     values[0] = static_cast<jlong>(cpu.lastExceptionPc());
     values[1] = static_cast<jlong>(cpu.lastExceptionInstruction());
     values[2] = static_cast<jlong>(cpu.lastExceptionCode());
@@ -1055,7 +1058,25 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineCpuExceptionInfo(
         values[offset + 12U] = static_cast<jlong>(instruction.ra);
         values[offset + 13U] = static_cast<jlong>(instruction.a1);
     }
-    const jsize totalValues = kRefillHistoryOffset + kRefillHistoryValues;
+    values[kMemoryReadHistoryOffset] = static_cast<jlong>(
+            m64plus::n64::MipsCpu::kMemoryReadHistoryCount);
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryReadHistoryCount; ++i) {
+        m64plus::n64::MemoryReadSnapshot read{};
+        if (!cpu.readMemoryRead(i, read)) {
+            values[kMemoryReadHistoryOffset] = static_cast<jlong>(i);
+            break;
+        }
+        const std::size_t offset = static_cast<std::size_t>(kMemoryReadHistoryOffset + 1) + i * 8U;
+        values[offset] = static_cast<jlong>(read.pc);
+        values[offset + 1U] = static_cast<jlong>(read.instruction);
+        values[offset + 2U] = static_cast<jlong>(read.virtualAddress);
+        values[offset + 3U] = static_cast<jlong>(read.physicalAddress);
+        values[offset + 4U] = static_cast<jlong>(read.baseRegister);
+        values[offset + 5U] = static_cast<jlong>(read.baseValue);
+        values[offset + 6U] = static_cast<jlong>(read.targetRegister);
+        values[offset + 7U] = static_cast<jlong>(read.loadedValue);
+    }
+    const jsize totalValues = kMemoryReadHistoryOffset + kMemoryReadHistoryValues;
     jlongArray result = env->NewLongArray(totalValues);
     if (result != nullptr) {
         env->SetLongArrayRegion(result, 0, totalValues, values);
