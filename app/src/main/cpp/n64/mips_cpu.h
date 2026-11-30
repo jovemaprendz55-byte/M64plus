@@ -82,7 +82,7 @@ public:
     bool step(Bus& memory);
     void setTlbEnabled(bool enabled) noexcept;
     void setHaltOnException(bool enabled) noexcept;
-    // Resume only a latched TLB-refill fault; the next exception can halt again.
+    // Resume one latched exception vector; the next exception can halt again.
     bool resumeTlbRefillHandler() noexcept;
     void setRegister(unsigned index, std::uint64_t value) noexcept;
     bool setCp0Register(unsigned index, std::uint64_t value) noexcept;
