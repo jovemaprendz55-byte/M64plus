@@ -211,6 +211,8 @@ public final class MainActivity extends Activity {
             Log.i(TAG, "CPU_EXECUTION=STARTED; slice=" + CPU_INSTRUCTIONS_PER_SLICE);
             long totalInstructions = 0L;
             long lastStatusUpdate = SystemClock.uptimeMillis();
+            long previousSlicePc = Long.MIN_VALUE;
+            int repeatedPcSlices = 0;
             while (cpuExecutionRequested) {
                 final int executed;
                 final long pc;
@@ -247,6 +249,29 @@ public final class MainActivity extends Activity {
                     });
                     cpuExecutionRequested = false;
                     break;
+                }
+
+                // Detect a guest CPU that keeps retiring instructions but returns
+                // to the exact same PC at every slice boundary. This catches
+                // tight guest wait loops that do not raise a MIPS exception.
+                if (executed > 0) {
+                    if (pc == previousSlicePc) repeatedPcSlices++;
+                    else repeatedPcSlices = 0;
+                    previousSlicePc = pc;
+                    if (repeatedPcSlices >= 32) {
+                        final String diagnostic = "CPU PARADA: possível loop infinito | PC repetido=0x"
+                                + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
+                                + "\\n" + formatRecentInstructionTrace(exceptionInfo);
+                        Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace('\\n', ' '));
+                        runOnUiThread(() -> {
+                            lastCpuDiagnostic = diagnostic;
+                            if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
+                            if (copyDiagnosticButton != null)
+                                copyDiagnosticButton.setVisibility(View.VISIBLE);
+                        });
+                        cpuExecutionRequested = false;
+                        break;
+                    }
                 }
 
                 if (executed > 0) {
