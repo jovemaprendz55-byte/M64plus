@@ -53,6 +53,7 @@ public final class MainActivity extends Activity {
     private static native boolean nativeMachineResumeTlbRefillHandler(long handle);
     private static native boolean nativeResetMachine(long handle);
     private static native long nativeMachineCpuPc(long handle);
+    private static native String nativeMachineBusDiagnostics(long handle);
     private static native long[] nativeMachineCpuExceptionInfo(long handle);
     static native int[] nativeGetFramebufferSnapshot(long handle);
     static native String nativeGetFramebufferDiagnostic(long handle);
@@ -228,6 +229,7 @@ public final class MainActivity extends Activity {
                 final int executed;
                 final long pc;
                 final long[] exceptionInfo;
+                final String busDiagnostic;
                 synchronized (nativeMachineLock) {
                     if (!cpuExecutionRequested || nativeMachineHandle == 0L) break;
                     executed = nativeRunCpuSlice(nativeMachineHandle, CPU_INSTRUCTIONS_PER_SLICE);
@@ -237,6 +239,7 @@ public final class MainActivity extends Activity {
                     }
                     pc = nativeMachineCpuPc(nativeMachineHandle);
                     exceptionInfo = nativeMachineCpuExceptionInfo(nativeMachineHandle);
+                    busDiagnostic = nativeMachineBusDiagnostics(nativeMachineHandle);
                 }
                 final boolean hasException = exceptionInfo != null &&
                         exceptionInfo.length >= 50 && exceptionInfo[3] != 0L &&
@@ -291,9 +294,10 @@ public final class MainActivity extends Activity {
                     else repeatedPcSlices = 0;
                     previousSlicePc = pc;
                     if (repeatedPcSlices >= 32) {
-                        final String diagnostic = "CPU PARADA: possível loop infinito | PC repetido=0x"
+                        final String diagnostic = "CPU PARADA: PC repetido (possível loop de espera ou travamento) | PC=0x"
                                 + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
-                                + "\n" + formatRecentInstructionTrace(exceptionInfo);
+                                + "\n" + formatRecentInstructionTrace(exceptionInfo)
+                                + "\n" + busDiagnostic;
                         Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace("\n", " "));
                         runOnUiThread(() -> {
                             lastCpuDiagnostic = diagnostic;
