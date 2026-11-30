@@ -1134,11 +1134,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
         if (stored) {
             const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
-            // Keep the diagnostic ring focused on the exact PTE pair read
-            // by the failing refill. The broader table range is initialized by
-            // many stores and would evict these entries from the 16-write ring.
-            constexpr std::uint32_t kSuspectPteStart = 0x0005DBF0U;
-            constexpr std::uint32_t kSuspectPteEnd = 0x0005DBF8U;
+            // Trace the PTE pair selected by the latest fault at 0x7F0B37C0.
+            // Its refill handler resolves the entry at physical 0x5E180.
+            // Keep the ring focused here so initialization stores elsewhere
+            // cannot evict the writes that explain this invalid mapping.
+            constexpr std::uint32_t kSuspectPteStart = 0x0005E180U;
+            constexpr std::uint32_t kSuspectPteEnd = 0x0005E188U;
             if (storeAddress < kSuspectPteEnd &&
                 writeEnd > kSuspectPteStart) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
