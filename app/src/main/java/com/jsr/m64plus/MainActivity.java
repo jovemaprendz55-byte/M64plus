@@ -594,6 +594,32 @@ public final class MainActivity extends Activity {
                    .append(" valorFonte=0x").append(Long.toHexString(info[base + 8]));
             }
         }
+        // Keep the guest refill-handler instructions visible in the exception report.
+        // Without this section, the 0x70019000 handler path is hidden by the general trace.
+        final int memoryWriteHistoryOffset = instructionHistoryOffset + 1 + 64 * 9 + 18;
+        final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * 9;
+        if (info.length > refillHistoryOffset) {
+            int refillCount = (int) Math.max(0L,
+                    Math.min(128L, info[refillHistoryOffset]));
+            out.append("\\nInstruções preservadas do tratamento TLB (0x70018000–0x7001AFFF):");
+            int firstRefill = Math.max(0, refillCount - 64);
+            for (int i = firstRefill; i < refillCount; i++) {
+                int base = refillHistoryOffset + 1 + i * 14;
+                if (base + 13 >= info.length) break;
+                out.append("\\nPC=0x").append(Long.toHexString(info[base]))
+                   .append(" instr=0x").append(Long.toHexString(info[base + 1]))
+                   .append(" t0=0x").append(Long.toHexString(info[base + 2]))
+                   .append(" t1=0x").append(Long.toHexString(info[base + 3]))
+                   .append(" v0=0x").append(Long.toHexString(info[base + 4]))
+                   .append(" v1=0x").append(Long.toHexString(info[base + 5]))
+                   .append(" a0=0x").append(Long.toHexString(info[base + 6]))
+                   .append(" t2=0x").append(Long.toHexString(info[base + 9]))
+                   .append(" t8=0x").append(Long.toHexString(info[base + 10]))
+                   .append(" sp=0x").append(Long.toHexString(info[base + 11]))
+                   .append(" ra=0x").append(Long.toHexString(info[base + 12]))
+                   .append(" a1=0x").append(Long.toHexString(info[base + 13]));
+            }
+        }
         return out.toString();
     }
 
