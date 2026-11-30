@@ -416,6 +416,7 @@ public final class MainActivity extends Activity {
         // the two suspect page-table words (0x5DBF0/0x5DBF4). Surface them
         // during normal execution so the guest instruction that produced an
         // invalid PTE can be identified without waiting for another exception.
+        final int memoryWriteEntryValues = 10 + 16 * 14;
         final int memoryWriteHistoryOffset = instructionHistoryOffset + 1 + 64 * 9
                 + 18;
         if (info.length > memoryWriteHistoryOffset) {
@@ -425,7 +426,7 @@ public final class MainActivity extends Activity {
             if (writeCount > 0) {
                 out.append("\nEscritas recentes na tabela de páginas:");
                 for (int i = firstWrite; i < writeCount; i++) {
-                    int base = memoryWriteHistoryOffset + 1 + i * 9;
+                    int base = memoryWriteHistoryOffset + 1 + i * memoryWriteEntryValues;
                     if (base + 8 >= info.length) break;
                     out.append("\nPC=0x").append(Long.toHexString(info[base]))
                        .append(" instr=0x").append(Long.toHexString(info[base + 1]))
@@ -441,7 +442,6 @@ public final class MainActivity extends Activity {
                 out.append("\nNenhuma escrita registrada nas PTEs observadas.");
             }
         }
-        final int memoryWriteEntryValues = 10 + 16 * 14;
         final int refillHistoryOffset = memoryWriteHistoryOffset + 1 + 16 * memoryWriteEntryValues;
         if (info.length > refillHistoryOffset) {
             int refillCount = (int) Math.max(0L,
