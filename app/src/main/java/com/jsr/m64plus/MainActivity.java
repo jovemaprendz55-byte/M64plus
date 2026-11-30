@@ -138,9 +138,9 @@ public final class MainActivity extends Activity {
         copyParams.setMargins(margin, 0, margin, margin);
         root.addView(copyDiagnosticButton, copyParams);
         enterTlbVectorButton = new Button(this);
-        enterTlbVectorButton.setText("ENTRAR NO VETOR TLB");
+        enterTlbVectorButton.setText("CONTINUAR VETOR DE EXCEÇÃO");
         enterTlbVectorButton.setVisibility(View.GONE);
-        enterTlbVectorButton.setOnClickListener(view -> enterTlbRefillVector());
+        enterTlbVectorButton.setOnClickListener(view -> enterExceptionVector());
         FrameLayout.LayoutParams vectorParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.END);
@@ -277,8 +277,7 @@ public final class MainActivity extends Activity {
                         if (copyDiagnosticButton != null)
                             copyDiagnosticButton.setVisibility(View.VISIBLE);
                         if (enterTlbVectorButton != null)
-                            enterTlbVectorButton.setVisibility(exceptionInfo[48] != 0L
-                                    ? View.VISIBLE : View.GONE);
+                            enterTlbVectorButton.setVisibility(View.VISIBLE);
                     });
                     cpuExecutionRequested = false;
                     break;
@@ -723,20 +722,20 @@ public final class MainActivity extends Activity {
         return out.toString();
     }
 
-    private void enterTlbRefillVector() {
+    private void enterExceptionVector() {
         boolean resumed;
         synchronized (nativeMachineLock) {
             resumed = nativeMachineHandle != 0L &&
                     nativeMachineResumeTlbRefillHandler(nativeMachineHandle);
         }
         if (!resumed) {
-            Toast.makeText(this, "Não foi possível entrar no vetor TLB.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Não foi possível continuar a partir desta exceção.", Toast.LENGTH_LONG).show();
             return;
         }
         if (enterTlbVectorButton != null)
             enterTlbVectorButton.setVisibility(View.GONE);
         if (cpuStatusView != null)
-            cpuStatusView.setText("Vetor de refill TLB iniciado. A CPU vai parar novamente se ocorrer outra exceção.");
+            cpuStatusView.setText("Vetor de exceção retomado. A CPU vai parar novamente se ocorrer outra exceção.");
         startCpuExecution();
     }
 
