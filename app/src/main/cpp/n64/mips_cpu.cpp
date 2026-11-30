@@ -357,7 +357,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
               function == 0x2B || function == 0x2C || function == 0x2D ||
               function == 0x0A || function == 0x0B ||
               function == 0x2E || function == 0x2F) && shift != 0U))
-            return takeException(ExceptionCode::ReservedInstruction);        destination = rd;
+            return takeException(ExceptionCode::ReservedInstruction);
+        destination = rd;
         switch (function) {
         case 0x00: result = signExtend32(static_cast<std::uint32_t>(b) << shift); break; // SLL
         case 0x02: result = signExtend32(static_cast<std::uint32_t>(b) >> shift); break; // SRL
