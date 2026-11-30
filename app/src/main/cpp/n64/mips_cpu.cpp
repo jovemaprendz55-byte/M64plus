@@ -3,6 +3,7 @@
 #include "n64/bus.h"
 #include "n64/cp0.h"
 #include "n64/tlb.h"
+#include <algorithm>
 #include <cstdint>
 namespace m64plus::n64 {
 namespace {
