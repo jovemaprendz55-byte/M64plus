@@ -87,6 +87,13 @@ void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
     if (!enabled) haltedOnException_ = false;
 }
+bool MipsCpu::resumeTlbRefillHandler() noexcept {
+    if (!haltedOnException_ || !lastExceptionTlbRefill_) return false;
+    // Keep haltOnExceptionEnabled_ active: a later fault in the handler or
+    // after ERET will pause normally, while this one TLB vector can execute.
+    haltedOnException_ = false;
+    return true;
+}
 void MipsCpu::setRegister(unsigned index, std::uint64_t value) noexcept {
     if (index > 0U && index < gpr_.size()) gpr_[index] = value;
 }
