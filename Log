@@ -1,4 +1,4 @@
-CPU PARADA: PC repetido (possível loop de espera ou travamento) | PC=0x70000720 | instruções executadas=82297
+CPU PARADA: PC repetido (possível loop de espera ou travamento) | PC=0x70000720 | instruções executadas=65536
 
 Últimas instruções executadas:
 PC=0x70000720 instr=0x0 t0=0x0 t1=0x0 v0=0x0 v1=0x0 a0=0x0 k0=0xffffffffa430000c k1=0xaaa
@@ -126,7 +126,7 @@ Estado MMIO no momento da parada:\nMI interruptMask=0x0000003f pending=0
 MI_MODE[0x04300000]=0x00000000
 MI_VERSION[0x04300004]=0x02020102
 MI_INTR[0x04300008]=0x00000000
-VI_CURRENT[0x04400010]=0x00000138
+VI_CURRENT[0x04400010]=0x00000166
 VI_INTR[0x0440000c]=0x00000002
 SP_STATUS[0x04040010]=0x00000001
 SP_DMA_BUSY[0x04040018]=0x00000000
