@@ -177,8 +177,7 @@ bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
                               InstructionSnapshot& output) const noexcept {
     if (chronologicalIndex >= instructionHistorySize_) return false;
     const std::size_t oldest =
-        (instructionHistoryNext_ + kInstructionHistoryCount - instructionHistorySize_) %
-        kInstructionHistoryCount;
+        (instructionHistoryNext_ + kInstructionHistoryCount - instructionHistorySize_) %        kInstructionHistoryCount;
     output = instructionHistory_[(oldest + chronologicalIndex) % kInstructionHistoryCount];
     return true;
 }
@@ -236,7 +235,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionEpc_ = cp0_.read(Cp0::kEpc);
         lastExceptionStatus_ = cp0_.read(Cp0::kStatus);
         lastExceptionBadVAddr_ = cp0_.read(Cp0::kBadVAddr);
-        haltedOnException_ = haltOnExceptionEnabled_;
+        haltedOnException_ = haltOnExceptionEnabled_ &&
+            code != ExceptionCode::Interrupt;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
         cp0_.tick();
@@ -357,8 +357,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
               function == 0x2B || function == 0x2C || function == 0x2D ||
               function == 0x0A || function == 0x0B ||
               function == 0x2E || function == 0x2F) && shift != 0U))
-            return takeException(ExceptionCode::ReservedInstruction);
-        destination = rd;
+            return takeException(ExceptionCode::ReservedInstruction);        destination = rd;
         switch (function) {
         case 0x00: result = signExtend32(static_cast<std::uint32_t>(b) << shift); break; // SLL
         case 0x02: result = signExtend32(static_cast<std::uint32_t>(b) >> shift); break; // SRL
@@ -537,8 +536,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         case 0x3E: result = b >> (shift + 32U); break; // DSRL32
         case 0x3F: result = static_cast<std::uint64_t>(
             static_cast<std::int64_t>(b) >> (shift + 32U)); break; // DSRA32
-        case 0x08:
-            if (inDelaySlot) return takeException(ExceptionCode::ReservedInstruction);
+        case 0x08:            if (inDelaySlot) return takeException(ExceptionCode::ReservedInstruction);
             scheduleBranch = true; branchTarget = a; break;
         case 0x09:
             if (inDelaySlot) return takeException(ExceptionCode::ReservedInstruction);
@@ -717,8 +715,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         } else if (rs == 0x06U) { // CTC1: write FPU control register.
             if ((instruction & 0x7FFU) != 0U || rd != 31U)
                 return takeException(ExceptionCode::ReservedInstruction);
-            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);
-        } else {
+            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);        } else {
             return takeException(ExceptionCode::ReservedInstruction);
         }
         break;
@@ -897,8 +894,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
                 return takeException(ExceptionCode::TlbLoad, effective);
-            if (translation == TlbResult::Modified)
-                return takeException(ExceptionCode::TlbModification, effective);
+            if (translation == TlbResult::Modified)                return takeException(ExceptionCode::TlbModification, effective);
             address = translated;
         }
         if (opcode == 0x20 || opcode == 0x24) {
@@ -1077,8 +1073,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (opcode != 0x38 && opcode != 0x3C) reservationValid_ = false;
         break;
     }
-    default: return takeException(ExceptionCode::ReservedInstruction);
-    }
+    default: return takeException(ExceptionCode::ReservedInstruction);    }
     if (writeRegister && destination != 0) gpr_[destination] = result;
     gpr_[0] = 0;
     cp0_.tick();
