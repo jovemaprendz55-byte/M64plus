@@ -604,7 +604,6 @@ public final class MainActivity extends Activity {
             }
         }
 
-        final int memoryWriteEntryValues = 10 + 16 * 14;
         final int bootProbeBase = instructionHistoryOffset + 1 + 64 * 9;
         if (info.length >= bootProbeBase + 18) {
             out.append("\nComparação ROM/RDRAM (sonda TLB):")
