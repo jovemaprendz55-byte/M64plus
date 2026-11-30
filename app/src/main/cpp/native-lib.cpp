@@ -815,7 +815,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     out << std::hex << std::setfill('0');
     const auto append = [&](const char* name, std::uint32_t address) {
         std::uint32_t value = 0;
-        out << "\\n" << name << "[0x" << std::setw(8) << address << "]=0x";
+        out << "\n" << name << "[0x" << std::setw(8) << address << "]=0x";
         if (bus.read32(address, value)) out << std::setw(8) << value;
         else out << "UNMAPPED";
     };
