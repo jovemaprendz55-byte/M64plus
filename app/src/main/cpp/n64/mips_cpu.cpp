@@ -92,9 +92,9 @@ void MipsCpu::setHaltOnException(bool enabled) noexcept {
     if (!enabled) haltedOnException_ = false;
 }
 bool MipsCpu::resumeTlbRefillHandler() noexcept {
-    if (!haltedOnException_ || !lastExceptionTlbRefill_) return false;
-    // Keep haltOnExceptionEnabled_ active: a later fault in the handler or
-    // after ERET will pause normally, while this one TLB vector can execute.
+    if (!haltedOnException_) return false;
+    // Keep haltOnExceptionEnabled_ active: the selected exception vector may
+    // execute, but any subsequent exception will pause normally.
     haltedOnException_ = false;
     return true;
 }
