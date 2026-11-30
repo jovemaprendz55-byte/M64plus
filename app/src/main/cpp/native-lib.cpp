@@ -753,7 +753,11 @@ Java_com_jsr_m64plus_MainActivity_nativeBootCartridgeHle(
     auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
             static_cast<std::uintptr_t>(handle));
     if (machine == nullptr) return JNI_FALSE;
-    return machine->bootCartridgeHle() ? JNI_TRUE : JNI_FALSE;
+    if (!machine->bootCartridgeHle()) return JNI_FALSE;
+    // Pause the guest on its first exception only for an app-launched game.
+    // Native machine tests and normal reset keep architectural exception flow.
+    machine->cpu().setHaltOnException(true);
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT jlong JNICALL
