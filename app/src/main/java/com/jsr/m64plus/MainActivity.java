@@ -257,6 +257,9 @@ public final class MainActivity extends Activity {
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                         if (copyDiagnosticButton != null)
                             copyDiagnosticButton.setVisibility(View.VISIBLE);
+                        if (enterTlbVectorButton != null)
+                            enterTlbVectorButton.setVisibility(exceptionInfo[48] != 0L
+                                    ? View.VISIBLE : View.GONE);
                     });
                     cpuExecutionRequested = false;
                     break;
