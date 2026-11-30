@@ -49,6 +49,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     refillHistoryNext_ = 0;
     refillHistorySize_ = 0;
     capturingTlbRefillHandler_ = false;
+    memoryReadHistory_ = {};
+    memoryReadHistoryNext_ = 0;
+    memoryReadHistorySize_ = 0;
     memoryWriteHistory_ = {};
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
@@ -178,6 +181,32 @@ bool MipsCpu::readRefillInstruction(std::size_t chronologicalIndex,
     const std::size_t oldest =
         (refillHistoryNext_ + kRefillTraceCount - refillHistorySize_) % kRefillTraceCount;
     output = refillHistory_[(oldest + chronologicalIndex) % kRefillTraceCount];
+    return true;
+}
+void MipsCpu::recordMemoryRead(std::uint64_t pc, std::uint32_t instruction,
+                               std::uint32_t virtualAddress, std::uint32_t physicalAddress,
+                               unsigned baseRegister, std::uint64_t baseValue,
+                               unsigned targetRegister, std::uint64_t loadedValue) noexcept {
+    if (!capturingTlbRefillHandler_) return;
+    auto& item = memoryReadHistory_[memoryReadHistoryNext_];
+    item.pc = pc;
+    item.instruction = instruction;
+    item.virtualAddress = virtualAddress;
+    item.physicalAddress = physicalAddress;
+    item.baseRegister = baseRegister;
+    item.baseValue = baseValue;
+    item.targetRegister = targetRegister;
+    item.loadedValue = loadedValue;
+    memoryReadHistoryNext_ = (memoryReadHistoryNext_ + 1U) % kMemoryReadHistoryCount;
+    if (memoryReadHistorySize_ < kMemoryReadHistoryCount) ++memoryReadHistorySize_;
+}
+bool MipsCpu::readMemoryRead(std::size_t chronologicalIndex,
+                             MemoryReadSnapshot& output) const noexcept {
+    if (chronologicalIndex >= memoryReadHistorySize_) return false;
+    const std::size_t oldest =
+        (memoryReadHistoryNext_ + kMemoryReadHistoryCount - memoryReadHistorySize_) %
+        kMemoryReadHistoryCount;
+    output = memoryReadHistory_[(oldest + chronologicalIndex) % kMemoryReadHistoryCount];
     return true;
 }
 bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
@@ -875,6 +904,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
     case 0x1A: case 0x1B: case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x30: case 0x34: case 0x37: {
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
+        std::uint32_t physicalReadAddress = address;
         if (effective > 0xFFFFFFFFULL &&
             effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
                 static_cast<std::int32_t>(address))))
@@ -922,6 +952,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const std::uint32_t aligned = address & ~7U;
             if (!memory.read64(aligned, value))
                 return takeException(ExceptionCode::BusData, effective);
+            physicalReadAddress = aligned;
             const unsigned byteOffset = address & 7U;
             if (opcode == 0x1A) {
                 const unsigned shift = byteOffset * 8U;
@@ -937,6 +968,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
             std::uint32_t value = 0;
             if (!memory.read32(address & ~3U, value))
                 return takeException(ExceptionCode::BusData, effective);
+            physicalReadAddress = address & ~3U;
             const unsigned byteOffset = address & 3U;
             const std::uint32_t previous = static_cast<std::uint32_t>(b);
             std::uint32_t merged = 0;
@@ -968,6 +1000,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationWriteEpoch_ = memoryWriteEpoch(memory, address);
             }
         }
+        recordMemoryRead(pc_, instruction, static_cast<std::uint32_t>(effective),
+                         physicalReadAddress, rs, a, rt, result);
         destination = rt;
         writeRegister = true;
         break;
