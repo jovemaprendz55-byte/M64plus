@@ -102,6 +102,10 @@ bool N64Machine::stepCpu() noexcept {
     return result;
 }
 
+bool N64Machine::resumeTlbRefillHandler() noexcept {
+    return cpu_.resumeTlbRefillHandler();
+}
+
 std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexcept {
     std::size_t executed = 0;
     std::size_t hostSteps = 0;
