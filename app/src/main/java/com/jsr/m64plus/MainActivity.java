@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -20,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 /** Android entry point; the triangle remains the visible graphics smoke test. */
 public final class MainActivity extends Activity {
-    private static final String TAG = "M64plus-Native";
     private static final int REQUEST_OPEN_ROM = 6401;
     private static final int MAX_ROM_BYTES = 64 * 1024 * 1024;
     static { System.loadLibrary("m64plus_native"); }
@@ -52,6 +50,7 @@ public final class MainActivity extends Activity {
     private static native void nativeDestroyMachine(long handle);
     private static native boolean nativeMachineResumeTlbRefillHandler(long handle);
     private static native boolean nativeResetMachine(long handle);
+    private static native boolean nativeClearMachine(long handle);
     private static native long nativeMachineCpuPc(long handle);
     private static native String nativeMachineBusDiagnostics(long handle);
     private static native long[] nativeMachineCpuExceptionInfo(long handle);
@@ -63,7 +62,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     @Override protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+        super.onCreate(null);
         boolean memoryPassed = nativeRdramSelfTest();
         boolean cpuPassed = nativeCpuSelfTest();
         boolean branchPassed = nativeCpuBranchSelfTest();
@@ -77,25 +76,10 @@ public final class MainActivity extends Activity {
         boolean cpuBusPassed = nativeCpuBusIntegrationSelfTest();
         boolean miInterruptPassed = nativeCpuMiInterruptSelfTest();
         boolean rspMachinePassed = nativeRspMachineSelfTest();
-        Log.i(TAG, "RDRAM 8 MiB self-test: " + (memoryPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS CPU instruction self-test: " + (cpuPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS branch/delay-slot self-test: " + (branchPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS load/store self-test: " + (memoryCpuPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "CP0 exception/timer self-test: " + (cp0Passed ? "PASS" : "FAIL"));
-        Log.i(TAG, "CPU/CP0 exception integration self-test: " + (exceptionIntegrationPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS TLB instruction self-test: " + (tlbInstructionsPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "CPU virtual TLB translation self-test: " + (tlbTranslationPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "CPU TLB page-protection self-test: " + (tlbProtectionPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "N64 physical bus / SP memory self-test: " + (busPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS CPU + physical bus integration self-test: " + (cpuBusPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MI hardware interrupt / CP0 delivery self-test: " + (miInterruptPassed ? "PASS" : "FAIL"));
-        Log.i(TAG, "MIPS CPU + RSP shared-machine self-test: " + (rspMachinePassed ? "PASS" : "FAIL"));
-        nativeMachineHandle = nativeCreateMachine();
+                                                                                                                nativeMachineHandle = nativeCreateMachine();
         if (nativeMachineHandle != 0L) {
-            Log.i(TAG, "Persistent N64Machine: CREATED; CPU_PC=0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle)));
-        } else {
-            Log.e(TAG, "Persistent N64Machine: CREATE_FAILED");
-        }
+                    } else {
+                    }
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         glSurfaceView = new GLSurfaceView(this);
@@ -169,6 +153,11 @@ public final class MainActivity extends Activity {
 
     private void loadRomInBackground(Uri uri) {
         stopCpuExecution();
+        lastCpuDiagnostic = "";
+        cartridgeBooted = false;
+        if (cpuStatusView != null) cpuStatusView.setText("Limpando estado anterior e carregando ROM...");
+        if (copyDiagnosticButton != null) copyDiagnosticButton.setVisibility(View.GONE);
+        if (enterTlbVectorButton != null) enterTlbVectorButton.setVisibility(View.GONE);
         new Thread(() -> {
             String message;
             try (InputStream input = getContentResolver().openInputStream(uri);
@@ -186,6 +175,9 @@ public final class MainActivity extends Activity {
                 boolean loaded;
                 boolean booted = false;
                 synchronized (nativeMachineLock) {
+                    lastCpuDiagnostic = "";
+                    cartridgeBooted = false;
+                    if (nativeMachineHandle != 0L) nativeClearMachine(nativeMachineHandle);
                     loaded = nativeMachineHandle != 0L &&
                             nativeLoadCartridge(nativeMachineHandle, romData);
                     if (loaded) booted = nativeBootCartridgeHle(nativeMachineHandle);
@@ -196,13 +188,9 @@ public final class MainActivity extends Activity {
                         : (booted
                             ? "ROM carregada e boot HLE iniciado. A execução completa do jogo ainda está em desenvolvimento."
                             : "ROM carregada, mas o boot HLE não aceitou o cabeçalho.");
-                Log.i(TAG, "Cartridge load: " + (loaded ? "SUCCESS" : "REJECTED") +
-                        "; HLE boot=" + (booted ? "SUCCESS" : "FAILED") +
-                        "; bytes=" + romData.length);
-            } catch (IOException exception) {
+                            } catch (IOException exception) {
                 message = "Erro ao abrir ROM: " + exception.getMessage();
-                Log.e(TAG, message, exception);
-            }
+                            }
             final String resultMessage = message;
             runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, resultMessage, Toast.LENGTH_LONG).show();
@@ -220,8 +208,7 @@ public final class MainActivity extends Activity {
         if (!cartridgeBooted || nativeMachineHandle == 0L || cpuExecutionRequested) return;
         cpuExecutionRequested = true;
         cpuExecutionThread = new Thread(() -> {
-            Log.i(TAG, "CPU_EXECUTION=STARTED; slice=" + CPU_INSTRUCTIONS_PER_SLICE);
-            long totalInstructions = 0L;
+                        long totalInstructions = 0L;
             long lastStatusUpdate = SystemClock.uptimeMillis();
             long previousSlicePc = Long.MIN_VALUE;
             int repeatedPcSlices = 0;
@@ -256,9 +243,7 @@ public final class MainActivity extends Activity {
                         }
                         if (resumed) {
                             totalInstructions += Math.max(0, executed);
-                            Log.i(TAG, "TLB_REFILL_AUTO_RESUMED; vector PC=0x" +
-                                    Long.toHexString(pc));
-                            if (enterTlbVectorButton != null) {
+                                                        if (enterTlbVectorButton != null) {
                                 runOnUiThread(() -> enterTlbVectorButton.setVisibility(View.GONE));
                             }
                             continue;
@@ -273,8 +258,7 @@ public final class MainActivity extends Activity {
                             + " | BadVAddr=0x" + Long.toHexString(exceptionInfo[7])
                             + " | endereço físico=0x" + Long.toHexString(exceptionInfo[8])
                             + formatCpuRegisterSnapshot(exceptionInfo);
-                    Log.e(TAG, "CPU_EXCEPTION_STOPPED; " + diagnostic);
-                    runOnUiThread(() -> {
+                                        runOnUiThread(() -> {
                         lastCpuDiagnostic = diagnostic;
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                         if (copyDiagnosticButton != null)
@@ -298,8 +282,7 @@ public final class MainActivity extends Activity {
                                 + Long.toHexString(pc) + " | instruções executadas=" + totalInstructions
                                 + "\n" + formatRecentInstructionTrace(exceptionInfo)
                                 + "\n" + busDiagnostic;
-                        Log.e(TAG, "CPU_REPEAT_PC_STOPPED; " + diagnostic.replace("\n", " "));
-                        runOnUiThread(() -> {
+                                                runOnUiThread(() -> {
                             lastCpuDiagnostic = diagnostic;
                             if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                             if (copyDiagnosticButton != null)
@@ -322,8 +305,7 @@ public final class MainActivity extends Activity {
                                 + " | imagem do jogo ainda não disponível"
                                 + instructionTrace;
                         lastCpuDiagnostic = diagnostic;
-                        Log.i(TAG, "CPU_TRACE; " + diagnostic.replace('\n', ' '));
-                        runOnUiThread(() -> {
+                                                runOnUiThread(() -> {
                             if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                             if (copyDiagnosticButton != null)
                                 copyDiagnosticButton.setVisibility(View.VISIBLE);
@@ -335,9 +317,7 @@ public final class MainActivity extends Activity {
                 if (executed <= 0) {
                     final String diagnostic = "CPU parou sem executar instrução | PC=0x"
                             + Long.toHexString(pc);
-                    Log.w(TAG, "CPU_EXECUTION=STOPPED; no instruction executed; PC=0x"
-                            + Long.toHexString(pc));
-                    runOnUiThread(() -> {
+                                        runOnUiThread(() -> {
                         if (cpuStatusView != null) cpuStatusView.setText(diagnostic);
                     });
                     cpuExecutionRequested = false;
@@ -350,8 +330,7 @@ public final class MainActivity extends Activity {
                     break;
                 }
             }
-            Log.i(TAG, "CPU_EXECUTION=EXITED");
-        }, "M64plus-CPU");
+                    }, "M64plus-CPU");
         cpuExecutionThread.start();
     }
 
