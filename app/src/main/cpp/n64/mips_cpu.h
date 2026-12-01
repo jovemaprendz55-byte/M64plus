@@ -76,6 +76,7 @@ public:
     static constexpr std::size_t kMemoryWriteHistoryCount = 16;
     static constexpr std::size_t kRefillTraceCount = 128;
     static constexpr std::size_t kMemoryReadHistoryCount = 128;
+    static constexpr std::size_t kFirstFaultTraceCount = 16;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -109,6 +110,10 @@ public:
     std::uint64_t firstFaultCause() const noexcept;
     std::uint64_t firstFaultEpc() const noexcept;
     std::uint64_t firstFaultBadVAddr() const noexcept;
+    std::uint64_t firstFaultRegister(unsigned index) const noexcept;
+    std::size_t firstFaultInstructionCount() const noexcept;
+    bool readFirstFaultInstruction(std::size_t index, InstructionSnapshot& output) const noexcept;
+    bool readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     const Cp0& cp0() const noexcept;
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     bool readTlbOperation(std::size_t chronologicalIndex,
@@ -192,5 +197,9 @@ private:
     std::uint64_t firstFaultCause_ = 0;
     std::uint64_t firstFaultEpc_ = 0;
     std::uint64_t firstFaultBadVAddr_ = 0;
+    std::array<std::uint64_t, 32> firstFaultRegisters_{};
+    std::array<InstructionSnapshot, kFirstFaultTraceCount> firstFaultTrace_{};
+    std::size_t firstFaultTraceSize_ = 0;
+    std::array<TlbEntryData, 32> firstFaultTlbEntries_{};
 };
 }
