@@ -1757,9 +1757,14 @@ void testRdpTileShiftAndClampCoordinates() {
             "RDP negative clamped S coordinate becomes zero");
 
     state.tiles[2].clampS = false;
+    state.tiles[2].shiftS = 1U;
     require(transformRdpTextureCoordinates(state, 2U, -1, 0, coordinates) &&
             coordinates.s == -1 && coordinates.sFraction == 31U,
-            "RDP unclamped negative S uses floor texel extraction and preserves its fraction");
+            "RDP negative S shift uses arithmetic-floor semantics");
+    state.tiles[2].shiftS = 0U;
+    require(transformRdpTextureCoordinates(state, 2U, -1, 0, coordinates) &&
+            coordinates.s == -1 && coordinates.sFraction == 31U,
+            "RDP unclamped negative S preserves its texel fraction");
     state.tiles[2].clampS = true;
 
     RdpTextureCoordinate unchanged{7, 8, 9U, 10U};
