@@ -142,7 +142,7 @@ const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
 bool MipsCpu::readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
     return tlb_.readEntry(index, output);
 }
-void MipsCpu::recordTlbOperation(std::uint8_t operation) noexcept {
+void MipsCpu::recordTlbOperation(std::uint8_t operation, std::uint64_t targetIndex) noexcept {
     auto& item = tlbHistory_[tlbHistoryNext_];
     item.operation = operation;
     item.pc = pc_;
@@ -150,6 +150,7 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation) noexcept {
     item.entryLo0 = cp0_.read(Cp0::kEntryLo0);
     item.entryLo1 = cp0_.read(Cp0::kEntryLo1);
     item.index = cp0_.read(Cp0::kIndex);
+    item.targetIndex = targetIndex;
     item.random = cp0_.read(Cp0::kRandom);
     item.pageMask = cp0_.read(Cp0::kPageMask);
     tlbHistoryNext_ = (tlbHistoryNext_ + 1U) % kTlbHistoryCount;
@@ -887,7 +888,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const int found = tlb_.probe(cp0_.read(Cp0::kEntryHi),
                     static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU));
                 cp0_.write(Cp0::kIndex, found < 0 ? 0x80000000ULL : static_cast<std::uint64_t>(found));
-                recordTlbOperation(1U);
+                recordTlbOperation(1U, found < 0 ? 0xFFFFFFFFULL : static_cast<std::uint64_t>(found));
             } else if (function == 0x01) { // TLBR
                 TlbEntryData entry{};
                 const auto index = static_cast<std::size_t>(cp0_.read(Cp0::kIndex) & 0x1FU);
@@ -901,7 +902,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 cp0_.write(Cp0::kPageMask, entry.pageMask);
                 cp0_.write(Cp0::kEntryLo0, evenLo);
                 cp0_.write(Cp0::kEntryLo1, oddLo);
-                recordTlbOperation(2U);
+                recordTlbOperation(2U, index);
             } else if (function == 0x02 || function == 0x06) { // TLBWI / TLBWR
                 const std::uint64_t entryHi = cp0_.read(Cp0::kEntryHi);
                 const std::uint64_t evenLo = cp0_.read(Cp0::kEntryLo0);
@@ -917,7 +918,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global,
                     static_cast<std::uint32_t>(cp0_.read(Cp0::kPageMask))))
                     return takeException(ExceptionCode::ReservedInstruction);
-                recordTlbOperation(function == 0x02 ? 3U : 4U);
+                recordTlbOperation(function == 0x02 ? 3U : 4U, index);
             } else return takeException(ExceptionCode::ReservedInstruction);
         } else return takeException(ExceptionCode::ReservedInstruction);
         break;
