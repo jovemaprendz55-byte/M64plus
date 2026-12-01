@@ -1109,17 +1109,16 @@ std::array<std::int32_t, 3> RdpTextureInterpolator::adjustTriangleRowStart(
     const std::int64_t loadY = static_cast<std::int64_t>(pixelRow) * 4 + loadSubpixel;
     const std::int32_t yHighBase =
         static_cast<std::int32_t>(floorDivide(yHigh, 4) * 4);
-    const std::uint64_t edgeOffset = edge.doOffset
-        ? static_cast<std::uint64_t>(static_cast<std::int64_t>(edge.dxHighDy) * 3)
-        : 0U;
-    const std::uint64_t edgeAdvance =
-        static_cast<std::uint64_t>(loadY - yHighBase) *
-        static_cast<std::uint64_t>(static_cast<std::int64_t>(edge.dxHighDy));
-    const std::uint64_t loadEdgeXBits =
-        static_cast<std::uint64_t>(static_cast<std::int64_t>(edge.xHigh)) +
-        edgeOffset + edgeAdvance;
-    const std::uint32_t xFraction =
-        static_cast<std::uint32_t>(loadEdgeXBits >> 8U) & 0xFFU;
+    // The reference edgewalker starts at xh & ~1 and advances xright
+    // once per subscanline by (dxhdy >> 2) & ~1. DO_OFFSET adjusts the
+    // texture attributes, not the edge X coordinate.
+    const std::int64_t xRightIncrement =
+        floorDivide(edge.dxHighDy, 4) & ~std::int64_t{1};
+    const std::uint32_t loadEdgeXBits =
+        (static_cast<std::uint32_t>(edge.xHigh) & ~1U) +
+        static_cast<std::uint32_t>(loadY - yHighBase) *
+            static_cast<std::uint32_t>(xRightIncrement);
+    const std::uint32_t xFraction = (loadEdgeXBits >> 8U) & 0xFFU;
 
     std::array<std::int32_t, 3> result{};
     for (std::size_t component = 0; component < result.size(); ++component) {
