@@ -75,6 +75,51 @@ void testRdpRgba16TexelDecode() {
             "RGBA5551 expands black and transparent alpha");
 }
 
+
+void testRdpTexturedPixelFeedsRgba16IntoCombiner() {
+    using namespace m64plus::n64;
+    RdpSyncState state{};
+    state.hasTile[1] = true;
+    state.hasTileSize[1] = true;
+    state.tiles[1].format = 0U;
+    state.tiles[1].size = 2U;
+    state.tiles[1].line = 1U;
+    state.tiles[1].clampS = true;
+    state.tiles[1].clampT = true;
+    state.tileSizes[1] = {0U, 0U, 0U, 0U};
+    require(state.tmem.writeByte(0U, 0xF8U) &&
+            state.tmem.writeByte(1U, 0x01U),
+            "seed opaque red RGBA16 texel for combiner integration");
+
+    state.hasCombine = true;
+    state.hasOtherModes = true;
+    state.otherModes.cycleType = 0U;
+    RdpCombineCycle& cycle = state.combine[0];
+    cycle.colorA = 1U;
+    cycle.colorB = 0U;
+    cycle.colorC = 6U;
+    cycle.colorD = 0U;
+    cycle.alphaA = 1U;
+    cycle.alphaB = 0U;
+    cycle.alphaC = 6U;
+    cycle.alphaD = 0U;
+
+    RdpCombinerColor shade{};
+    RdpCombinerColor output{};
+    require(evaluateRdpTexturedPixel(state, 1U, 0, 0, shade, output),
+            "RGBA16 texture sample reaches the configured combiner");
+    require(output.channel == std::array<std::uint16_t, 4>{{255U, 0U, 0U, 255U}},
+            "combiner output reflects the sampled opaque red texel");
+
+    RdpCombinerColor unchanged{};
+    unchanged.channel = {{9U, 8U, 7U, 6U}};
+    state.tiles[1].maskS = 1U;
+    require(!evaluateRdpTexturedPixel(state, 1U, 0, 0, shade, unchanged),
+            "textured combiner path rejects unsupported masked tile addressing");
+    require(unchanged.channel == std::array<std::uint16_t, 4>{{9U, 8U, 7U, 6U}},
+            "failed texture evaluation leaves output unchanged");
+}
+
 void testSingleWordCommands() {
     for (std::uint8_t opcode = 0; opcode < 64U; ++opcode) {
         if ((opcode >= 0x08U && opcode <= 0x0FU) ||
@@ -8030,6 +8075,7 @@ int main() {
     testRdpPrimitiveDepthCommand();
     testRdpRgba16TextureSampler();
         testRdpRgba16TexelDecode();
+        testRdpTexturedPixelFeedsRgba16IntoCombiner();
     testRdpTextureRawInterpolation();
     testRdpTextureTriangleRowStartAdjustment();
     testRdpTextureMemory();
