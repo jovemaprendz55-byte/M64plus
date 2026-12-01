@@ -1779,9 +1779,9 @@ RdpProcessResult RdpCommandProcessor::processNext(
             return RdpProcessResult::Unsupported;
         state.lastTriangle = triangle;
         state.hasTriangle = true;
-        // Shade-only and flat-fill triangles are supported by the first
-        // color rasterizer slice. Texture and Z variants remain unsupported.
-        if (triangle.layout.hasTexture || triangle.layout.hasZ)
+        // Route textured triangles to the restricted RGBA16 rasterizer.
+        // Z-buffered triangles remain unsupported until the depth path exists.
+        if (triangle.layout.hasZ)
             return RdpProcessResult::Unsupported;
         return fillTriangle(bus, state, triangle)
             ? RdpProcessResult::Processed : RdpProcessResult::Unsupported;
