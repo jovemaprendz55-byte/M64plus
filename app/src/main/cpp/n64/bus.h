@@ -150,6 +150,12 @@ public:
     std::uint32_t dpCommandsRemaining() const noexcept;
     bool spHalted() const noexcept { return (spStatus_ & kSpHalt) != 0U; }
     bool spBroke() const noexcept { return (spStatus_ & kSpBroke) != 0U; }
+    std::uint64_t spStatusWriteCount() const noexcept { return spStatusWriteCount_; }
+    std::uint64_t spPcWriteCount() const noexcept { return spPcWriteCount_; }
+    std::uint64_t spMemAddrWriteCount() const noexcept { return spMemAddrWriteCount_; }
+    std::uint64_t spReadLengthWriteCount() const noexcept { return spReadLengthWriteCount_; }
+    std::uint64_t spWriteLengthWriteCount() const noexcept { return spWriteLengthWriteCount_; }
+    std::uint32_t lastSpStatusCommand() const noexcept { return lastSpStatusCommand_; }
     std::uint32_t spProgramCounter() const noexcept { return spProgramCounter_; }
     void setSpProgramCounter(std::uint32_t pc) noexcept { spProgramCounter_ = pc & 0x0FFCU; }
     void signalSpBreak() noexcept {
@@ -198,6 +204,12 @@ private:
     std::uint32_t spWriteLength_ = 0;
     std::uint32_t spStatus_ = kSpHalt;
     std::uint32_t spProgramCounter_ = 0;
+    std::uint64_t spStatusWriteCount_ = 0;
+    std::uint64_t spPcWriteCount_ = 0;
+    std::uint64_t spMemAddrWriteCount_ = 0;
+    std::uint64_t spReadLengthWriteCount_ = 0;
+    std::uint64_t spWriteLengthWriteCount_ = 0;
+    std::uint32_t lastSpStatusCommand_ = 0;
     mutable std::uint32_t spSemaphore_ = 0;
     bool spDmaBusy_ = false;
     std::uint32_t dpStart_ = 0;
