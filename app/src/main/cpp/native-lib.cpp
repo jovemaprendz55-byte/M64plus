@@ -781,7 +781,34 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     const bool readable = machine->bus().read32(
             m64plus::n64::Bus::kSpImemBase + rspPc, instruction);
     std::ostringstream report;
-    report << "CPU PC=0x" << std::hex << machine->cpu().pc() << std::dec << "\\n";
+    const auto& cpu = machine->cpu();
+    report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
+           << " instrucoes=" << cpu.instructionsExecuted() << "\\n";
+    report << "CPU exception: present=" << (cpu.hasLastException() ? "true" : "false")
+           << " code=" << std::dec << static_cast<unsigned>(cpu.lastExceptionCode())
+           << " tlbRefill=" << (cpu.lastExceptionTlbRefill() ? "true" : "false")
+           << " halted=" << (cpu.haltedOnException() ? "true" : "false") << "\\n";
+    if (cpu.hasLastException()) {
+        report << "CPU exception detail: PC=0x" << std::hex << cpu.lastExceptionPc()
+               << " instruction=0x" << cpu.lastExceptionInstruction()
+               << " fetchAddress=0x" << cpu.lastExceptionPhysicalAddress()
+               << " Cause=0x" << cpu.lastExceptionCause()
+               << " EPC=0x" << cpu.lastExceptionEpc()
+               << " Status=0x" << cpu.lastExceptionStatus()
+               << " BadVAddr=0x" << cpu.lastExceptionBadVAddr() << std::dec << "\\n";
+    }
+    report << "CPU TLB: EntryHi=0x" << std::hex
+           << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
+           << " EntryLo0=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0)
+           << " EntryLo1=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1)
+           << " Context=0x" << cpu.cp0().read(m64plus::n64::Cp0::kContext)
+           << " Index=0x" << cpu.cp0().read(m64plus::n64::Cp0::kIndex)
+           << " Random=0x" << cpu.cp0().read(m64plus::n64::Cp0::kRandom) << std::dec << "\\n";
+    std::uint32_t cartridgeEntry = 0;
+    if (machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + 8U, cartridgeEntry)) {
+        report << "ROM entrypoint=0x" << std::hex << cartridgeEntry
+               << " physical=0x" << (cartridgeEntry & 0x1FFFFFFFU) << std::dec << "\\n";
+    }
     report << "RSP halted=" << (rsp.halted() ? "true" : "false")
            << " faulted=" << (rsp.faulted() ? "true" : "false")
            << " PC=0x" << std::hex << rspPc << std::dec
