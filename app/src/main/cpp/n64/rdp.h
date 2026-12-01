@@ -254,6 +254,9 @@ public:
 // are still 16.16; perspective division and tile sampling are later stages.
 class RdpTextureInterpolator final {
 public:
+    static std::array<std::int32_t, 2> perspectiveDivide(
+        std::int32_t s, std::int32_t t, std::int32_t w,
+        bool enabled) noexcept;
     static std::array<std::int32_t, 3> interpolateRaw(
         const RdpTriangleTextureCoefficients& texture, std::int64_t majorX,
         std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept;
