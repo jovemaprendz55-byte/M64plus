@@ -1174,15 +1174,17 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferSnapshot(
         return nullptr;
     }
 
+    // VI_STATUS.TYPE: 2 = RGBA5551 (16-bit), 3 = 32-bit.
+    // Values 0 and 1 are not valid framebuffer pixel formats.
     const std::uint32_t pixelType = viStatus & 0x03U;
-    if ((pixelType != 1U && pixelType != 2U) ||
+    if ((pixelType != 2U && pixelType != 3U) ||
         viWidth == 0U ||
         viWidth > m64plus::n64::RdpFramebuffer::kMaxWidth) {
         return nullptr;
     }
 
     constexpr std::uint16_t kSnapshotHeight = 240U;
-    const std::uint8_t pixelSize = pixelType == 1U ? 2U : 3U;
+    const std::uint8_t pixelSize = pixelType == 2U ? 2U : 3U;
     const m64plus::n64::RdpImageState displayImage{
         0U, pixelSize, static_cast<std::uint16_t>(viWidth),
         viOrigin & 0x00FFFFFFU
