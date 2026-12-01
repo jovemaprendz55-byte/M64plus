@@ -758,8 +758,10 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
 
     const std::int32_t shiftedS = shiftCoordinate(s, tile.shiftS);
     const std::int32_t shiftedT = shiftCoordinate(t, tile.shiftT);
-    const bool maxS = (shiftedS >> 3U) >= static_cast<std::int32_t>(size.sh);
-    const bool maxT = (shiftedT >> 3U) >= static_cast<std::int32_t>(size.th);
+    // Use mathematical floor for signed coordinates. Right-shifting a
+    // negative signed integer is implementation-defined in C++17.
+    const bool maxS = floorDivide(shiftedS, 8) >= static_cast<std::int32_t>(size.sh);
+    const bool maxT = floorDivide(shiftedT, 8) >= static_cast<std::int32_t>(size.th);
     RdpTextureCoordinate candidate{};
     const auto clampCoordinate = [](std::int32_t coordinate,
                                     bool clampEnabled, bool maximum,
@@ -770,7 +772,7 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
         fraction = static_cast<std::uint8_t>(
             static_cast<std::uint32_t>(coordinate) & 0x1FU);
         if (!clampEnabled) {
-            integer = coordinate >> 5U;
+            integer = static_cast<std::int32_t>(floorDivide(coordinate, 32));
             return;
         }
         if (maximum) {
@@ -780,7 +782,7 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
             integer = 0;
             fraction = 0U;
         } else {
-            integer = coordinate >> 5U;
+            integer = static_cast<std::int32_t>(floorDivide(coordinate, 32));
         }
     };
     clampCoordinate(shiftedS, tile.clampS, maxS, size.sl, size.sh,
