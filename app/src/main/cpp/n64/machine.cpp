@@ -113,10 +113,6 @@ std::size_t N64Machine::runCpuInstructions(std::size_t instructionBudget) noexce
         ++hostSteps;
         const std::uint64_t countBefore = cpu_.instructionsExecuted();
         if (!stepCpu()) break;
-        // In diagnostic mode, stop on the same host step that records an
-        // exception. Do not execute the exception vector until explicitly
-        // resumed by a future debugger control.
-        if (cpu_.haltedOnException()) break;
         if (cpu_.instructionsExecuted() != countBefore) ++executed;
     }
     return executed;
