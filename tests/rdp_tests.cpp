@@ -124,7 +124,7 @@ void testRdpTexturedPixelFeedsRgba16IntoCombiner() {
     state.otherModes.perspectiveTexture = true;
     state.lastTriangle.edge.tile = 1U;
     RdpTriangleTextureCoefficients triangleTexture{};
-    triangleTexture.stwFixed = {{0, 0, 0x00010000}};
+    triangleTexture.stwFixed = {{0, 0, 0x7FFF0000}};
     RdpCombinerColor triangleOutput{};
     require(evaluateRdpTexturedTrianglePixel(
                 state, triangleTexture, 0, 0, 0, 0, shade, triangleOutput),
