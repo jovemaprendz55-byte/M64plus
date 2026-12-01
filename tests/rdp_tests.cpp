@@ -5920,7 +5920,7 @@ void testFlatFillTriangleHonorsFractionalYBounds() {
         (0x2DULL << 56U) | (32ULL << 12U) | 32ULL,
         (0x08ULL << 56U) | (1ULL << 55U) |
             (1ULL << 32U) | (9ULL << 16U) | 17ULL,
-        (2ULL * 65536ULL) << 32U,
+        (4ULL * 65536ULL) << 32U,
         (2ULL * 65536ULL) << 32U,
         (4ULL * 65536ULL) << 32U
     };
