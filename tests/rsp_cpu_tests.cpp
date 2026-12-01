@@ -1273,6 +1273,24 @@ void testVectorAbsolute() {
     require(!rsp.faulted(), "VABS is a supported instruction");
 }
 
+void testVectorZero() {
+    Bus bus;
+    RspCpu rsp;
+    for (unsigned lane = 0; lane < 8U; ++lane) {
+        rsp.setVectorLane(3, lane, static_cast<std::uint16_t>(0x1000U + lane));
+        rsp.setVectorLane(5, lane, static_cast<std::uint16_t>(0x2000U + lane));
+    }
+    put(bus, 0U, vType(0, 3, 0, 5, 0x12U)); // VZERO vd=v5.
+    put(bus, 4U, vType(0, 0, 0, 6, 0x1DU)); // VSAR ACC_LO -> v6.
+    require(rsp.step(bus), "VZERO executes without fault");
+    for (unsigned lane = 0; lane < 8U; ++lane)
+        require(rsp.vectorLane(5, lane) == 0U, "VZERO clears every destination lane");
+    require(rsp.step(bus), "VSAR reads VZERO accumulator low slice");
+    for (unsigned lane = 0; lane < 8U; ++lane)
+        require(rsp.vectorLane(6, lane) == 0U, "VZERO clears ACC_LO");
+    require(!rsp.faulted(), "VZERO remains a supported vector instruction");
+}
+
 void testVectorReciprocalAndDivideLatch() {
     Bus bus;
     RspCpu rsp;
@@ -1431,6 +1449,7 @@ int main() {
     testHalfPackedVectorTransfers();
     testFourthPackedVectorLoad();
     testFourthPackedVectorStore();
+    testVectorZero();
     testVectorReciprocalAndDivideLatch();
     testReciprocalNumericBoundaries();
     testCop2VectorAndControlMoves();
