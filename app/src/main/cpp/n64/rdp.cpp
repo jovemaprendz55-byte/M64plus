@@ -125,10 +125,6 @@ bool rasterizeTextureRectangleRgba16(Bus& bus, const RdpSyncState& state,
     if (tileSize.sh < tileSize.sl || tileSize.th < tileSize.tl) return false;
     const std::int32_t sourceS = rectangle.s / 32;
     const std::int32_t sourceT = rectangle.t / 32;
-    const std::int32_t maxS = static_cast<std::int32_t>(
-        (tileSize.sh - tileSize.sl) / 4U);
-    const std::int32_t maxT = static_cast<std::int32_t>(
-        (tileSize.th - tileSize.tl) / 4U);
     // Clamp coordinates to the SET_TILE_SIZE rectangle instead of
     // rejecting a rectangle whose sampling coordinates cross its edges.
 
