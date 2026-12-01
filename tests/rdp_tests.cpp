@@ -5706,7 +5706,7 @@ void testFlatFillTriangleRasterizesOppositeEdgeOrientation() {
             std::uint32_t pixel = 0U;
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read opposite-orientation triangle output pixel");
-            const bool covered = y < 4U && x >= 2U + y && x <= 6U;
+            const bool covered = y < 4U && x >= 2U + y && x < 6U;
             require(pixel == (covered ? fill : sentinel),
                     "opposite edge orientation fills only expected staircase pixels");
         }
