@@ -1743,6 +1743,12 @@ void testRdpTexturePerspectiveDivide() {
     require(noPerspective == std::array<std::int32_t, 2>{{0x1F000, 0x18001}},
             "disabled perspective preserves signed 16-bit S and T in 17-bit output");
 
+    const auto positiveOverflow = RdpTextureInterpolator::perspectiveDivide(
+        0x7FFF, 0x7FFF, 0x4000, true);
+    require((positiveOverflow[0] & 0x60000) == 0x40000 &&
+            (positiveOverflow[1] & 0x60000) == 0x40000,
+            "positive overflow direction is selected from the rescaled product");
+
     const auto negativeW = RdpTextureInterpolator::perspectiveDivide(
         0x1000, 0x2000, 0x8000, true);
     require((negativeW[0] & 0x60000) == 0x40000 &&
