@@ -1170,17 +1170,19 @@ std::array<std::int32_t, 2> RdpTextureInterpolator::perspectiveDivide(
 
     const auto coordinateFlags = [negativeW](std::uint32_t outside,
                                               std::uint32_t outsideMask,
-                                              std::int32_t product) noexcept {
+                                              std::int32_t scaledProduct) noexcept {
         std::uint32_t flags = 0U;
         if (outside != outsideMask && outside != 0U) {
-            flags = (static_cast<std::uint32_t>(product) & (1U << 29U)) == 0U
+            flags = (static_cast<std::uint32_t>(scaledProduct) & (1U << 29U)) == 0U
                 ? (2U << 17U) : (1U << 17U);
         }
         if (negativeW) flags |= (2U << 17U);
         return flags;
     };
-    const std::uint32_t sFlags = coordinateFlags(sOutside, mask, sProduct);
-    const std::uint32_t tFlags = coordinateFlags(tOutside, mask, tProduct);
+    // The RDP tests the sign of the rescaled product when choosing the
+    // overflow/underflow flag, not the unshifted S/T reciprocal product.
+    const std::uint32_t sFlags = coordinateFlags(sOutside, mask, scaledS);
+    const std::uint32_t tFlags = coordinateFlags(tOutside, mask, scaledT);
     return {{static_cast<std::int32_t>(
                  (static_cast<std::uint32_t>(scaledS) & 0x1FFFFU) | sFlags),
              static_cast<std::int32_t>(
