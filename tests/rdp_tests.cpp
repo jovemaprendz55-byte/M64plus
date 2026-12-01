@@ -5999,7 +5999,7 @@ void testFlatFillTriangleClipsNegativeYToScissorTop() {
                 std::cerr << "negative-Y mismatch: x=" << x << " y=" << y
                           << " actual=0x" << std::hex << pixel
                           << " expected=0x" << (covered ? fill : sentinel)
-                          << std::dec << '\\n';
+                          << std::dec << '\n';
                 require(false,
                         "negative-Y triangle clips at scissor top without shifting visible scanlines");
             }
