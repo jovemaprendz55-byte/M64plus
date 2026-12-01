@@ -729,6 +729,68 @@ bool loadTlutEntries(Bus& bus, RdpSyncState& state,
 }
 } // namespace
 
+bool transformRdpTextureCoordinates(const RdpSyncState& state,
+                                     std::uint8_t tileIndex,
+                                     std::int32_t s, std::int32_t t,
+                                     RdpTextureCoordinate& output) noexcept {
+    if (tileIndex >= state.tiles.size() || !state.hasTile[tileIndex] ||
+        !state.hasTileSize[tileIndex]) return false;
+    const RdpTileState& tile = state.tiles[tileIndex];
+    const RdpTileSizeState& size = state.tileSizes[tileIndex];
+    if (size.sh < size.sl || size.th < size.tl) return false;
+
+    const auto signExtend16 = [](std::uint32_t value) noexcept {
+        const std::uint32_t bits = value & 0xFFFFU;
+        return (bits & 0x8000U) != 0U
+            ? static_cast<std::int32_t>(bits) - 0x10000
+            : static_cast<std::int32_t>(bits);
+    };
+    const auto shiftCoordinate = [&signExtend16](std::int32_t value,
+                                                  std::uint8_t shift) noexcept {
+        const std::int32_t signedValue = signExtend16(
+            static_cast<std::uint32_t>(value));
+        if (shift < 11U) return signedValue >> shift;
+        const std::uint32_t shifted =
+            static_cast<std::uint32_t>(static_cast<std::int64_t>(signedValue) *
+                (std::int64_t{1} << (16U - shift)));
+        return signExtend16(shifted);
+    };
+
+    const std::int32_t shiftedS = shiftCoordinate(s, tile.shiftS);
+    const std::int32_t shiftedT = shiftCoordinate(t, tile.shiftT);
+    const bool maxS = (shiftedS >> 3U) >= static_cast<std::int32_t>(size.sh);
+    const bool maxT = (shiftedT >> 3U) >= static_cast<std::int32_t>(size.th);
+    RdpTextureCoordinate candidate{};
+    const auto clampCoordinate = [](std::int32_t coordinate,
+                                    bool clampEnabled, bool maximum,
+                                    std::uint16_t lower,
+                                    std::uint16_t upper,
+                                    std::int32_t& integer,
+                                    std::uint8_t& fraction) noexcept {
+        fraction = static_cast<std::uint8_t>(
+            static_cast<std::uint32_t>(coordinate) & 0x1FU);
+        if (!clampEnabled) {
+            integer = coordinate >> 5U;
+            return;
+        }
+        if (maximum) {
+            integer = static_cast<std::int32_t>((upper - lower) >> 2U);
+            fraction = 0U;
+        } else if ((static_cast<std::uint32_t>(coordinate) & 0x10000U) != 0U) {
+            integer = 0;
+            fraction = 0U;
+        } else {
+            integer = coordinate >> 5U;
+        }
+    };
+    clampCoordinate(shiftedS, tile.clampS, maxS, size.sl, size.sh,
+                    candidate.s, candidate.sFraction);
+    clampCoordinate(shiftedT, tile.clampT, maxT, size.tl, size.th,
+                    candidate.t, candidate.tFraction);
+    output = candidate;
+    return true;
+}
+
 bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
                              std::int32_t s, std::int32_t t,
                              std::uint16_t& texel) noexcept {
