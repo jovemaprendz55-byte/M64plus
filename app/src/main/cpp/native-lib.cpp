@@ -1161,16 +1161,36 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferSnapshot(
             static_cast<std::uintptr_t>(handle));
     if (machine == nullptr) return nullptr;
 
-    constexpr std::uint16_t kSnapshotHeight = 240U;
-    const auto& image = machine->rdp().colorImage;
-    if (!machine->rdp().hasColorImage || image.width == 0U ||
-        image.width > m64plus::n64::RdpFramebuffer::kMaxWidth) {
+    // The RDP writes color data into RDRAM; the VI selects and scans out
+    // the active display image. Read the VI registers rather than assuming
+    // the RDP's most recently selected color image is the visible surface.
+    std::uint32_t viStatus = 0;
+    std::uint32_t viOrigin = 0;
+    std::uint32_t viWidth = 0;
+    auto& bus = machine->bus();
+    if (!bus.read32(m64plus::n64::Bus::kViStatus, viStatus) ||
+        !bus.read32(m64plus::n64::Bus::kViOrigin, viOrigin) ||
+        !bus.read32(m64plus::n64::Bus::kViWidth, viWidth)) {
         return nullptr;
     }
 
+    const std::uint32_t pixelType = viStatus & 0x03U;
+    if ((pixelType != 1U && pixelType != 2U) ||
+        viWidth == 0U ||
+        viWidth > m64plus::n64::RdpFramebuffer::kMaxWidth) {
+        return nullptr;
+    }
+
+    constexpr std::uint16_t kSnapshotHeight = 240U;
+    const std::uint8_t pixelSize = pixelType == 1U ? 2U : 3U;
+    const m64plus::n64::RdpImageState displayImage{
+        0U, pixelSize, static_cast<std::uint16_t>(viWidth),
+        viOrigin & 0x00FFFFFFU
+    };
+
     std::vector<std::uint32_t> pixels;
     if (!m64plus::n64::RdpFramebuffer::copyToArgb8888(
-                machine->bus().rdram(), image, kSnapshotHeight, pixels)) {
+                bus.rdram(), displayImage, kSnapshotHeight, pixels)) {
         return nullptr;
     }
 
@@ -1182,7 +1202,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferSnapshot(
     if (result == nullptr) return nullptr;
 
     const jint dimensions[2] = {
-        static_cast<jint>(image.width),
+        static_cast<jint>(displayImage.width),
         static_cast<jint>(kSnapshotHeight)
     };
     env->SetIntArrayRegion(result, 0, 2, dimensions);
