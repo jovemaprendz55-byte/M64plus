@@ -1168,18 +1168,6 @@ std::array<std::int32_t, 2> RdpTextureInterpolator::perspectiveDivide(
         ? (tProduct >> (13U - shift))
         : static_cast<std::int32_t>(static_cast<std::uint32_t>(tProduct) << 1U);
 
-    const auto overflowFlags = [negativeW](std::uint32_t outside,
-                                            std::int32_t product) noexcept {
-        std::uint32_t flags = 0U;
-        if (outside != 0U && outside !=
-            (((1U << 30U) - 1U) & 0U - 0U)) {
-            // The caller supplies the shift-specific mask separately below.
-        }
-        (void)product;
-        (void)negativeW;
-        return flags;
-    };
-    (void)overflowFlags;
     const auto coordinateFlags = [negativeW](std::uint32_t outside,
                                               std::uint32_t outsideMask,
                                               std::int32_t product) noexcept {
