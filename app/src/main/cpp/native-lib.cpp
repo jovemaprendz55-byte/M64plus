@@ -878,6 +878,12 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     };
     const auto& rsp = machine->rsp();
     const auto& cpu = machine->cpu();
+    out << "SP write trace: STATUS count=" << std::dec << bus.spStatusWriteCount()
+        << " lastCommand=0x" << std::hex << std::setw(8) << bus.lastSpStatusCommand()
+        << " | SP_PC count=" << std::dec << bus.spPcWriteCount()
+        << " | MEM_ADDR count=" << bus.spMemAddrWriteCount()
+        << " | READ_LENGTH count=" << bus.spReadLengthWriteCount()
+        << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "\\n";
     out << "Estado MMIO no momento da parada:"
         << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
