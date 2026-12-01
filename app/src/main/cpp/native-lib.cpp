@@ -853,7 +853,14 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " Index=0x" << tlbOperation.index
                    << " TargetIndex=0x" << tlbOperation.targetIndex
                    << " Random=0x" << tlbOperation.random
-                   << " PageMask=0x" << tlbOperation.pageMask;
+                   << " PageMask=0x" << tlbOperation.pageMask
+                   << " Entry3Occupied=" << std::dec << tlbOperation.entry3Occupied
+                   << " Entry3VPN2=0x" << std::hex << tlbOperation.entry3Vpn2
+                   << " Entry3PageMask=0x" << tlbOperation.entry3PageMask
+                   << " Entry3PFN0=0x" << tlbOperation.entry3EvenPfn
+                   << " Entry3PFN1=0x" << tlbOperation.entry3OddPfn
+                   << " Entry3V0=" << std::dec << tlbOperation.entry3EvenValid
+                   << " Entry3V1=" << tlbOperation.entry3OddValid;
         }
         report << std::dec << "\\nCPU CP0 write history (oldest to newest):";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
