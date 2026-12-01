@@ -903,7 +903,27 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " readback=0x" << std::setw(8) << write.observedWord;
     }
     if (spStoreCount == 0) out << "CPU SP store history: none captured";
-    out << "\nEstado MMIO no momento da parada:"
+    std::vector<m64plus::n64::InstructionSnapshot> recentInstructions;
+    recentInstructions.reserve(m64plus::n64::MipsCpu::kInstructionHistoryCount);
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readInstruction(i, instruction)) break;
+        recentInstructions.push_back(instruction);
+    }
+    out << "\\nCPU recent instruction trace (oldest to newest):";
+    const std::size_t firstRecent = recentInstructions.size() > 16U
+            ? recentInstructions.size() - 16U : 0U;
+    if (recentInstructions.empty()) out << " none captured";
+    for (std::size_t i = firstRecent; i < recentInstructions.size(); ++i) {
+        const auto& instruction = recentInstructions[i];
+        out << "\\n  PC=0x" << std::hex << std::setw(16) << instruction.pc
+            << " instr=0x" << std::setw(8) << instruction.instruction
+            << " t0=0x" << std::setw(16) << instruction.t0
+            << " t1=0x" << std::setw(16) << instruction.t1
+            << " a0=0x" << std::setw(16) << instruction.a0
+            << " ra=0x" << std::setw(16) << instruction.ra;
+    }
+    out << "\\nEstado MMIO no momento da parada:"
         << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
         << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
