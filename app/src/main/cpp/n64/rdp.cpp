@@ -256,8 +256,8 @@ std::array<std::uint8_t, 4> interpolateShadeImpl(
 
 bool fillTriangle(Bus& bus, const RdpSyncState& state,
                   const RdpTriangleCommand& triangle) noexcept {
-    // First shaded rasterizer slice: shade-only triangles through the
-    // combiner in one/two-cycle mode, plus the existing flat fill path.
+    // Shade-only triangles and flat-fill triangles use the same per-sample
+    // coverage mask. Texture and Z coefficient blocks remain unsupported.
     if (triangle.layout.hasTexture || triangle.layout.hasZ ||
         !state.hasColorImage || !state.hasOtherModes || !state.hasScissor)
         return false;
@@ -283,52 +283,47 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
     const std::int32_t scissorBottom = static_cast<std::int32_t>(state.scissor.yl) >> 2U;
     if (scissorRight <= scissorLeft || scissorBottom <= scissorTop) return false;
 
-    const std::int32_t startLine = std::max(static_cast<std::int32_t>(floorDivide(yh, 4)), scissorTop);
-    const std::int32_t endLine = std::min(static_cast<std::int32_t>(floorDivide(static_cast<std::int64_t>(yl) - 1, 4)), scissorBottom - 1);
+    const std::int32_t startLine = std::max(
+        static_cast<std::int32_t>(floorDivide(yh, 4)), scissorTop);
+    const std::int32_t endLine = std::min(
+        static_cast<std::int32_t>(floorDivide(static_cast<std::int64_t>(yl) - 1, 4)),
+        scissorBottom - 1);
     if (endLine < startLine) return false;
+
     const std::int32_t width = static_cast<std::int32_t>(image.width);
     const std::int32_t maxX = std::min(scissorRight - 1, width - 1);
+    const std::int32_t leftS3 = std::max(scissorLeft, 0) * 8;
+    const std::int32_t rightS3 = (maxX + 1) * 8;
     const std::uint32_t bytesPerPixel = image.size == 2U ? 2U : 4U;
     const std::uint64_t memorySize = bus.rdram().size();
-    const bool flip = !edge.leftMajor;
+    const std::int32_t yBase = static_cast<std::int32_t>(floorDivide(yh, 4));
 
-    const auto spanForLine = [&](std::int32_t line, std::int32_t& left,
-                                 std::int32_t& right) noexcept {
+    const auto rowCoverage = [&](std::int32_t line,
+                                 std::array<std::int32_t, 4>& left,
+                                 std::array<std::int32_t, 4>& right) noexcept {
         if (state.scissor.fieldEnable &&
             (line & 1) != static_cast<std::int32_t>(state.scissor.oddLine))
             return false;
-        left = INT32_MAX;
-        right = INT32_MIN;
-        for (std::int32_t sub = 0; sub < 4; ++sub) {
-            const std::int32_t y = line * 4 + sub;
-            if (y < yh || y >= yl) continue;
-            // Edge setup evaluates the major edge from the Y coordinate
-            // rounded down to a pixel row. DO_OFFSET advances that origin by
-            // three subpixel steps along dXh/dY before per-subscanline motion.
-            const std::int64_t major = RdpCoverage::majorEdgeX(edge, y);
-            const std::int64_t minor = RdpCoverage::minorEdgeX(edge, y);
-            const std::int32_t majorPixel = RdpCoverage::clampEdgePixel(
-                floorDivide(major, 65536));
-            const std::int32_t minorPixel = RdpCoverage::clampEdgePixel(
-                floorDivide(minor, 65536));
-            const std::int32_t candidateLeft = flip ? majorPixel : minorPixel;
-            const std::int32_t candidateRight = flip ? minorPixel : majorPixel;
-            if (candidateLeft > candidateRight) continue;
-            left = std::min(left, candidateLeft);
-            right = std::max(right, candidateRight);
-        }
-        left = std::max(std::max(left, scissorLeft), 0);
-        right = std::min(right, maxX);
-        return left <= right;
+        return RdpCoverage::computeTriangleRowEdges(
+            edge, line, leftS3, rightS3, left, right);
     };
 
-    // Validate every destination before the first write. This mirrors the
-    // rectangle path's all-or-nothing behavior for framebuffer bounds errors.
+    // Validate only pixels with at least one covered sample before writing.
+    std::array<std::int32_t, 4> leftEdges{};
+    std::array<std::int32_t, 4> rightEdges{};
     for (std::int32_t y = startLine; y <= endLine; ++y) {
-        std::int32_t left = 0;
-        std::int32_t right = -1;
-        if (!spanForLine(y, left, right)) continue;
-        for (std::int32_t x = left; x <= right; ++x) {
+        if (!rowCoverage(y, leftEdges, rightEdges)) continue;
+        const std::int32_t firstX = std::max(
+            0, static_cast<std::int32_t>(floorDivide(
+                *std::min_element(leftEdges.begin(), leftEdges.end()), 8)));
+        const std::int32_t lastX = std::min(
+            maxX, static_cast<std::int32_t>(floorDivide(
+                static_cast<std::int64_t>(*std::max_element(
+                    rightEdges.begin(), rightEdges.end())) + 7, 8)));
+        for (std::int32_t x = firstX; x <= lastX; ++x) {
+            const std::uint8_t mask =
+                RdpCoverage::computeMask(leftEdges, rightEdges, x);
+            if (mask == 0U) continue;
             const std::uint64_t pixel =
                 static_cast<std::uint64_t>(y) * image.width +
                 static_cast<std::uint32_t>(x);
@@ -337,11 +332,22 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
             if (address + bytesPerPixel > memorySize) return false;
         }
     }
+
     for (std::int32_t y = startLine; y <= endLine; ++y) {
-        std::int32_t left = 0;
-        std::int32_t right = -1;
-        if (!spanForLine(y, left, right)) continue;
-        for (std::int32_t x = left; x <= right; ++x) {
+        if (!rowCoverage(y, leftEdges, rightEdges)) continue;
+        const std::int32_t firstX = std::max(
+            0, static_cast<std::int32_t>(floorDivide(
+                *std::min_element(leftEdges.begin(), leftEdges.end()), 8)));
+        const std::int32_t lastX = std::min(
+            maxX, static_cast<std::int32_t>(floorDivide(
+                static_cast<std::int64_t>(*std::max_element(
+                    rightEdges.begin(), rightEdges.end())) + 7, 8)));
+        for (std::int32_t x = firstX; x <= lastX; ++x) {
+            const std::uint8_t mask =
+                RdpCoverage::computeMask(leftEdges, rightEdges, x);
+            if (mask == 0U) continue;
+
+            const RdpCoverageInfo coverage = RdpCoverage::decodeMask(mask);
             const std::uint64_t pixel =
                 static_cast<std::uint64_t>(y) * image.width +
                 static_cast<std::uint32_t>(x);
@@ -349,17 +355,20 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
                 static_cast<std::uint64_t>(image.address) + pixel * bytesPerPixel);
             std::uint32_t rgba = state.fillColor;
             if (shaded) {
-                const std::int32_t subY = y * 4;
-                const std::int64_t majorX = RdpCoverage::majorEdgeX(edge, subY);
+                const std::int64_t majorX =
+                    RdpCoverage::majorEdgeX(edge, y * 4);
                 RdpCombinerColor shadedColor{};
-                if (!evaluateRdpTriangleShadePixel(
-                        state, triangle, majorX, y,
-                        static_cast<std::int32_t>(floorDivide(yh, 4)),
-                        x, shadedColor)) return false;
-                rgba = (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[0])) << 24U) |
-                       (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[1])) << 16U) |
-                       (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[2])) << 8U) |
-                       static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[3]));
+                if (!evaluateRdpTriangleShadePixelCovered(
+                        state, triangle, majorX, y, yBase, x,
+                        coverage, shadedColor)) return false;
+                rgba = (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(shadedColor.channel[0])) << 24U) |
+                       (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(shadedColor.channel[1])) << 16U) |
+                       (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(shadedColor.channel[2])) << 8U) |
+                       static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(shadedColor.channel[3]));
             }
             if (bytesPerPixel == 2U) {
                 const std::uint16_t value = shaded
