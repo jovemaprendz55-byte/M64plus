@@ -5946,7 +5946,7 @@ void testFlatFillTriangleHonorsFractionalYBounds() {
                 std::cerr << "fractional-Y mismatch: x=" << x << " y=" << y
                           << " actual=0x" << std::hex << pixel
                           << " expected=0x" << (covered ? fill : sentinel)
-                          << std::dec << '\\n';
+                          << std::dec << '\n';
                 require(false,
                         "fractional triangle Y bounds include intersected scanlines only");
             }
