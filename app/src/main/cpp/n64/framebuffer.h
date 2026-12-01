@@ -24,6 +24,13 @@ public:
                                const RdpImageState& image,
                                std::uint16_t height,
                                std::vector<std::uint32_t>& output);
+
+    // Resolves the active VI scanout format/origin/width and converts exactly
+    // that memory window. VI_STATUS.TYPE 2 selects RGBA5551; type 3 selects RGBA8888.
+    static bool copyViToArgb8888(const Rdram& rdram, std::uint32_t viStatus,
+                                 std::uint32_t viOrigin, std::uint32_t viWidth,
+                                 std::uint16_t height,
+                                 std::vector<std::uint32_t>& output);
 };
 
 } // namespace m64plus::n64
