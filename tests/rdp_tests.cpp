@@ -56,6 +56,25 @@ void testRdpRgba16TextureSampler() {
             "RGBA16 sampler rejects unsupported masked addressing");
 }
 
+
+void testRdpRgba16TexelDecode() {
+    using namespace m64plus::n64;
+    RdpCombinerColor color{};
+    require(decodeRdpRgba16Texel(0xF801U, color),
+            "RGBA16 decoder accepts a packed texel");
+    require(color.channel == std::array<std::uint16_t, 4>{{255U, 0U, 0U, 255U}},
+            "RGBA5551 expands full red and opaque alpha");
+    require(decodeRdpRgba16Texel(0x07C0U, color) &&
+            color.channel == std::array<std::uint16_t, 4>{{0U, 255U, 0U, 0U}},
+            "RGBA5551 expands full green and transparent alpha");
+    require(decodeRdpRgba16Texel(0xFFFFU, color) &&
+            color.channel == std::array<std::uint16_t, 4>{{255U, 255U, 255U, 255U}},
+            "RGBA5551 expands white and opaque alpha");
+    require(decodeRdpRgba16Texel(0x0000U, color) &&
+            color.channel == std::array<std::uint16_t, 4>{{0U, 0U, 0U, 0U}},
+            "RGBA5551 expands black and transparent alpha");
+}
+
 void testSingleWordCommands() {
     for (std::uint8_t opcode = 0; opcode < 64U; ++opcode) {
         if ((opcode >= 0x08U && opcode <= 0x0FU) ||
@@ -8010,6 +8029,7 @@ int main() {
     testRdpConvertAndKeyStateCommands();
     testRdpPrimitiveDepthCommand();
     testRdpRgba16TextureSampler();
+        testRdpRgba16TexelDecode();
     testRdpTextureRawInterpolation();
     testRdpTextureTriangleRowStartAdjustment();
     testRdpTextureMemory();
