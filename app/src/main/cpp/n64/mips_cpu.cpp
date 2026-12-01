@@ -1134,14 +1134,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
         if (stored) {
             const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
-            // Trace the PTE pair selected by the latest fault at 0x7F0B37C0.
-            // Its refill handler resolves the entry at physical 0x5E180.
-            // Keep the ring focused here so initialization stores elsewhere
-            // cannot evict the writes that explain this invalid mapping.
+            // Keep the existing suspect-PTE trace and also capture CPU stores
+            // to SP task registers. These writes identify whether cartridge
+            // code ever starts an RSP task and retain the exact CPU PC/opcode.
             constexpr std::uint32_t kSuspectPteStart = 0x0005E180U;
             constexpr std::uint32_t kSuspectPteEnd = 0x0005E188U;
-            if (storeAddress < kSuspectPteEnd &&
-                writeEnd > kSuspectPteStart) {
+            const bool writesSuspectPte = storeAddress < kSuspectPteEnd &&
+                    writeEnd > kSuspectPteStart;
+            const bool writesSpRegister =
+                    (storeAddress >= Bus::kSpMemAddr &&
+                     storeAddress <= Bus::kSpDmaBusy) ||
+                    storeAddress == Bus::kSpPc;
+            if (writesSuspectPte || writesSpRegister) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
