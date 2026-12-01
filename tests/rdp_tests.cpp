@@ -1597,6 +1597,20 @@ void testRdpPrimitiveDepthCommand() {
 }
 
 
+void testRdpTextureRawInterpolation() {
+    using namespace m64plus::n64;
+    RdpTriangleTextureCoefficients texture{};
+    texture.stwFixed = {{10 * 65536 + 0x8000, -2 * 65536 + 0x4000, 1 * 65536}};
+    texture.dstwDxFixed = {{2 * 65536, 1 * 65536, 0}};
+    texture.dstwDeFixed = {{1 * 65536, -1 * 65536, 0}};
+    const auto value = RdpTextureInterpolator::interpolateRaw(
+        texture, 2LL * 65536LL, 2, 0, 4);
+    require(value[0] == 16 * 65536 + 0x8000 &&
+            value[1] == -1 * 65536 + 0x4000 &&
+            value[2] == 1 * 65536,
+            "raw S/T/W interpolation advances by dE per row and dX per pixel");
+}
+
 void testRdpTextureMemory() {
     using namespace m64plus::n64;
     RdpTextureMemory tmem{};
@@ -7886,6 +7900,7 @@ int main() {
     testRdpColorAndDepthStateCommands();
     testRdpConvertAndKeyStateCommands();
     testRdpPrimitiveDepthCommand();
+    testRdpTextureRawInterpolation();
     testRdpTextureMemory();
     testRdpTextureLoadCommandFields();
     testLoadTileUpdatesTileSizeAndSetTileSizeOverrides();
