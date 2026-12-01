@@ -481,6 +481,11 @@ struct RdpSyncState final {
     std::array<RdpCombineCycle, 2> combine{};
 };
 
+// Samples the currently supported RGBA16/clamp subset from TMEM. S/T are integer texel coordinates.
+bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
+                             std::int32_t s, std::int32_t t,
+                             std::uint16_t& texel) noexcept;
+
 // Builds combiner constants from decoded RDP synchronization state. Dynamic
 // sources (texture, shade, noise and LOD) remain zero until their producers exist.
 RdpCombinerInputs makeRdpCombinerInputs(const RdpSyncState& state) noexcept;
