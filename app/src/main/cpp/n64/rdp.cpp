@@ -241,13 +241,25 @@ std::array<std::uint8_t, 4> interpolateShadeImpl(
 
 bool fillTriangle(Bus& bus, const RdpSyncState& state,
                   const RdpTriangleCommand& triangle) noexcept {
-    // Shade-only triangles and flat-fill triangles use the same per-sample
-    // coverage mask. Texture and Z coefficient blocks remain unsupported.
-    if (triangle.layout.hasTexture || triangle.layout.hasZ ||
+    // The first textured-triangle rasterizer slice supports RGBA16 TMEM
+    // sampling, perspective coordinates in range, and no depth block.
+    if (triangle.layout.hasZ ||
         !state.hasColorImage || !state.hasOtherModes || !state.hasScissor)
         return false;
     const bool shaded = triangle.layout.hasShade;
-    if (shaded) {
+    const bool textured = triangle.layout.hasTexture;
+    if (textured) {
+        if (!state.hasCombine || state.otherModes.cycleType > 1U ||
+            triangle.edge.tile >= state.tiles.size() ||
+            !state.hasTile[triangle.edge.tile] ||
+            !state.hasTileSize[triangle.edge.tile] ||
+            state.tiles[triangle.edge.tile].format != 0U ||
+            state.tiles[triangle.edge.tile].size != 2U ||
+            state.tiles[triangle.edge.tile].shiftS != 0U ||
+            state.tiles[triangle.edge.tile].shiftT != 0U ||
+            !state.otherModes.perspectiveTexture)
+            return false;
+    } else if (shaded) {
         if (!state.hasCombine || state.otherModes.cycleType > 1U) return false;
     } else if (!state.hasFillColor ||
                (state.otherModes.cycleType != 2U &&
@@ -339,13 +351,25 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
             const std::uint32_t address = static_cast<std::uint32_t>(
                 static_cast<std::uint64_t>(image.address) + pixel * bytesPerPixel);
             std::uint32_t rgba = state.fillColor;
-            if (shaded) {
-                const std::int64_t majorX =
-                    RdpCoverage::majorEdgeX(edge, y * 4);
-                RdpCombinerColor shadedColor{};
-                if (!evaluateRdpTriangleShadePixelCovered(
-                        state, triangle, majorX, y, yBase, x,
-                        coverage, shadedColor)) return false;
+            const std::int64_t majorX = RdpCoverage::majorEdgeX(edge, y * 4);
+            RdpCombinerColor shadedColor{};
+            if (shaded && !evaluateRdpTriangleShadePixelCovered(
+                    state, triangle, majorX, y, yBase, x,
+                    coverage, shadedColor)) return false;
+            if (textured) {
+                RdpCombinerColor texturedColor{};
+                if (!evaluateRdpTexturedTrianglePixel(
+                        state, triangle.texture, majorX, y, yBase, x,
+                        shadedColor, texturedColor)) return false;
+                rgba = (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(texturedColor.channel[0])) << 24U) |
+                       (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(texturedColor.channel[1])) << 16U) |
+                       (static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(texturedColor.channel[2])) << 8U) |
+                       static_cast<std::uint32_t>(
+                            RdpCombinerMath::clamp9(texturedColor.channel[3]));
+            } else if (shaded) {
                 rgba = (static_cast<std::uint32_t>(
                             RdpCombinerMath::clamp9(shadedColor.channel[0])) << 24U) |
                        (static_cast<std::uint32_t>(
@@ -355,8 +379,9 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
                        static_cast<std::uint32_t>(
                             RdpCombinerMath::clamp9(shadedColor.channel[3]));
             }
+            const bool convertedColor = shaded || textured;
             if (bytesPerPixel == 2U) {
-                const std::uint16_t value = shaded
+                const std::uint16_t value = convertedColor
                     ? static_cast<std::uint16_t>(
                         ((rgba >> 27U) & 0x1FU) << 11U |
                         ((rgba >> 19U) & 0x1FU) << 6U |
