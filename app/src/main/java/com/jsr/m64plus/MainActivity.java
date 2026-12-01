@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     private static native String nativeGetDiagnosticLog(long handle);
+    private static native String nativeMachineBusDiagnostics(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
@@ -114,7 +115,8 @@ public final class MainActivity extends Activity {
         String report = "M64plus Android diagnostic\\n" +
                 "ROM iniciada: " + cartridgeBooted + "\\n" +
                 "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\\n" +
-                (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic);
+                (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic) + "\n\n" +
+                (nativeMachineHandle == 0L ? "" : nativeMachineBusDiagnostics(nativeMachineHandle));
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText("M64plus logs", report));
