@@ -1071,6 +1071,29 @@ bool RdpCoverage::computeTriangleRowEdges(
     return any;
 }
 
+std::array<std::int32_t, 3> RdpTextureInterpolator::interpolateRaw(
+    const RdpTriangleTextureCoefficients& texture, std::int64_t majorX,
+    std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept {
+    const std::int64_t baseX = floorDivide(majorX, 65536);
+    const auto wrap32 = [](std::uint32_t bits) noexcept {
+        if (bits <= 0x7FFFFFFFU) return static_cast<std::int32_t>(bits);
+        return -1 - static_cast<std::int32_t>(0xFFFFFFFFU - bits);
+    };
+    std::array<std::int32_t, 3> result{};
+    for (std::size_t component = 0; component < result.size(); ++component) {
+        const std::int32_t scan = wrap32(
+            static_cast<std::uint32_t>(texture.stwFixed[component]) +
+            static_cast<std::uint32_t>(texture.dstwDeFixed[component]) *
+                static_cast<std::uint32_t>(static_cast<std::int64_t>(y) - yBase));
+        const std::int32_t dx = texture.dstwDxFixed[component] & ~0x1F;
+        result[component] = wrap32(
+            static_cast<std::uint32_t>(scan) +
+            static_cast<std::uint32_t>(dx) *
+                static_cast<std::uint32_t>(static_cast<std::int64_t>(x) - baseX));
+    }
+    return result;
+}
+
 std::array<std::uint8_t, 4> RdpShadeInterpolator::interpolate(
     const RdpTriangleShadeCoefficients& shade, std::int64_t majorX,
     std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept {
@@ -1311,6 +1334,23 @@ bool RdpCommandDecoder::decodeTriangleCommand(
         copyGroup(candidate.texture.dstwDy, candidate.textureCoefficients, 15U);
         copyGroup(candidate.texture.dstwDeFraction, candidate.textureCoefficients, 18U);
         copyGroup(candidate.texture.dstwDyFraction, candidate.textureCoefficients, 21U);
+        const auto fixedPoint = [](std::int32_t integer, std::uint16_t fraction) noexcept {
+            return integer * 65536 + static_cast<std::int32_t>(fraction);
+        };
+        for (std::size_t i = 0; i < 3U; ++i) {
+            candidate.texture.stwFixed[i] = fixedPoint(
+                candidate.texture.stw[i],
+                static_cast<std::uint16_t>(candidate.texture.stwFraction[i]));
+            candidate.texture.dstwDxFixed[i] = fixedPoint(
+                candidate.texture.dstwDx[i],
+                static_cast<std::uint16_t>(candidate.texture.dstwDxFraction[i]));
+            candidate.texture.dstwDeFixed[i] = fixedPoint(
+                candidate.texture.dstwDe[i],
+                static_cast<std::uint16_t>(candidate.texture.dstwDeFraction[i]));
+            candidate.texture.dstwDyFixed[i] = fixedPoint(
+                candidate.texture.dstwDy[i],
+                static_cast<std::uint16_t>(candidate.texture.dstwDyFraction[i]));
+        }
     }
     if (candidate.layout.hasZ) {
         candidate.depth.z = candidate.zCoefficients[0];
