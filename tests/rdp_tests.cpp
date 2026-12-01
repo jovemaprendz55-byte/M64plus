@@ -1767,6 +1767,29 @@ void testRdpTileShiftAndClampCoordinates() {
             "RDP unclamped negative S preserves its texel fraction");
     state.tiles[2].clampS = true;
 
+    // SET_TILE_SIZE coordinates are absolute in the texture image. The
+    // sampler's integer/fraction coordinates must be relative to SL/TL.
+    state.tiles[2].shiftS = 0U;
+    state.tiles[2].shiftT = 0U;
+    state.tiles[2].clampT = true;
+    state.tileSizes[2] = {8U, 4U, 24U, 20U};
+    require(transformRdpTextureCoordinates(state, 2U, 64, 32, coordinates) &&
+            coordinates.s == 0 && coordinates.sFraction == 0U &&
+            coordinates.t == 0 && coordinates.tFraction == 0U,
+            "RDP texture coordinates subtract the tile SL/TL origin");
+    require(transformRdpTextureCoordinates(state, 2U, 96, 64, coordinates) &&
+            coordinates.s == 1 && coordinates.sFraction == 0U &&
+            coordinates.t == 1 && coordinates.tFraction == 0U,
+            "RDP tile-relative coordinates advance by one texel after the origin");
+    require(transformRdpTextureCoordinates(state, 2U, 192, 160, coordinates) &&
+            coordinates.s == 4 && coordinates.sFraction == 0U &&
+            coordinates.t == 4 && coordinates.tFraction == 0U,
+            "RDP upper clamp uses the SL/TL-relative tile extent");
+    require(transformRdpTextureCoordinates(state, 2U, 56, 24, coordinates) &&
+            coordinates.s == 0 && coordinates.sFraction == 0U &&
+            coordinates.t == 0 && coordinates.tFraction == 0U,
+            "RDP coordinates below the tile origin clamp to the first texel");
+
     RdpTextureCoordinate unchanged{7, 8, 9U, 10U};
     require(!transformRdpTextureCoordinates(state, 7U, 0, 0, unchanged),
             "RDP coordinate transform rejects an unconfigured tile");
