@@ -1725,6 +1725,31 @@ void testRdpPrimitiveDepthCommand() {
 }
 
 
+
+void testRdpTexturePerspectiveDivide() {
+    using namespace m64plus::n64;
+    const auto perspective = RdpTextureInterpolator::perspectiveDivide(
+        0x1000, 0x2000, 0x4000, true);
+    require(perspective == std::array<std::int32_t, 2>{{0x2000, 0x4000}},
+            "RDP perspective reciprocal scales S and T at W=0.5");
+
+    const auto smallerW = RdpTextureInterpolator::perspectiveDivide(
+        0x1000, 0x2000, 0x2000, true);
+    require(smallerW == std::array<std::int32_t, 2>{{0x4000, 0x8000}},
+            "RDP perspective reciprocal doubles the correction when W halves");
+
+    const auto noPerspective = RdpTextureInterpolator::perspectiveDivide(
+        0xF000, 0x8001, 0x2000, false);
+    require(noPerspective == std::array<std::int32_t, 2>{{0x1F000, 0x18001}},
+            "disabled perspective preserves signed 16-bit S and T in 17-bit output");
+
+    const auto negativeW = RdpTextureInterpolator::perspectiveDivide(
+        0x1000, 0x2000, 0x8000, true);
+    require((negativeW[0] & 0x60000) == 0x40000 &&
+            (negativeW[1] & 0x60000) == 0x40000,
+            "negative W sets the RDP texture-coordinate overflow flags");
+}
+
 void testRdpTextureRawInterpolation() {
     using namespace m64plus::n64;
     RdpTriangleTextureCoefficients texture{};
@@ -8083,6 +8108,7 @@ int main() {
     testRdpRgba16TextureSampler();
         testRdpRgba16TexelDecode();
         testRdpTexturedPixelFeedsRgba16IntoCombiner();
+    testRdpTexturePerspectiveDivide();
     testRdpTextureRawInterpolation();
     testRdpTextureTriangleRowStartAdjustment();
     testRdpTextureMemory();
