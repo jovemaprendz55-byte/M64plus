@@ -3,7 +3,6 @@ package com.jsr.m64plus;
 import android.opengl.EGL14;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
-import android.util.Log;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -46,8 +45,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
     private int samplerHandle;
     private int textureWidth;
     private int textureHeight;
-    private boolean loggedFirstFrame;
-    private boolean loggedFramebufferUnavailable;
     private ByteBuffer rgbaBuffer;
 
     BootRenderer(long handle, Object lock) {
@@ -120,25 +117,18 @@ final class BootRenderer implements GLSurfaceView.Renderer {
         String renderer = GLES20.glGetString(GLES20.GL_RENDERER);
         String version = GLES20.glGetString(GLES20.GL_VERSION);
         String extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS);
-        Log.i(TAG, "GL_VENDOR=" + vendor);
-        Log.i(TAG, "GL_RENDERER=" + renderer);
-        Log.i(TAG, "GL_VERSION=" + version);
         List<String> supported = new ArrayList<>();
         if (extensions != null) for (String extension : IMPORTANT_EXTENSIONS) {
             if ((" " + extensions + " ").contains(" " + extension + " ")) supported.add(extension);
         }
-        Log.i(TAG, "IMPORTANT_GL_EXTENSIONS=" + supported);
         try {
             android.opengl.EGLDisplay display = EGL14.eglGetCurrentDisplay();
-            Log.i(TAG, "EGL_EXTENSIONS=" + EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS));
         } catch (RuntimeException error) {
-            Log.w(TAG, "Could not query EGL extensions", error);
         }
     }
 
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
         GLES20.glViewport(0, 0, width, height);
-        Log.i(TAG, "SURFACE_SIZE=" + width + "x" + height);
     }
 
     @Override public void onDrawFrame(GL10 gl) {
@@ -155,20 +145,14 @@ final class BootRenderer implements GLSurfaceView.Renderer {
                     width <= 1024 && height <= 1024) {
                 uploadSnapshot(snapshot, width, height);
                 drawTexture();
-                if (!loggedFirstFrame) {
-                    Log.i(TAG, "NATIVE_FRAMEBUFFER_DISPLAYED=" + width + "x" + height);
-                    loggedFirstFrame = true;
                 }
                 return;
             }
         }
-        if (!loggedFramebufferUnavailable) {
             synchronized (machineLock) {
                 if (machineHandle != 0L) {
-                    Log.w(TAG, MainActivity.nativeGetFramebufferDiagnostic(machineHandle));
                 }
             }
-            loggedFramebufferUnavailable = true;
         }
         // No synthetic graphics: keep the surface cleared until the emulated RDP supplies pixels.
     }
