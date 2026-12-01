@@ -118,6 +118,10 @@ public:
     std::uint64_t firstFaultCause() const noexcept;
     std::uint64_t firstFaultEpc() const noexcept;
     std::uint64_t firstFaultBadVAddr() const noexcept;
+    bool firstFaultTlbChecked() const noexcept;
+    int firstFaultTlbProbeIndex() const noexcept;
+    std::uint8_t firstFaultTlbAsid() const noexcept;
+    std::uint8_t firstFaultTlbResult() const noexcept;
     std::uint64_t firstFaultRegister(unsigned index) const noexcept;
     std::size_t firstFaultInstructionCount() const noexcept;
     bool readFirstFaultInstruction(std::size_t index, InstructionSnapshot& output) const noexcept;
@@ -205,6 +209,10 @@ private:
     std::uint64_t firstFaultCause_ = 0;
     std::uint64_t firstFaultEpc_ = 0;
     std::uint64_t firstFaultBadVAddr_ = 0;
+    bool firstFaultTlbChecked_ = false;
+    int firstFaultTlbProbeIndex_ = -2;
+    std::uint8_t firstFaultTlbAsid_ = 0;
+    std::uint8_t firstFaultTlbResult_ = 0;
     std::array<std::uint64_t, 32> firstFaultRegisters_{};
     std::array<InstructionSnapshot, kFirstFaultTraceCount> firstFaultTrace_{};
     std::size_t firstFaultTraceSize_ = 0;
