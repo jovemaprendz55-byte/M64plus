@@ -5942,8 +5942,14 @@ void testFlatFillTriangleHonorsFractionalYBounds() {
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read fractional-Y triangle output pixel");
             const bool covered = y < 5U && x >= 2U && x < 4U;
-            require(pixel == (covered ? fill : sentinel),
-                    "fractional triangle Y bounds include intersected scanlines only");
+            if (pixel != (covered ? fill : sentinel)) {
+                std::cerr << "fractional-Y mismatch: x=" << x << " y=" << y
+                          << " actual=0x" << std::hex << pixel
+                          << " expected=0x" << (covered ? fill : sentinel)
+                          << std::dec << '\\n';
+                require(false,
+                        "fractional triangle Y bounds include intersected scanlines only");
+            }
         }
     }
 }
