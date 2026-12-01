@@ -807,6 +807,11 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Cause=0x" << cpu.firstFaultCause()
                << " EPC=0x" << cpu.firstFaultEpc()
                << " BadVAddr=0x" << cpu.firstFaultBadVAddr() << std::dec;
+        report << "\\nFirst-fault fetch TLB: checked=" << cpu.firstFaultTlbChecked()
+               << " probeIndex=" << cpu.firstFaultTlbProbeIndex()
+               << " ASID=0x" << std::hex << static_cast<unsigned>(cpu.firstFaultTlbAsid())
+               << " result=" << std::dec << static_cast<unsigned>(cpu.firstFaultTlbResult())
+               << " (0=Success,1=Miss,2=Invalid,3=Modified)";
         report << "\\nCPU registers at first fault:";
         for (unsigned i = 0; i < 32U; ++i)
             report << " r" << std::dec << i << "=0x" << std::hex << cpu.firstFaultRegister(i);
