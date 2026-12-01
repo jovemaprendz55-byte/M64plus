@@ -491,6 +491,13 @@ struct RdpSyncState final {
     std::array<RdpCombineCycle, 2> combine{};
 };
 
+// Applies the RDP tile shift and clamp stages to perspective-divided S/T (s.11.5).
+// Fractions are retained unless clamping forces them to zero.
+bool transformRdpTextureCoordinates(const RdpSyncState& state,
+                                     std::uint8_t tileIndex,
+                                     std::int32_t s, std::int32_t t,
+                                     RdpTextureCoordinate& output) noexcept;
+
 // Samples the currently supported RGBA16/clamp subset from TMEM. S/T are integer texel coordinates.
 bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
                              std::int32_t s, std::int32_t t,
