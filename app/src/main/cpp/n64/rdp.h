@@ -257,6 +257,9 @@ public:
     static std::array<std::int32_t, 3> interpolateRaw(
         const RdpTriangleTextureCoefficients& texture, std::int64_t majorX,
         std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept;
+    static std::array<std::int32_t, 3> adjustTriangleRowStart(
+        const RdpTriangleTextureCoefficients& texture,
+        const RdpTriangleEdgeState& edge, std::int32_t pixelRow) noexcept;
 };
 
 struct RdpCommandPacket final {
