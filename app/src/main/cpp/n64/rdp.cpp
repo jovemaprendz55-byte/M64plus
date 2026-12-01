@@ -2168,9 +2168,9 @@ bool evaluateRdpTexturedTrianglePixel(
         (static_cast<std::uint32_t>(corrected[1]) & 0x60000U) != 0U) return false;
     const RdpTileSizeState& size = state.tileSizes[tileIndex];
     const std::int64_t relativeS = static_cast<std::int64_t>(corrected[0]) -
-        static_cast<std::int64_t>(size.sl) * 2;
+        static_cast<std::int64_t>(size.sl) * 8;
     const std::int64_t relativeT = static_cast<std::int64_t>(corrected[1]) -
-        static_cast<std::int64_t>(size.tl) * 2;
+        static_cast<std::int64_t>(size.tl) * 8;
     const std::int32_t texelS = static_cast<std::int32_t>(floorDivide(relativeS, 32));
     const std::int32_t texelT = static_cast<std::int32_t>(floorDivide(relativeT, 32));
     return evaluateRdpTexturedPixel(
