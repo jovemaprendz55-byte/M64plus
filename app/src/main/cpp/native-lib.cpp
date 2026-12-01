@@ -851,6 +851,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " EntryLo0=0x" << tlbOperation.entryLo0
                    << " EntryLo1=0x" << tlbOperation.entryLo1
                    << " Index=0x" << tlbOperation.index
+                   << " TargetIndex=0x" << tlbOperation.targetIndex
                    << " Random=0x" << tlbOperation.random
                    << " PageMask=0x" << tlbOperation.pageMask;
         }
