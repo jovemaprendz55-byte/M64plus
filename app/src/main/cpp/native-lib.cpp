@@ -13,6 +13,7 @@
 #include <iomanip>
 #include <string>
 #include <vector>
+#include <android/log.h>
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeRdramSelfTest(JNIEnv*, jclass) {
     m64plus::n64::Rdram memory;
@@ -746,8 +747,25 @@ Java_com_jsr_m64plus_MainActivity_nativeRunRspSlice(
     constexpr jint kMaximumSlice = 4096;
     const jint boundedBudget = instructionBudget > kMaximumSlice
             ? kMaximumSlice : instructionBudget;
-    return static_cast<jint>(machine->runRsp(
-            static_cast<std::size_t>(boundedBudget)));
+    const std::size_t executed = machine->runRsp(
+            static_cast<std::size_t>(boundedBudget));
+    // Report the first RSP interpreter fault to Logcat without changing the
+    // emulation UI or repeatedly flooding the log on subsequent slices.
+    static jlong loggedFaultHandle = 0;
+    if (machine->rsp().faulted() && loggedFaultHandle != handle) {
+        std::uint32_t faultInstruction = 0;
+        const std::uint32_t faultPc = machine->rsp().pc();
+        const bool instructionReadable = machine->bus().read32(
+                m64plus::n64::Bus::kSpImemBase + faultPc, faultInstruction);
+        __android_log_print(ANDROID_LOG_ERROR, "M64plus-RSP",
+                "RSP fault: PC=0x%03X instruction=%s0x%08X executed=%llu",
+                faultPc, instructionReadable ? "" : "unreadable/",
+                instructionReadable ? faultInstruction : 0U,
+                static_cast<unsigned long long>(
+                        machine->rsp().instructionsExecuted()));
+        loggedFaultHandle = handle;
+    }
+    return static_cast<jint>(executed);
 }
 
 extern "C" JNIEXPORT jint JNICALL
