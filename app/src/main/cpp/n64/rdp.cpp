@@ -1131,10 +1131,16 @@ std::array<std::int32_t, 3> RdpTextureInterpolator::adjustTriangleRowStart(
         std::int64_t rowCorrection = 0;
         std::int64_t xCorrection = 0;
         if (edge.doOffset) {
-            const std::int64_t deHigh = floorDivide(
-                texture.dstwDeFixed[component], 256) & ~std::int64_t{1};
-            const std::int64_t dyHigh = floorDivide(
-                texture.dstwDyFixed[component], 256) & ~std::int64_t{1};
+            // Angrylion's primitive edgewalker clears the low 9 bits
+            // of dS/dT/dW per-edge and per-scanline gradients before
+            // applying the 3/4 edge correction. Keep these in the original
+            // 16.16 accumulator domain; only dsdxh is shifted by 8.
+            const std::int64_t deHigh =
+                static_cast<std::int64_t>(texture.dstwDeFixed[component]) &
+                ~std::int64_t{0x1FF};
+            const std::int64_t dyHigh =
+                static_cast<std::int64_t>(texture.dstwDyFixed[component]) &
+                ~std::int64_t{0x1FF};
             const std::int64_t dxHigh = floorDivide(
                 texture.dstwDxFixed[component], 256) & ~std::int64_t{1};
             rowCorrection = deHigh - floorDivide(deHigh, 4) -
