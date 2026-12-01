@@ -867,6 +867,34 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " Entry3V0=" << std::dec << tlbOperation.entry3EvenValid
                    << " Entry3V1=" << tlbOperation.entry3OddValid;
         }
+        report << std::dec << "\\nCPU TLB refill instruction trace (oldest to newest):";
+        m64plus::n64::InstructionSnapshot refillInstruction{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount; ++i) {
+            if (!cpu.readRefillInstruction(i, refillInstruction)) break;
+            report << "\\n  PC=0x" << std::hex << refillInstruction.pc
+                   << " instr=0x" << refillInstruction.instruction
+                   << " t0=0x" << refillInstruction.t0
+                   << " t1=0x" << refillInstruction.t1
+                   << " v0=0x" << refillInstruction.v0
+                   << " v1=0x" << refillInstruction.v1
+                   << " a0=0x" << refillInstruction.a0
+                   << " a1=0x" << refillInstruction.a1
+                   << " sp=0x" << refillInstruction.sp
+                   << " ra=0x" << refillInstruction.ra;
+        }
+        report << std::dec << "\\nCPU TLB refill memory-read trace (oldest to newest):";
+        m64plus::n64::MemoryReadSnapshot refillRead{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryReadHistoryCount; ++i) {
+            if (!cpu.readMemoryRead(i, refillRead)) break;
+            report << "\\n  PC=0x" << std::hex << refillRead.pc
+                   << " instr=0x" << refillRead.instruction
+                   << " virtual=0x" << refillRead.virtualAddress
+                   << " physical=0x" << refillRead.physicalAddress
+                   << " base=r" << std::dec << refillRead.baseRegister
+                   << " baseValue=0x" << std::hex << refillRead.baseValue
+                   << " target=r" << std::dec << refillRead.targetRegister
+                   << " loaded=0x" << std::hex << refillRead.loadedValue;
+        }
         report << std::dec << "\\nCPU CP0 write history (oldest to newest):";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kCp0WriteHistoryCount; ++i) {
