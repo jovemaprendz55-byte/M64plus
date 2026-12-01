@@ -7947,6 +7947,7 @@ int main() {
     testRdpConvertAndKeyStateCommands();
     testRdpPrimitiveDepthCommand();
     testRdpTextureRawInterpolation();
+    testRdpTextureTriangleRowStartAdjustment();
     testRdpTextureMemory();
     testRdpTextureLoadCommandFields();
     testLoadTileUpdatesTileSizeAndSetTileSizeOverrides();
