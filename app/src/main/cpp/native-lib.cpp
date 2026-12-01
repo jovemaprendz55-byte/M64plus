@@ -768,6 +768,39 @@ Java_com_jsr_m64plus_MainActivity_nativeRunRspSlice(
     return static_cast<jint>(executed);
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
+        JNIEnv* env, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return env->NewStringUTF("Máquina nula.");
+
+    const auto& rsp = machine->rsp();
+    const std::uint32_t rspPc = rsp.pc();
+    std::uint32_t instruction = 0;
+    const bool readable = machine->bus().read32(
+            m64plus::n64::Bus::kSpImemBase + rspPc, instruction);
+    std::ostringstream report;
+    report << "CPU PC=0x" << std::hex << machine->cpu().pc() << std::dec << "\\n";
+    report << "RSP halted=" << (rsp.halted() ? "true" : "false")
+           << " faulted=" << (rsp.faulted() ? "true" : "false")
+           << " PC=0x" << std::hex << rspPc << std::dec
+           << " instrucoes=" << rsp.instructionsExecuted() << "\\n";
+    report << "RSP instrucao em IMEM=";
+    if (readable) report << "0x" << std::hex << instruction;
+    else report << "ilegivel";
+    report << std::dec << "\\n";
+    report << "ROM bytes=" << machine->bus().cartridgeSize() << "\\n";
+    report << "Framebuffer: ";
+    const auto& image = machine->rdp().colorImage;
+    report << "hasColorImage=" << (machine->rdp().hasColorImage ? "true" : "false")
+           << " format=" << image.format << " size=" << image.size
+           << " width=" << image.width << " address=0x"
+           << std::hex << image.address << std::dec << "\\n";
+    const std::string value = report.str();
+    return env->NewStringUTF(value.c_str());
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeRunRdpSlice(
         JNIEnv*, jclass, jlong handle, jint commandBudget) {
