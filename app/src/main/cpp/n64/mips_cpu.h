@@ -64,6 +64,7 @@ struct TlbOperationSnapshot {
     std::uint64_t entryLo0 = 0;
     std::uint64_t entryLo1 = 0;
     std::uint64_t index = 0;
+    std::uint64_t targetIndex = 0xFFFFFFFFULL;
     std::uint64_t random = 0;
     std::uint64_t pageMask = 0;
 };
@@ -147,7 +148,7 @@ private:
     std::array<TlbOperationSnapshot, kTlbHistoryCount> tlbHistory_{};
     std::size_t tlbHistoryNext_ = 0;
     std::size_t tlbHistorySize_ = 0;
-    void recordTlbOperation(std::uint8_t operation) noexcept;
+    void recordTlbOperation(std::uint8_t operation, std::uint64_t targetIndex) noexcept;
     void recordCp0Write(unsigned registerIndex, unsigned sourceRegister,
                         std::uint64_t sourceValue) noexcept;
     std::array<Cp0WriteSnapshot, kCp0WriteHistoryCount> cp0WriteHistory_{};
