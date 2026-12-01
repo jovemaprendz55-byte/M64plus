@@ -120,6 +120,41 @@ void testArithmeticAndMemory() {
     require(!rsp.faulted(), "normal BREAK is not an execution fault");
     require(rsp.reg(0) == 0U, "zero register remains zero");
 }
+void testJumpTargetWrapsToRspImem() {
+    {
+        Bus bus;
+        RspCpu rsp;
+        // The encoded jump address is 0x1010. RSP IMEM is only 4 KiB,
+        // so the architectural PC must wrap to 0x0010 after the delay slot.
+        put(bus, 0x000, 0x08000404U); // J 0x1010
+        put(bus, 0x004, iType(0x09, 0, 1, 0x55)); // delay slot
+        put(bus, 0x010, 0x0000000DU); // BREAK at wrapped target 0x0010
+        require(rsp.step(bus), "execute J with an address above RSP IMEM");
+        require(rsp.pc() == 0x004U, "J enters its delay slot");
+        require(rsp.step(bus), "execute J delay slot");
+        require(rsp.pc() == 0x010U,
+                "J target is masked to the 4 KiB RSP PC range");
+        require(rsp.reg(1) == 0x55U, "J delay slot executes");
+        require(rsp.step(bus) && rsp.halted() && !rsp.faulted(),
+                "wrapped J target executes normally");
+    }
+    {
+        Bus bus;
+        RspCpu rsp;
+        put(bus, 0x000, 0x0C000404U); // JAL 0x1010
+        put(bus, 0x004, iType(0x09, 0, 2, 0x66)); // delay slot
+        put(bus, 0x010, 0x0000000DU);
+        require(rsp.step(bus), "execute JAL with an address above RSP IMEM");
+        require(rsp.step(bus), "execute JAL delay slot");
+        require(rsp.pc() == 0x010U,
+                "JAL target is masked to the 4 KiB RSP PC range");
+        require(rsp.reg(31) == 0x008U && rsp.reg(2) == 0x66U,
+                "JAL link and delay slot are preserved");
+        require(rsp.step(bus) && rsp.halted() && !rsp.faulted(),
+                "wrapped JAL target executes normally");
+    }
+}
+
 void testBranchDelaySlot() {
     Bus bus;
     RspCpu rsp;
@@ -1358,6 +1393,7 @@ int main() {
     testCop0SpRegisterMoves();
     testCop0DpRegisterMoves();
     testArithmeticAndMemory();
+    testJumpTargetWrapsToRspImem();
     testBranchDelaySlot();
     testScalarAddAndSetLessThan();
     testScalarVariableShiftsAndJalr();
