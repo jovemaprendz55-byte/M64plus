@@ -2138,6 +2138,45 @@ RdpCombinerInputs makeRdpCombinerInputs(const RdpSyncState& state) noexcept {
     return inputs;
 }
 
+bool evaluateRdpTexturedTrianglePixel(
+    const RdpSyncState& state, const RdpTriangleTextureCoefficients& texture,
+    std::int64_t majorX, std::int32_t y, std::int32_t yBase, std::int32_t x,
+    const RdpCombinerColor& shade, RdpCombinerColor& output) noexcept {
+    if (state.lastTriangle.edge.tile >= state.tiles.size() ||
+        !state.hasTile[state.lastTriangle.edge.tile] ||
+        !state.hasTileSize[state.lastTriangle.edge.tile] ||
+        !state.hasOtherModes || !state.otherModes.perspectiveTexture) return false;
+    const std::uint8_t tileIndex = state.lastTriangle.edge.tile;
+    const RdpTileState& tile = state.tiles[tileIndex];
+    // The first triangle-texture slice deliberately excludes tile shifts,
+    // masks, mirroring, filtering and perspective overflow flags.
+    if (tile.shiftS != 0U || tile.shiftT != 0U) return false;
+    const auto raw = RdpTextureInterpolator::interpolateRaw(
+        texture, majorX, y, yBase, x);
+    const auto fixedToS16 = [](std::int32_t value) noexcept {
+        const std::int64_t shifted = floorDivide(value, 65536);
+        const std::uint32_t bits = static_cast<std::uint32_t>(shifted) & 0xFFFFU;
+        return (bits & 0x8000U) != 0U
+            ? static_cast<std::int32_t>(bits) - 0x10000
+            : static_cast<std::int32_t>(bits);
+    };
+    const auto corrected = RdpTextureInterpolator::perspectiveDivide(
+        fixedToS16(raw[0]), fixedToS16(raw[1]), fixedToS16(raw[2]), true);
+    // Bits 17-18 are the RDP perspective underflow/overflow flags. Until
+    // their tile-clamp behavior is implemented, reject rather than mis-sample.
+    if ((static_cast<std::uint32_t>(corrected[0]) & 0x60000U) != 0U ||
+        (static_cast<std::uint32_t>(corrected[1]) & 0x60000U) != 0U) return false;
+    const RdpTileSizeState& size = state.tileSizes[tileIndex];
+    const std::int64_t relativeS = static_cast<std::int64_t>(corrected[0]) -
+        static_cast<std::int64_t>(size.sl) * 2;
+    const std::int64_t relativeT = static_cast<std::int64_t>(corrected[1]) -
+        static_cast<std::int64_t>(size.tl) * 2;
+    const std::int32_t texelS = static_cast<std::int32_t>(floorDivide(relativeS, 32));
+    const std::int32_t texelT = static_cast<std::int32_t>(floorDivide(relativeT, 32));
+    return evaluateRdpTexturedPixel(
+        state, tileIndex, texelS, texelT, shade, output);
+}
+
 bool evaluateRdpTexturedPixel(const RdpSyncState& state, std::uint8_t tileIndex,
                               std::int32_t s, std::int32_t t,
                               const RdpCombinerColor& shade,
