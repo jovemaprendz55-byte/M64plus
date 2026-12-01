@@ -749,7 +749,10 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
                                                   std::uint8_t shift) noexcept {
         const std::int32_t signedValue = signExtend16(
             static_cast<std::uint32_t>(value));
-        if (shift < 11U) return signedValue >> shift;
+        if (shift < 11U) {
+            return static_cast<std::int32_t>(
+                floorDivide(signedValue, std::int64_t{1} << shift));
+        }
         const std::uint32_t shifted =
             static_cast<std::uint32_t>(static_cast<std::int64_t>(signedValue) *
                 (std::int64_t{1} << (16U - shift)));
