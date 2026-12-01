@@ -19,6 +19,43 @@ std::uint64_t header(std::uint8_t opcode) {
     return static_cast<std::uint64_t>(opcode) << 56U;
 }
 
+void testRdpRgba16TextureSampler() {
+    using namespace m64plus::n64;
+    RdpSyncState state{};
+    state.hasTile[2] = true;
+    state.hasTileSize[2] = true;
+    state.tiles[2].format = 0U;
+    state.tiles[2].size = 2U;
+    state.tiles[2].line = 1U;
+    state.tiles[2].tmem = 0U;
+    state.tiles[2].clampS = true;
+    state.tiles[2].clampT = true;
+    state.tileSizes[2] = {0U, 0U, 12U, 12U};
+
+    // RGBA16 texels at S=1 on even and odd TMEM rows. Odd rows
+    // exchange the 32-bit halves within each 64-bit TMEM word.
+    require(state.tmem.writeByte(2U, 0xF8U) &&
+            state.tmem.writeByte(3U, 0x01U), "seed even-row RGBA16 texel");
+    require(state.tmem.writeByte(14U, 0x07U) &&
+            state.tmem.writeByte(15U, 0xC1U), "seed odd-row swizzled RGBA16 texel");
+
+    std::uint16_t texel = 0U;
+    require(sampleRdpTextureRgba16(state, 2U, 1, 0, texel) && texel == 0xF801U,
+            "RGBA16 sampler reads even-row texel from TMEM");
+    require(sampleRdpTextureRgba16(state, 2U, 1, 1, texel) && texel == 0x07C1U,
+            "RGBA16 sampler applies odd-row TMEM swizzle");
+    require(sampleRdpTextureRgba16(state, 2U, -10, -10, texel) && texel == 0U,
+            "RGBA16 sampler clamps negative coordinates to tile origin");
+    require(sampleRdpTextureRgba16(state, 2U, 100, 100, texel) && texel == 0U,
+            "RGBA16 sampler clamps oversized coordinates to tile extent");
+    require(!sampleRdpTextureRgba16(state, 8U, 0, 0, texel),
+            "RGBA16 sampler rejects tile indices outside descriptor array");
+
+    state.tiles[2].maskS = 2U;
+    require(!sampleRdpTextureRgba16(state, 2U, 0, 0, texel),
+            "RGBA16 sampler rejects unsupported masked addressing");
+}
+
 void testSingleWordCommands() {
     for (std::uint8_t opcode = 0; opcode < 64U; ++opcode) {
         if ((opcode >= 0x08U && opcode <= 0x0FU) ||
@@ -7972,6 +8009,7 @@ int main() {
     testRdpColorAndDepthStateCommands();
     testRdpConvertAndKeyStateCommands();
     testRdpPrimitiveDepthCommand();
+    testRdpRgba16TextureSampler();
     testRdpTextureRawInterpolation();
     testRdpTextureTriangleRowStartAdjustment();
     testRdpTextureMemory();
