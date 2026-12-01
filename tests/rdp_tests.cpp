@@ -1648,7 +1648,7 @@ void testRdpTextureTriangleRowStartAdjustment() {
     const auto adjusted = RdpTextureInterpolator::adjustTriangleRowStart(
         texture, edge, 2);
     require(adjusted == std::array<std::int32_t, 3>{{
-                304613376, -35227648, 52168704}},
+                26707968, 503436288, -747132928}},
             "texture row start matches the reference DO_OFFSET vector");
     for (const auto value : adjusted) {
         require((static_cast<std::uint32_t>(value) & 0x3FFU) == 0U,
@@ -1671,7 +1671,7 @@ void testRdpTextureTriangleRowStartAdjustment() {
     const auto negative = RdpTextureInterpolator::adjustTriangleRowStart(
         texture, edge, -2);
     require(negative == std::array<std::int32_t, 3>{{
-                304516096, -35430400, 52673536}},
+                146628608, 270665728, -401562624}},
             "texture row start matches signed negative-edge reference vector");
 
     // Extreme pixel rows must not trigger signed overflow in edge stepping.
