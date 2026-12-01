@@ -1976,4 +1976,27 @@ RdpCombinerInputs makeRdpCombinerInputs(const RdpSyncState& state) noexcept {
     }
     return inputs;
 }
+
+bool evaluateRdpTexturedPixel(const RdpSyncState& state, std::uint8_t tileIndex,
+                              std::int32_t s, std::int32_t t,
+                              const RdpCombinerColor& shade,
+                              RdpCombinerColor& output) noexcept {
+    if (!state.hasCombine || !state.hasOtherModes || state.otherModes.cycleType > 1U)
+        return false;
+    std::uint16_t packedTexel = 0U;
+    RdpCombinerColor texel{};
+    if (!sampleRdpTextureRgba16(state, tileIndex, s, t, packedTexel) ||
+        !decodeRdpRgba16Texel(packedTexel, texel)) return false;
+
+    RdpCombinerInputs inputs = makeRdpCombinerInputs(state);
+    inputs.texel0 = texel;
+    inputs.shade = shade;
+    RdpCombinerColor candidate{};
+    const bool evaluated = state.otherModes.cycleType == 0U
+        ? RdpCombinerMath::evaluateCycle(inputs, state.combine[0], candidate)
+        : RdpCombinerMath::evaluateTwoCycle(inputs, state.combine, candidate);
+    if (!evaluated) return false;
+    output = candidate;
+    return true;
+}
 } // namespace m64plus::n64
