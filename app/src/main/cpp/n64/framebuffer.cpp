@@ -76,4 +76,21 @@ bool RdpFramebuffer::copyToArgb8888(
     return true;
 }
 
+bool RdpFramebuffer::copyViToArgb8888(
+    const Rdram& rdram, std::uint32_t viStatus, std::uint32_t viOrigin,
+    std::uint32_t viWidth, std::uint16_t height,
+    std::vector<std::uint32_t>& output) {
+    // VI_STATUS.TYPE: 2 = RGBA5551 (16-bit), 3 = RGBA8888 (32-bit).
+    const std::uint32_t pixelType = viStatus & 0x03U;
+    if ((pixelType != 2U && pixelType != 3U) || viWidth == 0U ||
+        viWidth > kMaxWidth || viOrigin > 0x00FFFFFFU) {
+        return false;
+    }
+    const RdpImageState displayImage{
+        0U, static_cast<std::uint8_t>(pixelType == 2U ? 2U : 3U),
+        static_cast<std::uint16_t>(viWidth), viOrigin
+    };
+    return copyToArgb8888(rdram, displayImage, height, output);
+}
+
 } // namespace m64plus::n64
