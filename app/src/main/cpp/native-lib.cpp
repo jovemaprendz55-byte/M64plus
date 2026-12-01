@@ -884,7 +884,26 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         << " | MEM_ADDR count=" << bus.spMemAddrWriteCount()
         << " | READ_LENGTH count=" << bus.spReadLengthWriteCount()
         << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "\n";
-    out << "Estado MMIO no momento da parada:"
+    std::size_t spStoreCount = 0;
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+        m64plus::n64::MemoryWriteSnapshot write{};
+        if (!cpu.readMemoryWrite(i, write)) break;
+        const bool isSpRegister =
+                (write.physicalAddress >= Bus::kSpMemAddr &&
+                 write.physicalAddress <= Bus::kSpDmaBusy) ||
+                write.physicalAddress == Bus::kSpPc;
+        if (!isSpRegister) continue;
+        if (spStoreCount == 0) out << "CPU SP store history:";
+        ++spStoreCount;
+        out << "\n  #" << std::dec << spStoreCount
+            << " PC=0x" << std::hex << std::setw(16) << write.pc
+            << " instr=0x" << std::setw(8) << write.instruction
+            << " vaddr=0x" << std::setw(8) << write.virtualAddress
+            << " paddr=0x" << std::setw(8) << write.physicalAddress
+            << " readback=0x" << std::setw(8) << write.observedWord;
+    }
+    if (spStoreCount == 0) out << "CPU SP store history: none captured";
+    out << "\nEstado MMIO no momento da parada:"
         << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
         << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
