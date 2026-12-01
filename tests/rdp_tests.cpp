@@ -271,6 +271,26 @@ void testTriangleCommandPacketDecoding() {
                     command.texture.dstwDeFraction[0] == command.textureCoefficients[18] &&
                     command.texture.dstwDyFraction[0] == command.textureCoefficients[21],
                     "named texture groups map to the documented eight-word order");
+            for (std::size_t component = 0; component < 3U; ++component) {
+                const auto combineFixed = [](std::int16_t integer,
+                                             std::int16_t fraction) noexcept {
+                    return static_cast<std::int32_t>(integer) * 65536 +
+                           static_cast<std::uint16_t>(fraction);
+                };
+                require(command.texture.stwFixed[component] ==
+                            combineFixed(command.texture.stw[component],
+                                         command.texture.stwFraction[component]) &&
+                        command.texture.dstwDxFixed[component] ==
+                            combineFixed(command.texture.dstwDx[component],
+                                         command.texture.dstwDxFraction[component]) &&
+                        command.texture.dstwDeFixed[component] ==
+                            combineFixed(command.texture.dstwDe[component],
+                                         command.texture.dstwDeFraction[component]) &&
+                        command.texture.dstwDyFixed[component] ==
+                            combineFixed(command.texture.dstwDy[component],
+                                         command.texture.dstwDyFraction[component]),
+                        "decoded S/T/W integer and fraction fields form signed 16.16 accumulators");
+            }
             const std::array<const std::array<std::int16_t, 3>*, 8> textureGroups = {
                 &command.texture.stw, &command.texture.dstwDx,
                 &command.texture.stwFraction, &command.texture.dstwDxFraction,
