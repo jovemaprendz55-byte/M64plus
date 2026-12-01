@@ -1,35 +1,23 @@
 package com.jsr.m64plus;
 
-import android.opengl.EGL14;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
-import java.util.ArrayList;
-import java.util.List;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /** GLES renderer: displays only framebuffer pixels produced by the emulated machine. */
 final class BootRenderer implements GLSurfaceView.Renderer {
-    private static final String TAG = "M64plus-GPU";
     private static final String TEXTURE_VERTEX =
             "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vTexCoord;" +
             "void main(){gl_Position=vec4(aPosition,0.0,1.0);vTexCoord=aTexCoord;}";
     private static final String TEXTURE_FRAGMENT =
             "precision mediump float; varying vec2 vTexCoord; uniform sampler2D uTexture;" +
             "void main(){gl_FragColor=texture2D(uTexture,vTexCoord);}";
-    private static final String[] IMPORTANT_EXTENSIONS = {
-            "GL_OES_EGL_image", "GL_OES_EGL_image_external",
-            "GL_KHR_parallel_shader_compile", "GL_ARB_parallel_shader_compile",
-            "GL_EXT_buffer_storage", "GL_EXT_disjoint_timer_query",
-            "GL_EXT_color_buffer_float", "GL_EXT_multisampled_render_to_texture",
-            "GL_OES_mapbuffer", "GL_EXT_map_buffer_range",
-            "GL_OES_vertex_array_object", "GL_EXT_texture_filter_anisotropic"
-    };
     private static final float[] QUAD = {
             -1f,-1f, 0f,1f,  1f,-1f, 1f,1f,
             -1f, 1f, 0f,0f,  1f, 1f, 1f,0f
@@ -62,7 +50,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
     }
 
     @Override public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        logGraphicsCapabilities();
         GLES20.glClearColor(0.035f, 0.045f, 0.075f, 1f);
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         textureProgram = linkProgram(TEXTURE_VERTEX, TEXTURE_FRAGMENT);
@@ -112,21 +99,6 @@ final class BootRenderer implements GLSurfaceView.Renderer {
         return shader;
     }
 
-    private static void logGraphicsCapabilities() {
-        String vendor = GLES20.glGetString(GLES20.GL_VENDOR);
-        String renderer = GLES20.glGetString(GLES20.GL_RENDERER);
-        String version = GLES20.glGetString(GLES20.GL_VERSION);
-        String extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS);
-        List<String> supported = new ArrayList<>();
-        if (extensions != null) for (String extension : IMPORTANT_EXTENSIONS) {
-            if ((" " + extensions + " ").contains(" " + extension + " ")) supported.add(extension);
-        }
-        try {
-            android.opengl.EGLDisplay display = EGL14.eglGetCurrentDisplay();
-        } catch (RuntimeException error) {
-        }
-    }
-
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
         GLES20.glViewport(0, 0, width, height);
     }
@@ -135,26 +107,18 @@ final class BootRenderer implements GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         int[] snapshot = null;
         synchronized (machineLock) {
-            if (machineHandle != 0L) snapshot = MainActivity.nativeGetFramebufferSnapshot(machineHandle);
-        }
-        if (snapshot != null && snapshot.length >= 3) {
-            int width = snapshot[0];
-            int height = snapshot[1];
-            long expected = 2L + (long) width * height;
-            if (width > 0 && height > 0 && expected == snapshot.length &&
-                    width <= 1024 && height <= 1024) {
-                uploadSnapshot(snapshot, width, height);
-                drawTexture();
-                }
-                return;
+            if (machineHandle != 0L) {
+                snapshot = MainActivity.nativeGetFramebufferSnapshot(machineHandle);
             }
         }
-            synchronized (machineLock) {
-                if (machineHandle != 0L) {
-                }
-            }
-        }
-        // No synthetic graphics: keep the surface cleared until the emulated RDP supplies pixels.
+        if (snapshot == null || snapshot.length < 3) return;
+        int width = snapshot[0];
+        int height = snapshot[1];
+        long expected = 2L + (long) width * height;
+        if (width <= 0 || height <= 0 || width > 1024 || height > 1024 ||
+                expected != snapshot.length) return;
+        uploadSnapshot(snapshot, width, height);
+        drawTexture();
     }
 
     private void uploadSnapshot(int[] snapshot, int width, int height) {
