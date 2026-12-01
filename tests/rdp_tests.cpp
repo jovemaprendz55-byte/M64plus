@@ -1631,6 +1631,32 @@ void testRdpTextureRawInterpolation() {
             "raw S/T/W interpolation advances by dE per row and dX per pixel");
 }
 
+void testRdpTextureTriangleRowStartAdjustment() {
+    using namespace m64plus::n64;
+    RdpTriangleTextureCoefficients texture{};
+    texture.stwFixed = {{0x12345678, -0x2345678, 0x3456789}};
+    texture.dstwDxFixed = {{0x00123456, -0x00234567, 0x00345678}};
+    texture.dstwDeFixed = {{0x00045678, -0x00056789, 0x0006789A}};
+    texture.dstwDyFixed = {{0x00012345, -0x00023456, 0x00034567}};
+    RdpTriangleEdgeState edge{};
+    edge.yHigh = 4U;
+    edge.xHigh = 0x00123456;
+    edge.dxHighDy = 0x00001234;
+    edge.leftMajor = true;
+    edge.doOffset = true;
+    const auto adjusted = RdpTextureInterpolator::adjustTriangleRowStart(
+        texture, edge, 2);
+    edge.doOffset = false;
+    const auto unadjusted = RdpTextureInterpolator::adjustTriangleRowStart(
+        texture, edge, 2);
+    require(adjusted != unadjusted,
+            "texture row start applies RDP subpixel edge correction when enabled");
+    for (const auto value : adjusted) {
+        require((static_cast<std::uint32_t>(value) & 0x3FFU) == 0U,
+                "adjusted texture row starts are aligned to the RDP 10-bit boundary");
+    }
+}
+
 void testRdpTextureMemory() {
     using namespace m64plus::n64;
     RdpTextureMemory tmem{};
