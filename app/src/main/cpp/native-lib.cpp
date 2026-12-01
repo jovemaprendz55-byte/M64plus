@@ -797,6 +797,18 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Status=0x" << cpu.lastExceptionStatus()
                << " BadVAddr=0x" << cpu.lastExceptionBadVAddr() << std::dec << "\\n";
     }
+    report << "CPU first non-interrupt fault: present="
+           << (cpu.hasFirstNonInterruptException() ? "true" : "false");
+    if (cpu.hasFirstNonInterruptException()) {
+        report << " code=" << std::dec << static_cast<unsigned>(cpu.firstFaultCode())
+               << " PC=0x" << std::hex << cpu.firstFaultPc()
+               << " instruction=0x" << cpu.firstFaultInstruction()
+               << " fetchAddress=0x" << cpu.firstFaultPhysicalAddress()
+               << " Cause=0x" << cpu.firstFaultCause()
+               << " EPC=0x" << cpu.firstFaultEpc()
+               << " BadVAddr=0x" << cpu.firstFaultBadVAddr() << std::dec;
+    }
+    report << "\\n";
     report << "CPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
            << " EntryLo0=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0)
