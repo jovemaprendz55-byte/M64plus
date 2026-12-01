@@ -5995,8 +5995,14 @@ void testFlatFillTriangleClipsNegativeYToScissorTop() {
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read negative-Y triangle output pixel");
             const bool covered = y < 4U && x == 2U;
-            require(pixel == (covered ? fill : sentinel),
-                    "negative-Y triangle clips at scissor top without shifting visible scanlines");
+            if (pixel != (covered ? fill : sentinel)) {
+                std::cerr << "negative-Y mismatch: x=" << x << " y=" << y
+                          << " actual=0x" << std::hex << pixel
+                          << " expected=0x" << (covered ? fill : sentinel)
+                          << std::dec << '\\n';
+                require(false,
+                        "negative-Y triangle clips at scissor top without shifting visible scanlines");
+            }
         }
     }
 }
