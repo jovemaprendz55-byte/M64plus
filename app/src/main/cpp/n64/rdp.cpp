@@ -150,20 +150,9 @@ bool rasterizeTextureRectangleRgba16(Bus& bus, const RdpSyncState& state,
         for (std::int32_t x = clipLeft; x < clipRight; ++x) {
             const std::int32_t sampleS = rectangle.flip ? sourceS + y - top : sourceS + x - left;
             const std::int32_t sampleT = rectangle.flip ? sourceT + x - left : sourceT + y - top;
-            const std::uint32_t texS = static_cast<std::uint32_t>(
-                std::clamp(sampleS, 0, maxS));
-            const std::int32_t texT = std::clamp(sampleT, 0, maxT);
-            const std::uint32_t row = static_cast<std::uint32_t>(tile.tmem) * 8U +
-                static_cast<std::uint32_t>(texT) * static_cast<std::uint32_t>(tile.line) * 8U;
-            const std::uint32_t logical = row + texS * 2U;
-            const std::uint16_t tmemAddress = static_cast<std::uint16_t>(
-                (logical & ~7U) | ((logical & 7U) ^ ((texT & 1U) != 0U ? 4U : 0U)));
-            std::uint8_t high = 0U;
-            std::uint8_t low = 0U;
-            state.tmem.readByte(tmemAddress, high);
-            state.tmem.readByte(static_cast<std::uint16_t>(tmemAddress + 1U), low);
-            const std::uint16_t texel = static_cast<std::uint16_t>(
-                (static_cast<std::uint16_t>(high) << 8U) | low);
+            std::uint16_t texel = 0U;
+            if (!sampleRdpTextureRgba16(state, rectangle.tile, sampleS, sampleT, texel))
+                return false;
             const std::uint32_t address = color.address +
                 (static_cast<std::uint32_t>(y) * color.width +
                  static_cast<std::uint32_t>(x)) * 2U;
@@ -743,6 +732,34 @@ bool loadTlutEntries(Bus& bus, RdpSyncState& state,
     return true;
 }
 } // namespace
+
+bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
+                             std::int32_t s, std::int32_t t,
+                             std::uint16_t& texel) noexcept {
+    if (tileIndex >= state.tiles.size() || !state.hasTile[tileIndex] ||
+        !state.hasTileSize[tileIndex]) return false;
+    const RdpTileState& tile = state.tiles[tileIndex];
+    const RdpTileSizeState& size = state.tileSizes[tileIndex];
+    if (tile.format != 0U || tile.size != 2U || tile.line == 0U ||
+        !tile.clampS || !tile.clampT || tile.maskS != 0U || tile.maskT != 0U ||
+        tile.mirrorS || tile.mirrorT || size.sh < size.sl || size.th < size.tl)
+        return false;
+    const std::int32_t maxS = static_cast<std::int32_t>((size.sh - size.sl) / 4U);
+    const std::int32_t maxT = static_cast<std::int32_t>((size.th - size.tl) / 4U);
+    const std::uint32_t texS = static_cast<std::uint32_t>(std::clamp(s, 0, maxS));
+    const std::uint32_t texT = static_cast<std::uint32_t>(std::clamp(t, 0, maxT));
+    const std::uint32_t row = static_cast<std::uint32_t>(tile.tmem) * 8U +
+        texT * static_cast<std::uint32_t>(tile.line) * 8U;
+    const std::uint32_t logical = row + texS * 2U;
+    const std::uint16_t address = static_cast<std::uint16_t>(
+        (logical & ~7U) | ((logical & 7U) ^ ((texT & 1U) != 0U ? 4U : 0U)));
+    std::uint8_t high = 0U;
+    std::uint8_t low = 0U;
+    if (!state.tmem.readByte(address, high) ||
+        !state.tmem.readByte(static_cast<std::uint16_t>(address + 1U), low)) return false;
+    texel = static_cast<std::uint16_t>((static_cast<std::uint16_t>(high) << 8U) | low);
+    return true;
+}
 
 namespace {
 std::int32_t signExtendCombiner9(std::uint16_t value) noexcept {
