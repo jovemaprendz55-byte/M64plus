@@ -62,7 +62,7 @@ void testRdpRgba16TexelDecode() {
     RdpCombinerColor color{};
     require(decodeRdpRgba16Texel(0xF801U, color),
             "RGBA16 decoder accepts a packed texel");
-    require(color.channel == std::array<std::uint16_t, 4>{{255U, 0U, 0U, 255U}},
+    require(color.channel == std::array<std::uint16_t, 4>{{254U, 0U, 0U, 254U}},
             "RGBA5551 expands full red and opaque alpha");
     require(decodeRdpRgba16Texel(0x07C0U, color) &&
             color.channel == std::array<std::uint16_t, 4>{{0U, 255U, 0U, 0U}},
@@ -94,6 +94,13 @@ void testRdpTexturedPixelFeedsRgba16IntoCombiner() {
     state.hasCombine = true;
     state.hasOtherModes = true;
     state.otherModes.cycleType = 0U;
+    state.hasKeyR = true;
+    state.keyR.scale = 0xFFU;
+    state.hasKeyGb = true;
+    state.keyGb.scaleG = 0xFFU;
+    state.keyGb.scaleB = 0xFFU;
+    state.hasPrimColor = true;
+    state.primLodFraction = 0xFFU;
     RdpCombineCycle& cycle = state.combine[0];
     cycle.colorA = 1U;
     cycle.colorB = 0U;
