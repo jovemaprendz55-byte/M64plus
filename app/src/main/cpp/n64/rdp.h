@@ -313,6 +313,13 @@ struct RdpTileSizeState final {
     std::uint16_t th = 0;
 };
 
+struct RdpTextureCoordinate final {
+    std::int32_t s = 0;
+    std::int32_t t = 0;
+    std::uint8_t sFraction = 0;
+    std::uint8_t tFraction = 0;
+};
+
 struct RdpScissorState final {
     std::uint16_t xh = 0;
     std::uint16_t yh = 0;
