@@ -831,10 +831,38 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
             if (!cpu.readFirstFaultTlbEntry(i, faultEntry) || !faultEntry.occupied) continue;
             report << "\\n  index=" << std::dec << i << " VPN2=0x" << std::hex
                    << faultEntry.virtualPairBase << " ASID=0x" << static_cast<unsigned>(faultEntry.asid)
+                   << " PageMask=0x" << faultEntry.pageMask
                    << " PFN0=0x" << faultEntry.evenPfn << " PFN1=0x" << faultEntry.oddPfn
                    << " V0=" << faultEntry.evenValid << " V1=" << faultEntry.oddValid
                    << " D0=" << faultEntry.evenDirty << " D1=" << faultEntry.oddDirty
                    << " G=" << faultEntry.global;
+        }
+        report << std::dec << "\\nCPU TLB operation history (oldest to newest):";
+        m64plus::n64::TlbOperationSnapshot tlbOperation{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
+            if (!cpu.readTlbOperation(i, tlbOperation)) break;
+            const char* operationName = tlbOperation.operation == 1U ? "TLBP" :
+                tlbOperation.operation == 2U ? "TLBR" :
+                tlbOperation.operation == 3U ? "TLBWI" :
+                tlbOperation.operation == 4U ? "TLBWR" : "UNKNOWN";
+            report << "\\n  " << operationName
+                   << " PC=0x" << std::hex << tlbOperation.pc
+                   << " EntryHi=0x" << tlbOperation.entryHi
+                   << " EntryLo0=0x" << tlbOperation.entryLo0
+                   << " EntryLo1=0x" << tlbOperation.entryLo1
+                   << " Index=0x" << tlbOperation.index
+                   << " Random=0x" << tlbOperation.random
+                   << " PageMask=0x" << tlbOperation.pageMask;
+        }
+        report << std::dec << "\\nCPU CP0 write history (oldest to newest):";
+        m64plus::n64::Cp0WriteSnapshot cp0Write{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kCp0WriteHistoryCount; ++i) {
+            if (!cpu.readCp0Write(i, cp0Write)) break;
+            report << "\\n  PC=0x" << std::hex << cp0Write.pc
+                   << " CP0[" << std::dec << cp0Write.registerIndex << "]"
+                   << " source=r" << cp0Write.sourceRegister
+                   << " value=0x" << std::hex << cp0Write.sourceValue
+                   << " stored=0x" << cp0Write.resultValue;
         }
         report << std::dec;
     }
