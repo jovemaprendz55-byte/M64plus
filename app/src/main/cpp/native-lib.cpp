@@ -807,6 +807,36 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Cause=0x" << cpu.firstFaultCause()
                << " EPC=0x" << cpu.firstFaultEpc()
                << " BadVAddr=0x" << cpu.firstFaultBadVAddr() << std::dec;
+        report << "\\nCPU registers at first fault:";
+        for (unsigned i = 0; i < 32U; ++i)
+            report << " r" << std::dec << i << "=0x" << std::hex << cpu.firstFaultRegister(i);
+        report << std::dec << "\\nCPU instructions before first fault:";
+        m64plus::n64::InstructionSnapshot faultInstruction{};
+        for (std::size_t i = 0; i < cpu.firstFaultInstructionCount(); ++i) {
+            if (!cpu.readFirstFaultInstruction(i, faultInstruction)) continue;
+            report << "\\n  PC=0x" << std::hex << faultInstruction.pc
+                   << " instr=0x" << faultInstruction.instruction
+                   << " t0=0x" << faultInstruction.t0
+                   << " t1=0x" << faultInstruction.t1
+                   << " v0=0x" << faultInstruction.v0
+                   << " v1=0x" << faultInstruction.v1
+                   << " a0=0x" << faultInstruction.a0
+                   << " a1=0x" << faultInstruction.a1
+                   << " sp=0x" << faultInstruction.sp
+                   << " ra=0x" << faultInstruction.ra;
+        }
+        report << std::dec << "\\nTLB entries at first fault:";
+        m64plus::n64::TlbEntryData faultEntry{};
+        for (std::size_t i = 0; i < 32U; ++i) {
+            if (!cpu.readFirstFaultTlbEntry(i, faultEntry) || !faultEntry.occupied) continue;
+            report << "\\n  index=" << std::dec << i << " VPN2=0x" << std::hex
+                   << faultEntry.virtualPairBase << " ASID=0x" << static_cast<unsigned>(faultEntry.asid)
+                   << " PFN0=0x" << faultEntry.evenPfn << " PFN1=0x" << faultEntry.oddPfn
+                   << " V0=" << faultEntry.evenValid << " V1=" << faultEntry.oddValid
+                   << " D0=" << faultEntry.evenDirty << " D1=" << faultEntry.oddDirty
+                   << " G=" << faultEntry.global;
+        }
+        report << std::dec;
     }
     report << "\\n";
     report << "CPU TLB: EntryHi=0x" << std::hex
