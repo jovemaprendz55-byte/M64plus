@@ -761,8 +761,8 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
 
     const std::int32_t shiftedS = shiftCoordinate(s, tile.shiftS);
     const std::int32_t shiftedT = shiftCoordinate(t, tile.shiftT);
-    // The max flags are evaluated in the original texture-image coordinate
-    // space. Sampling itself is relative to the tile's SL/TL origin.
+    // Max flags use absolute image coordinates; sampling coordinates
+    // subtract SL/TL and are then expressed relative to the tile origin.
     const bool maxS = floorDivide(shiftedS, 8) >= static_cast<std::int32_t>(size.sh);
     const bool maxT = floorDivide(shiftedT, 8) >= static_cast<std::int32_t>(size.th);
     const std::int32_t relativeS = shiftedS -
