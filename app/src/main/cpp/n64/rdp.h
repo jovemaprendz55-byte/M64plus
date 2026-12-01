@@ -109,6 +109,11 @@ struct RdpTriangleTextureCoefficients final {
     std::array<std::int16_t, 3> dstwDy{};
     std::array<std::int16_t, 3> dstwDeFraction{};
     std::array<std::int16_t, 3> dstwDyFraction{};
+    // Combined signed 16.16 accumulators. Fractions retain their raw bit pattern.
+    std::array<std::int32_t, 3> stwFixed{};
+    std::array<std::int32_t, 3> dstwDxFixed{};
+    std::array<std::int32_t, 3> dstwDeFixed{};
+    std::array<std::int32_t, 3> dstwDyFixed{};
 };
 
 // Z block order: Z, Z fraction, dZ/dX, dZ/dX fraction,
@@ -243,6 +248,15 @@ public:
     static std::array<std::int32_t, 4> adjustTriangleRowStart(
         const RdpTriangleShadeCoefficients& shade,
         const RdpTriangleEdgeState& edge, std::int32_t pixelRow) noexcept;
+};
+
+// Raw S/T/W interpolation for a textured triangle. The returned accumulators
+// are still 16.16; perspective division and tile sampling are later stages.
+class RdpTextureInterpolator final {
+public:
+    static std::array<std::int32_t, 3> interpolateRaw(
+        const RdpTriangleTextureCoefficients& texture, std::int64_t majorX,
+        std::int32_t y, std::int32_t yBase, std::int32_t x) noexcept;
 };
 
 struct RdpCommandPacket final {
