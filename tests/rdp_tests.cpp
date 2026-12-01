@@ -1644,16 +1644,42 @@ void testRdpTextureTriangleRowStartAdjustment() {
     edge.dxHighDy = 0x00001234;
     edge.leftMajor = true;
     edge.doOffset = true;
+
     const auto adjusted = RdpTextureInterpolator::adjustTriangleRowStart(
         texture, edge, 2);
-    edge.doOffset = false;
-    const auto unadjusted = RdpTextureInterpolator::adjustTriangleRowStart(
-        texture, edge, 2);
-    require(adjusted != unadjusted,
-            "texture row start applies RDP subpixel edge correction when enabled");
+    require(adjusted == std::array<std::int32_t, 3>{{
+                304613376, -35227648, 52168704}},
+            "texture row start matches the reference DO_OFFSET vector");
     for (const auto value : adjusted) {
         require((static_cast<std::uint32_t>(value) & 0x3FFU) == 0U,
                 "adjusted texture row starts are aligned to the RDP 10-bit boundary");
+    }
+
+    edge.doOffset = false;
+    const auto unadjusted = RdpTextureInterpolator::adjustTriangleRowStart(
+        texture, edge, 2);
+    require(unadjusted == std::array<std::int32_t, 3>{{
+                305703936, -37339136, 55304192}},
+            "texture row start omits subpixel correction when DO_OFFSET is clear");
+
+    // Negative Y slope, negative edge X, flipped edge, and a row above Y=0.
+    edge.yHigh = 0x3FFCU;
+    edge.xHigh = -0x00123456;
+    edge.dxHighDy = -0x00012345;
+    edge.leftMajor = false;
+    edge.doOffset = true;
+    const auto negative = RdpTextureInterpolator::adjustTriangleRowStart(
+        texture, edge, -2);
+    require(negative == std::array<std::int32_t, 3>{{
+                304516096, -35430400, 52673536}},
+            "texture row start matches signed negative-edge reference vector");
+
+    // Extreme pixel rows must not trigger signed overflow in edge stepping.
+    const auto extreme = RdpTextureInterpolator::adjustTriangleRowStart(
+        texture, edge, INT32_MAX);
+    for (const auto value : extreme) {
+        require((static_cast<std::uint32_t>(value) & 0x3FFU) == 0U,
+                "extreme texture row remains aligned after modular edge stepping");
     }
 }
 
