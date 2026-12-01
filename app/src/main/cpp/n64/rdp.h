@@ -511,6 +511,14 @@ bool evaluateRdpTexturedPixel(const RdpSyncState& state, std::uint8_t tileIndex,
                               std::int32_t s, std::int32_t t,
                               const RdpCombinerColor& shade,
                               RdpCombinerColor& output) noexcept;
+// Evaluates the restricted RGBA16 triangle-texture path from interpolated STW.
+// Supports zero tile shifts and in-range perspective coordinates only.
+bool evaluateRdpTexturedTrianglePixel(const RdpSyncState& state,
+                                      const RdpTriangleTextureCoefficients& texture,
+                                      std::int64_t majorX, std::int32_t y,
+                                      std::int32_t yBase, std::int32_t x,
+                                      const RdpCombinerColor& shade,
+                                      RdpCombinerColor& output) noexcept;
 
 // Builds combiner constants from decoded RDP synchronization state. Dynamic
 // sources (texture, shade, noise and LOD) remain zero until their producers exist.
