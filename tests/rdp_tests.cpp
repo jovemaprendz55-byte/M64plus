@@ -5313,7 +5313,7 @@ void testFlatFillTriangleUsesNegativeLowerEdgeSlope() {
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read negative lower-edge slope triangle output pixel");
             const std::uint32_t left = y < 2U ? 2U : (y == 2U ? 3U : 2U);
-            const bool covered = y < 4U && x >= left && x <= 6U;
+            const bool covered = y < 4U && x >= left && x < 6U;
             require(pixel == (covered ? fill : sentinel),
                     "negative minor-edge slope moves left after middle Y");
         }
