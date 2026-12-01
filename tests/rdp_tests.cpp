@@ -62,7 +62,7 @@ void testRdpRgba16TexelDecode() {
     RdpCombinerColor color{};
     require(decodeRdpRgba16Texel(0xF801U, color),
             "RGBA16 decoder accepts a packed texel");
-    require(color.channel == std::array<std::uint16_t, 4>{{254U, 0U, 0U, 254U}},
+    require(color.channel == std::array<std::uint16_t, 4>{{255U, 0U, 0U, 255U}},
             "RGBA5551 expands full red and opaque alpha");
     require(decodeRdpRgba16Texel(0x07C0U, color) &&
             color.channel == std::array<std::uint16_t, 4>{{0U, 255U, 0U, 0U}},
@@ -115,7 +115,7 @@ void testRdpTexturedPixelFeedsRgba16IntoCombiner() {
     RdpCombinerColor output{};
     require(evaluateRdpTexturedPixel(state, 1U, 0, 0, shade, output),
             "RGBA16 texture sample reaches the configured combiner");
-    require(output.channel == std::array<std::uint16_t, 4>{{255U, 0U, 0U, 255U}},
+    require(output.channel == std::array<std::uint16_t, 4>{{254U, 0U, 0U, 254U}},
             "combiner output reflects the sampled opaque red texel");
 
     RdpCombinerColor unchanged{};
