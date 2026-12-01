@@ -1,6 +1,8 @@
 package com.jsr.m64plus;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
@@ -52,6 +54,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunCpuSlice(long handle, int instructionBudget);
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
+    private static native String nativeGetDiagnosticLog(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
@@ -77,6 +80,14 @@ public final class MainActivity extends Activity {
         int margin = (int) (16 * getResources().getDisplayMetrics().density);
         buttonParams.setMargins(margin, margin, margin, margin);
         root.addView(openRomButton, buttonParams);
+        Button copyLogsButton = new Button(this);
+        copyLogsButton.setText("COPIAR LOGS");
+        FrameLayout.LayoutParams logsParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.END);
+        logsParams.setMargins(margin, margin, margin, margin);
+        root.addView(copyLogsButton, logsParams);
+        copyLogsButton.setOnClickListener(view -> copyDiagnosticLogs());
         cpuStatusView = new TextView(this);
         cpuStatusView.setText("M64plus pronto. Selecione uma ROM para iniciar o teste.");
         cpuStatusView.setTextColor(android.graphics.Color.WHITE);
@@ -93,6 +104,26 @@ public final class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         setContentView(root);
     }
+    private void copyDiagnosticLogs() {
+        final String diagnostic;
+        synchronized (nativeMachineLock) {
+            diagnostic = nativeMachineHandle == 0L
+                    ? "M64plus: máquina não inicializada."
+                    : nativeGetDiagnosticLog(nativeMachineHandle);
+        }
+        String report = "M64plus Android diagnostic\\n" +
+                "ROM iniciada: " + cartridgeBooted + "\\n" +
+                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\\n" +
+                (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic);
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("M64plus logs", report));
+            Toast.makeText(this, "Logs copiados. Cole aqui na conversa.", Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, "Não foi possível acessar a área de transferência.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void openRomPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
