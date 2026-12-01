@@ -76,6 +76,10 @@ void MipsCpu::reset(std::uint64_t pc) {
     firstFaultCause_ = 0;
     firstFaultEpc_ = 0;
     firstFaultBadVAddr_ = 0;
+    firstFaultRegisters_.fill(0);
+    firstFaultTrace_ = {};
+    firstFaultTraceSize_ = 0;
+    firstFaultTlbEntries_ = {};
 }
 std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
     return index < gpr_.size() ? (index == 0 ? 0 : gpr_[index]) : 0;
@@ -102,6 +106,20 @@ std::uint8_t MipsCpu::firstFaultCode() const noexcept { return firstFaultCode_; 
 std::uint64_t MipsCpu::firstFaultCause() const noexcept { return firstFaultCause_; }
 std::uint64_t MipsCpu::firstFaultEpc() const noexcept { return firstFaultEpc_; }
 std::uint64_t MipsCpu::firstFaultBadVAddr() const noexcept { return firstFaultBadVAddr_; }
+std::uint64_t MipsCpu::firstFaultRegister(unsigned index) const noexcept {
+    return index < firstFaultRegisters_.size() ? (index == 0 ? 0 : firstFaultRegisters_[index]) : 0;
+}
+std::size_t MipsCpu::firstFaultInstructionCount() const noexcept { return firstFaultTraceSize_; }
+bool MipsCpu::readFirstFaultInstruction(std::size_t index, InstructionSnapshot& output) const noexcept {
+    if (index >= firstFaultTraceSize_) return false;
+    output = firstFaultTrace_[index];
+    return true;
+}
+bool MipsCpu::readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
+    if (index >= firstFaultTlbEntries_.size()) return false;
+    output = firstFaultTlbEntries_[index];
+    return true;
+}
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
 void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
@@ -328,6 +346,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
             firstFaultCause_ = lastExceptionCause_;
             firstFaultEpc_ = lastExceptionEpc_;
             firstFaultBadVAddr_ = lastExceptionBadVAddr_;
+            firstFaultRegisters_ = gpr_;
+            firstFaultTraceSize_ = std::min<std::size_t>(kFirstFaultTraceCount, instructionHistorySize_);
+            const std::size_t historyOldest = (instructionHistoryNext_ + kInstructionHistoryCount -
+                                                instructionHistorySize_) % kInstructionHistoryCount;
+            const std::size_t historyStart = instructionHistorySize_ - firstFaultTraceSize_;
+            for (std::size_t i = 0; i < firstFaultTraceSize_; ++i) {
+                firstFaultTrace_[i] = instructionHistory_[
+                    (historyOldest + historyStart + i) % kInstructionHistoryCount];
+            }
+            for (std::size_t i = 0; i < firstFaultTlbEntries_.size(); ++i)
+                tlb_.readEntry(i, firstFaultTlbEntries_[i]);
         }
         haltedOnException_ = haltOnExceptionEnabled_ &&
             code != ExceptionCode::Interrupt;
