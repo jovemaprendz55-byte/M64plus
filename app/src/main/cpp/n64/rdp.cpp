@@ -761,10 +761,14 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
 
     const std::int32_t shiftedS = shiftCoordinate(s, tile.shiftS);
     const std::int32_t shiftedT = shiftCoordinate(t, tile.shiftT);
-    // Use mathematical floor for signed coordinates. Right-shifting a
-    // negative signed integer is implementation-defined in C++17.
+    // The max flags are evaluated in the original texture-image coordinate
+    // space. Sampling itself is relative to the tile's SL/TL origin.
     const bool maxS = floorDivide(shiftedS, 8) >= static_cast<std::int32_t>(size.sh);
     const bool maxT = floorDivide(shiftedT, 8) >= static_cast<std::int32_t>(size.th);
+    const std::int32_t relativeS = shiftedS -
+        static_cast<std::int32_t>(size.sl) * 8;
+    const std::int32_t relativeT = shiftedT -
+        static_cast<std::int32_t>(size.tl) * 8;
     RdpTextureCoordinate candidate{};
     const auto clampCoordinate = [](std::int32_t coordinate,
                                     bool clampEnabled, bool maximum,
@@ -788,9 +792,9 @@ bool transformRdpTextureCoordinates(const RdpSyncState& state,
             integer = static_cast<std::int32_t>(floorDivide(coordinate, 32));
         }
     };
-    clampCoordinate(shiftedS, tile.clampS, maxS, size.sl, size.sh,
+    clampCoordinate(relativeS, tile.clampS, maxS, size.sl, size.sh,
                     candidate.s, candidate.sFraction);
-    clampCoordinate(shiftedT, tile.clampT, maxT, size.tl, size.th,
+    clampCoordinate(relativeT, tile.clampT, maxT, size.tl, size.th,
                     candidate.t, candidate.tFraction);
     output = candidate;
     return true;
