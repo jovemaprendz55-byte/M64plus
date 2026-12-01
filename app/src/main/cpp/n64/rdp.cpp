@@ -757,6 +757,21 @@ bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
     return true;
 }
 
+
+bool decodeRdpRgba16Texel(std::uint16_t texel, RdpCombinerColor& color) noexcept {
+    const auto expand5 = [](std::uint16_t value) noexcept -> std::uint16_t {
+        const std::uint16_t fiveBits = static_cast<std::uint16_t>(value & 0x1FU);
+        return static_cast<std::uint16_t>((fiveBits << 3U) | (fiveBits >> 2U));
+    };
+    RdpCombinerColor decoded{};
+    decoded.channel[0] = expand5(static_cast<std::uint16_t>(texel >> 11U));
+    decoded.channel[1] = expand5(static_cast<std::uint16_t>(texel >> 6U));
+    decoded.channel[2] = expand5(static_cast<std::uint16_t>(texel >> 1U));
+    decoded.channel[3] = (texel & 1U) != 0U ? 0xFFU : 0U;
+    color = decoded;
+    return true;
+}
+
 namespace {
 std::int32_t signExtendCombiner9(std::uint16_t value) noexcept {
     const std::int32_t bits = static_cast<std::int32_t>(value & 0x01FFU);
