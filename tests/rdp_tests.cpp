@@ -118,6 +118,20 @@ void testRdpTexturedPixelFeedsRgba16IntoCombiner() {
     require(output.channel == std::array<std::uint16_t, 4>{{254U, 0U, 0U, 254U}},
             "combiner output reflects the sampled opaque red texel");
 
+    // Exercise the complete initial triangle-coordinate path: interpolated
+    // 16.16 STW -> hardware perspective reciprocal -> tile-relative S/T ->
+    // RGBA16 TMEM sample -> combiner. The origin maps to texel (0, 0).
+    state.otherModes.perspectiveTexture = true;
+    state.lastTriangle.edge.tile = 1U;
+    RdpTriangleTextureCoefficients triangleTexture{};
+    triangleTexture.stwFixed = {{0, 0, 0x00010000}};
+    RdpCombinerColor triangleOutput{};
+    require(evaluateRdpTexturedTrianglePixel(
+                state, triangleTexture, 0, 0, 0, 0, shade, triangleOutput),
+            "interpolated triangle STW reaches perspective correction and RGBA16 combiner");
+    require(triangleOutput.channel == std::array<std::uint16_t, 4>{{254U, 0U, 0U, 254U}},
+            "triangle STW path samples the expected opaque red texel");
+
     RdpCombinerColor unchanged{};
     unchanged.channel = {{9U, 8U, 7U, 6U}};
     state.tiles[1].maskS = 1U;
