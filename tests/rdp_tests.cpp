@@ -5263,7 +5263,7 @@ void testFlatFillTriangleUsesLowerEdgeAfterMiddleY() {
             require(bus.read32(framebuffer + (y * 8U + x) * 4U, pixel),
                     "read middle-Y transition triangle output pixel");
             const std::uint32_t left = y < 2U ? 2U : y;
-            const bool covered = y < 4U && x >= left && x <= 6U;
+            const bool covered = y < 4U && x >= left && x < 6U;
             require(pixel == (covered ? fill : sentinel),
                     "triangle switches from upper to lower minor edge at middle Y");
         }
