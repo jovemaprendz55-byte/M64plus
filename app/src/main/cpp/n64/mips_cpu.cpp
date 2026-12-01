@@ -153,6 +153,16 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation, std::uint64_t targetInd
     item.targetIndex = targetIndex;
     item.random = cp0_.read(Cp0::kRandom);
     item.pageMask = cp0_.read(Cp0::kPageMask);
+    TlbEntryData entry3{};
+    if (tlb_.readEntry(3U, entry3)) {
+        item.entry3Occupied = entry3.occupied;
+        item.entry3Vpn2 = entry3.virtualPairBase;
+        item.entry3PageMask = entry3.pageMask;
+        item.entry3EvenPfn = entry3.evenPfn;
+        item.entry3OddPfn = entry3.oddPfn;
+        item.entry3EvenValid = entry3.evenValid;
+        item.entry3OddValid = entry3.oddValid;
+    }
     tlbHistoryNext_ = (tlbHistoryNext_ + 1U) % kTlbHistoryCount;
     if (tlbHistorySize_ < kTlbHistoryCount) ++tlbHistorySize_;
 }
