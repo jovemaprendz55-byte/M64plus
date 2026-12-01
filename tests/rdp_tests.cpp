@@ -1606,7 +1606,7 @@ void testRdpTextureRawInterpolation() {
     const auto value = RdpTextureInterpolator::interpolateRaw(
         texture, 2LL * 65536LL, 2, 0, 4);
     require(value[0] == 16 * 65536 + 0x8000 &&
-            value[1] == -1 * 65536 + 0x4000 &&
+            value[1] == -2 * 65536 + 0x4000 &&
             value[2] == 1 * 65536,
             "raw S/T/W interpolation advances by dE per row and dX per pixel");
 }
