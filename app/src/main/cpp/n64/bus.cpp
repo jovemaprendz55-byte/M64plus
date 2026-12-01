@@ -24,6 +24,12 @@ void Bus::reset() noexcept {
     spWriteLength_ = 0;
     spStatus_ = kSpHalt;
     spProgramCounter_ = 0;
+    spStatusWriteCount_ = 0;
+    spPcWriteCount_ = 0;
+    spMemAddrWriteCount_ = 0;
+    spReadLengthWriteCount_ = 0;
+    spWriteLengthWriteCount_ = 0;
+    lastSpStatusCommand_ = 0;
     spSemaphore_ = 0;
     spDmaBusy_ = false;
     dpStart_ = 0;
@@ -374,6 +380,15 @@ bool Bus::readSpRegister(std::uint32_t address, std::uint32_t& value) const noex
 }
 
 bool Bus::writeSpRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    // Trace CPU-visible SP task setup writes for stalled-RSP diagnostics.
+    switch (address) {
+    case kSpStatus: ++spStatusWriteCount_; lastSpStatusCommand_ = value; break;
+    case kSpPc: ++spPcWriteCount_; break;
+    case kSpMemAddr: ++spMemAddrWriteCount_; break;
+    case kSpReadLength: ++spReadLengthWriteCount_; break;
+    case kSpWriteLength: ++spWriteLengthWriteCount_; break;
+    default: break;
+    }
     switch (address) {
     case kSpPc: spProgramCounter_ = value & 0x0FFCU; return true;
     case kSpMemAddr: spMemAddr_ = value & 0x1FFFU; return true;
