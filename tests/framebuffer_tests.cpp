@@ -45,6 +45,39 @@ void testRgba32ConversionAndStride() {
             "RGBA32 big-endian RGBA to ARGB conversion");
 }
 
+void testViScanoutSelectsFormatAndOrigin() {
+    using namespace m64plus::n64;
+    Rdram rdram;
+    // The VI points past unrelated bytes at a small, known RGBA16 image.
+    require(rdram.write32(0x100U, 0xDEADBEEFU), "write unrelated prefix");
+    require(rdram.write16(0x104U, 0xF801U), "write VI red pixel");
+    require(rdram.write16(0x106U, 0x07C1U), "write VI green pixel");
+    std::vector<std::uint32_t> pixels{0x12345678U};
+    require(RdpFramebuffer::copyViToArgb8888(
+                rdram, 2U, 0x104U, 2U, 1U, pixels),
+            "VI RGBA16 scanout resolves and converts");
+    require(pixels.size() == 2U && pixels[0] == 0xFFFF0000U &&
+            pixels[1] == 0xFF00FF00U,
+            "VI scanout reads exact origin and RGBA16 format");
+
+    require(rdram.write32(0x200U, 0x12345678U), "write VI RGBA32 pixel");
+    require(RdpFramebuffer::copyViToArgb8888(
+                rdram, 3U, 0x200U, 1U, 1U, pixels),
+            "VI RGBA32 scanout resolves and converts");
+    require(pixels.size() == 1U && pixels[0] == 0x78123456U,
+            "VI scanout respects RGBA32 format");
+
+    const auto original = pixels;
+    require(!RdpFramebuffer::copyViToArgb8888(
+                rdram, 0U, 0x200U, 1U, 1U, pixels),
+            "VI blank/invalid type is rejected");
+    require(pixels == original, "invalid VI scanout preserves last valid pixels");
+    require(!RdpFramebuffer::copyViToArgb8888(
+                rdram, 2U, 0x200U, 0U, 1U, pixels),
+            "zero VI width is rejected");
+    require(pixels == original, "invalid VI width preserves last valid pixels");
+}
+
 void testInvalidFrameDoesNotModifyOutput() {
     using namespace m64plus::n64;
     Rdram rdram;
@@ -70,6 +103,7 @@ void testInvalidFrameDoesNotModifyOutput() {
 int main() {
     testRgba16Conversion();
     testRgba32ConversionAndStride();
+    testViScanoutSelectsFormatAndOrigin();
     testInvalidFrameDoesNotModifyOutput();
     std::cout << "All framebuffer tests passed\n";
     return EXIT_SUCCESS;
