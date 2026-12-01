@@ -256,12 +256,19 @@ std::array<std::uint8_t, 4> interpolateShadeImpl(
 
 bool fillTriangle(Bus& bus, const RdpSyncState& state,
                   const RdpTriangleCommand& triangle) noexcept {
-    // First rasterizer slice: unshaded, untextured, un-Z triangles in FILL mode.
-    if (triangle.layout.hasShade || triangle.layout.hasTexture ||
-        triangle.layout.hasZ || !state.hasColorImage ||
-        !state.hasFillColor || !state.hasOtherModes ||
-        (state.otherModes.cycleType != 2U &&
-         state.otherModes.cycleType != 3U) || !state.hasScissor) return false;
+    // First shaded rasterizer slice: shade-only triangles through the
+    // combiner in one/two-cycle mode, plus the existing flat fill path.
+    if (triangle.layout.hasTexture || triangle.layout.hasZ ||
+        !state.hasColorImage || !state.hasOtherModes || !state.hasScissor)
+        return false;
+    const bool shaded = triangle.layout.hasShade;
+    if (shaded) {
+        if (!state.hasCombine || state.otherModes.cycleType > 1U) return false;
+    } else if (!state.hasFillColor ||
+               (state.otherModes.cycleType != 2U &&
+                state.otherModes.cycleType != 3U)) {
+        return false;
+    }
     const RdpImageState& image = state.colorImage;
     if (image.format != 0U || (image.size != 2U && image.size != 3U) ||
         image.width == 0U) return false;
@@ -340,15 +347,35 @@ bool fillTriangle(Bus& bus, const RdpSyncState& state,
                 static_cast<std::uint32_t>(x);
             const std::uint32_t address = static_cast<std::uint32_t>(
                 static_cast<std::uint64_t>(image.address) + pixel * bytesPerPixel);
+            std::uint32_t rgba = state.fillColor;
+            if (shaded) {
+                const std::int32_t subY = y * 4;
+                const std::int64_t majorX = RdpCoverage::majorEdgeX(edge, subY);
+                RdpCombinerColor shadedColor{};
+                if (!evaluateRdpTriangleShadePixel(
+                        state, triangle, majorX, y,
+                        static_cast<std::int32_t>(floorDivide(yh, 4)),
+                        x, shadedColor)) return false;
+                rgba = (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[0])) << 24U) |
+                       (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[1])) << 16U) |
+                       (static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[2])) << 8U) |
+                       static_cast<std::uint32_t>(RdpCombinerMath::clamp9(shadedColor.channel[3]));
+            }
             if (bytesPerPixel == 2U) {
-                const std::uint16_t value = (pixel & 1U) == 0U
-                    ? static_cast<std::uint16_t>(state.fillColor >> 16U)
-                    : static_cast<std::uint16_t>(state.fillColor);
+                const std::uint16_t value = shaded
+                    ? static_cast<std::uint16_t>(
+                        ((rgba >> 27U) & 0x1FU) << 11U |
+                        ((rgba >> 19U) & 0x1FU) << 6U |
+                        ((rgba >> 11U) & 0x1FU) << 1U |
+                        ((rgba & 0xFFU) >= 0x80U ? 1U : 0U))
+                    : ((pixel & 1U) == 0U
+                        ? static_cast<std::uint16_t>(rgba >> 16U)
+                        : static_cast<std::uint16_t>(rgba));
                 if (!bus.write16(address, value)) return false;
-            } else if (!bus.write8(address, static_cast<std::uint8_t>(state.fillColor >> 24U)) ||
-                       !bus.write8(address + 1U, static_cast<std::uint8_t>(state.fillColor >> 16U)) ||
-                       !bus.write8(address + 2U, static_cast<std::uint8_t>(state.fillColor >> 8U)) ||
-                       !bus.write8(address + 3U, static_cast<std::uint8_t>(state.fillColor))) {
+            } else if (!bus.write8(address, static_cast<std::uint8_t>(rgba >> 24U)) ||
+                       !bus.write8(address + 1U, static_cast<std::uint8_t>(rgba >> 16U)) ||
+                       !bus.write8(address + 2U, static_cast<std::uint8_t>(rgba >> 8U)) ||
+                       !bus.write8(address + 3U, static_cast<std::uint8_t>(rgba))) {
                 return false;
             }
         }
@@ -1428,9 +1455,10 @@ RdpProcessResult RdpCommandProcessor::processNext(
             return RdpProcessResult::Unsupported;
         state.lastTriangle = triangle;
         state.hasTriangle = true;
-        // The initial flat-fill path is deliberately limited to opcode 0x08.
-        // Shading, texturing and Z-buffer variants remain explicitly unsupported.
-        if (packet.info.opcode != 0x08U) return RdpProcessResult::Unsupported;
+        // Shade-only and flat-fill triangles are supported by the first
+        // color rasterizer slice. Texture and Z variants remain unsupported.
+        if (triangle.layout.hasTexture || triangle.layout.hasZ)
+            return RdpProcessResult::Unsupported;
         return fillTriangle(bus, state, triangle)
             ? RdpProcessResult::Processed : RdpProcessResult::Unsupported;
     }
