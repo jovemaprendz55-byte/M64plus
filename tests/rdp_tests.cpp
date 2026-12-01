@@ -1726,6 +1726,44 @@ void testRdpPrimitiveDepthCommand() {
 
 
 
+void testRdpTileShiftAndClampCoordinates() {
+    using namespace m64plus::n64;
+    RdpSyncState state{};
+    state.hasTile[2] = true;
+    state.hasTileSize[2] = true;
+    state.tiles[2].shiftS = 1U;
+    state.tiles[2].shiftT = 12U;
+    state.tileSizes[2] = {0U, 0U, 0x0FFFU, 0x0FFFU};
+
+    RdpTextureCoordinate coordinates{};
+    require(transformRdpTextureCoordinates(state, 2U, 0x2041, 0x0011,
+                                           coordinates),
+            "RDP tile coordinate shift accepts a configured tile");
+    require(coordinates.s == 64 && coordinates.sFraction == 0U &&
+            coordinates.t == 8 && coordinates.tFraction == 16U,
+            "RDP applies right shift below 11 and left shift at 12 before texel extraction");
+
+    state.tiles[2].shiftS = 0U;
+    state.tiles[2].clampS = true;
+    state.tileSizes[2].sh = 40U;
+    require(transformRdpTextureCoordinates(state, 2U, 0x2000, 0,
+                                           coordinates) &&
+            coordinates.s == 10 && coordinates.sFraction == 0U,
+            "RDP upper-edge clamp uses tile extent and clears S fraction");
+
+    require(transformRdpTextureCoordinates(state, 2U, 0xFFFF, 0,
+                                           coordinates) &&
+            coordinates.s == 0 && coordinates.sFraction == 0U,
+            "RDP negative clamped S coordinate becomes zero");
+
+    RdpTextureCoordinate unchanged{7, 8, 9U, 10U};
+    require(!transformRdpTextureCoordinates(state, 7U, 0, 0, unchanged),
+            "RDP coordinate transform rejects an unconfigured tile");
+    require(unchanged.s == 7 && unchanged.t == 8 &&
+            unchanged.sFraction == 9U && unchanged.tFraction == 10U,
+            "failed RDP coordinate transform leaves output unchanged");
+}
+
 void testRdpTexturePerspectiveDivide() {
     using namespace m64plus::n64;
     const auto perspective = RdpTextureInterpolator::perspectiveDivide(
@@ -8114,6 +8152,7 @@ int main() {
     testRdpRgba16TextureSampler();
         testRdpRgba16TexelDecode();
         testRdpTexturedPixelFeedsRgba16IntoCombiner();
+    testRdpTileShiftAndClampCoordinates();
     testRdpTexturePerspectiveDivide();
     testRdpTextureRawInterpolation();
     testRdpTextureTriangleRowStartAdjustment();
