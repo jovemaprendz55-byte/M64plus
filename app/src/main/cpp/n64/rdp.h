@@ -489,6 +489,12 @@ bool sampleRdpTextureRgba16(const RdpSyncState& state, std::uint8_t tileIndex,
 // Expands one N64 RGBA5551 texel into 8-bit combiner channels.
 bool decodeRdpRgba16Texel(std::uint16_t texel, RdpCombinerColor& color) noexcept;
 
+// Runs the supported RGBA16 TMEM sample through the configured RDP combiner.
+bool evaluateRdpTexturedPixel(const RdpSyncState& state, std::uint8_t tileIndex,
+                              std::int32_t s, std::int32_t t,
+                              const RdpCombinerColor& shade,
+                              RdpCombinerColor& output) noexcept;
+
 // Builds combiner constants from decoded RDP synchronization state. Dynamic
 // sources (texture, shade, noise and LOD) remain zero until their producers exist.
 RdpCombinerInputs makeRdpCombinerInputs(const RdpSyncState& state) noexcept;
