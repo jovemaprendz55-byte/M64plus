@@ -76,6 +76,10 @@ void MipsCpu::reset(std::uint64_t pc) {
     firstFaultCause_ = 0;
     firstFaultEpc_ = 0;
     firstFaultBadVAddr_ = 0;
+    firstFaultTlbChecked_ = false;
+    firstFaultTlbProbeIndex_ = -2;
+    firstFaultTlbAsid_ = 0;
+    firstFaultTlbResult_ = 0;
     firstFaultRegisters_.fill(0);
     firstFaultTrace_ = {};
     firstFaultTraceSize_ = 0;
@@ -106,6 +110,10 @@ std::uint8_t MipsCpu::firstFaultCode() const noexcept { return firstFaultCode_; 
 std::uint64_t MipsCpu::firstFaultCause() const noexcept { return firstFaultCause_; }
 std::uint64_t MipsCpu::firstFaultEpc() const noexcept { return firstFaultEpc_; }
 std::uint64_t MipsCpu::firstFaultBadVAddr() const noexcept { return firstFaultBadVAddr_; }
+bool MipsCpu::firstFaultTlbChecked() const noexcept { return firstFaultTlbChecked_; }
+int MipsCpu::firstFaultTlbProbeIndex() const noexcept { return firstFaultTlbProbeIndex_; }
+std::uint8_t MipsCpu::firstFaultTlbAsid() const noexcept { return firstFaultTlbAsid_; }
+std::uint8_t MipsCpu::firstFaultTlbResult() const noexcept { return firstFaultTlbResult_; }
 std::uint64_t MipsCpu::firstFaultRegister(unsigned index) const noexcept {
     return index < firstFaultRegisters_.size() ? (index == 0 ? 0 : firstFaultRegisters_[index]) : 0;
 }
@@ -326,6 +334,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
     const bool inDelaySlot = pendingBranch_;
     std::uint32_t instructionAddress = static_cast<std::uint32_t>(pc_);
     std::uint32_t currentInstruction = 0;
+    bool faultTlbChecked = false;
+    int faultTlbProbeIndex = -2;
+    std::uint8_t faultTlbAsid = 0;
+    std::uint8_t faultTlbResult = 0;
     const auto takeException = [&](ExceptionCode code, std::uint64_t badAddress = 0,
                                     bool tlbRefill = false, unsigned coprocessorNumber = 0) {
         hasLastException_ = true;
@@ -357,6 +369,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
             firstFaultCause_ = lastExceptionCause_;
             firstFaultEpc_ = lastExceptionEpc_;
             firstFaultBadVAddr_ = lastExceptionBadVAddr_;
+            firstFaultTlbChecked_ = faultTlbChecked;
+            firstFaultTlbProbeIndex_ = faultTlbProbeIndex;
+            firstFaultTlbAsid_ = faultTlbAsid;
+            firstFaultTlbResult_ = faultTlbResult;
             firstFaultRegisters_ = gpr_;
             firstFaultTraceSize_ = std::min<std::size_t>(kFirstFaultTraceCount, instructionHistorySize_);
             const std::size_t historyOldest = (instructionHistoryNext_ + kInstructionHistoryCount -
@@ -396,8 +412,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
     // while the software-managed TLB is disabled.
     if (tlbEnabled_ || pcInDirectSegment || pcInSupervisorSegment || pcInKernelSegment3) {
         std::uint32_t translated = 0;
-        const auto result = tlb_.translate(pc_, static_cast<std::uint8_t>(
-            cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated);
+        faultTlbChecked = true;
+        faultTlbAsid = static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU);
+        faultTlbProbeIndex = tlb_.probe(pc_, faultTlbAsid);
+        const auto result = tlb_.translate(pc_, faultTlbAsid, false, translated);
+        faultTlbResult = static_cast<std::uint8_t>(result);
         if (result == TlbResult::Miss)
             return takeException(ExceptionCode::TlbLoad, pc_, true);
         if (result == TlbResult::Invalid)
