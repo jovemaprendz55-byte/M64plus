@@ -68,6 +68,14 @@ void MipsCpu::reset(std::uint64_t pc) {
     lastExceptionEpc_ = 0;
     lastExceptionStatus_ = 0;
     lastExceptionBadVAddr_ = 0;
+    hasFirstNonInterruptException_ = false;
+    firstFaultPc_ = 0;
+    firstFaultInstruction_ = 0;
+    firstFaultPhysicalAddress_ = 0;
+    firstFaultCode_ = 0;
+    firstFaultCause_ = 0;
+    firstFaultEpc_ = 0;
+    firstFaultBadVAddr_ = 0;
 }
 std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
     return index < gpr_.size() ? (index == 0 ? 0 : gpr_[index]) : 0;
@@ -86,6 +94,14 @@ std::uint64_t MipsCpu::lastExceptionCause() const noexcept { return lastExceptio
 std::uint64_t MipsCpu::lastExceptionEpc() const noexcept { return lastExceptionEpc_; }
 std::uint64_t MipsCpu::lastExceptionStatus() const noexcept { return lastExceptionStatus_; }
 std::uint64_t MipsCpu::lastExceptionBadVAddr() const noexcept { return lastExceptionBadVAddr_; }
+bool MipsCpu::hasFirstNonInterruptException() const noexcept { return hasFirstNonInterruptException_; }
+std::uint64_t MipsCpu::firstFaultPc() const noexcept { return firstFaultPc_; }
+std::uint32_t MipsCpu::firstFaultInstruction() const noexcept { return firstFaultInstruction_; }
+std::uint32_t MipsCpu::firstFaultPhysicalAddress() const noexcept { return firstFaultPhysicalAddress_; }
+std::uint8_t MipsCpu::firstFaultCode() const noexcept { return firstFaultCode_; }
+std::uint64_t MipsCpu::firstFaultCause() const noexcept { return firstFaultCause_; }
+std::uint64_t MipsCpu::firstFaultEpc() const noexcept { return firstFaultEpc_; }
+std::uint64_t MipsCpu::firstFaultBadVAddr() const noexcept { return firstFaultBadVAddr_; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
 void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
@@ -301,6 +317,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionEpc_ = cp0_.read(Cp0::kEpc);
         lastExceptionStatus_ = cp0_.read(Cp0::kStatus);
         lastExceptionBadVAddr_ = cp0_.read(Cp0::kBadVAddr);
+        // Preserve the first architectural fault separately: timer/MI interrupts
+        // may occur later and must not overwrite the original failure evidence.
+        if (code != ExceptionCode::Interrupt && !hasFirstNonInterruptException_) {
+            hasFirstNonInterruptException_ = true;
+            firstFaultPc_ = lastExceptionPc_;
+            firstFaultInstruction_ = lastExceptionInstruction_;
+            firstFaultPhysicalAddress_ = lastExceptionPhysicalAddress_;
+            firstFaultCode_ = lastExceptionCode_;
+            firstFaultCause_ = lastExceptionCause_;
+            firstFaultEpc_ = lastExceptionEpc_;
+            firstFaultBadVAddr_ = lastExceptionBadVAddr_;
+        }
         haltedOnException_ = haltOnExceptionEnabled_ &&
             code != ExceptionCode::Interrupt;
         pendingBranch_ = false;
