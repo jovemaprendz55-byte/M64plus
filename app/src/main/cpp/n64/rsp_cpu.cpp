@@ -872,7 +872,7 @@ bool RspCpu::step(Bus& bus) noexcept {
     case 0x03U: // JAL
         if (inDelaySlot) { halted_ = true; faulted_ = true; return false; }
         scheduleBranch = true;
-        branchTarget = (instruction & 0x03FFFFFFU) << 2U;
+        branchTarget = ((instruction & 0x03FFFFFFU) << 2U) & kPcMask;
         if (opcode == 0x03U) {
             destination = 31U;
             result = (nextPc + 4U) & kPcMask;
