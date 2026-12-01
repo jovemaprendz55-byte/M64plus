@@ -142,6 +142,13 @@ bool RspCpu::executeVector(unsigned element, unsigned vt, unsigned vs,
         if (value > 32767) return 0x7FFFU;
         return static_cast<std::uint16_t>(value);
     };
+    if (function == 0x12U) { // VZERO: clear destination lanes and ACC_LO.
+        for (unsigned lane = 0; lane < 8U; ++lane) {
+            vr_[vd][lane] = 0U;
+            accumulator_[lane].lo = 0U;
+        }
+        return true;
+    }
     if (function == 0x02U || function == 0x0AU) { // VRNDP / VRNDN
         std::array<std::uint16_t, 8> source{};
         for (unsigned lane = 0; lane < 8U; ++lane)
