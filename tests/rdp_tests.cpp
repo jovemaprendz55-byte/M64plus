@@ -5922,7 +5922,7 @@ void testFlatFillTriangleHonorsFractionalYBounds() {
             (1ULL << 32U) | (9ULL << 16U) | 17ULL,
         (2ULL * 65536ULL) << 32U,
         (2ULL * 65536ULL) << 32U,
-        (2ULL * 65536ULL) << 32U
+        (4ULL * 65536ULL) << 32U
     };
     for (std::size_t i = 0U; i < sizeof(commands) / sizeof(commands[0]); ++i)
         require(bus.write64(stream + static_cast<std::uint32_t>(i * 8U), commands[i]),
