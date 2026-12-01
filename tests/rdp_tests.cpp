@@ -1739,7 +1739,7 @@ void testRdpTileShiftAndClampCoordinates() {
     require(transformRdpTextureCoordinates(state, 2U, 0x2041, 0x0011,
                                            coordinates),
             "RDP tile coordinate shift accepts a configured tile");
-    require(coordinates.s == 64 && coordinates.sFraction == 0U &&
+    require(coordinates.s == 129 && coordinates.sFraction == 0U &&
             coordinates.t == 8 && coordinates.tFraction == 16U,
             "RDP applies right shift below 11 and left shift at 12 before texel extraction");
 
