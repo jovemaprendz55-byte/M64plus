@@ -4,7 +4,9 @@
 #include "n64/cp0.h"
 #include "n64/tlb.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <type_traits>
 namespace m64plus::n64 {
 namespace {
@@ -949,7 +951,116 @@ bool MipsCpu::stepMemory(Memory& memory) {
         } else if (rs == 0x06U) { // CTC1: write FPU control register.
             if ((instruction & 0x7FFU) != 0U || rd != 31U)
                 return takeException(ExceptionCode::ReservedInstruction);
-            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);        } else {
+            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);
+        } else if (rs == 0x08U) { // BC1F/BC1T and likely variants (FCC0).
+            if (inDelaySlot || (rt & 0x03U) != 0U)
+                return takeException(ExceptionCode::ReservedInstruction);
+            const bool condition = (fcr31_ & (1U << 23U)) != 0U;
+            const bool branchOnTrue = (rt & 0x01U) != 0U;
+            const bool take = condition == branchOnTrue;
+            const bool likely = (rt & 0x02U) != 0U;
+            scheduleBranch = take;
+            branchTarget = take ? branchRelative() : sequentialPc + 4U;
+            annulDelaySlot = likely && !take;
+            scheduleBranch = !annulDelaySlot;
+        } else if (rs == 0x10U || rs == 0x11U) { // Single/double arithmetic.
+            const bool isDouble = rs == 0x11U;
+            const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
+            const unsigned ft = rt;
+            const unsigned fs = rd;
+            const unsigned fd = shift;
+            const unsigned fpFunction = function;
+            if (isDouble && !fr && ((fs & 1U) != 0U || (ft & 1U) != 0U ||
+                                    (fd & 1U) != 0U))
+                return takeException(ExceptionCode::ReservedInstruction);
+            const auto readSingle = [&](unsigned index) {
+                std::uint32_t bits = static_cast<std::uint32_t>(fpr_[index]);
+                float value = 0.0F;
+                std::memcpy(&value, &bits, sizeof(value));
+                return value;
+            };
+            const auto writeSingle = [&](unsigned index, float value) {
+                std::uint32_t bits = 0;
+                std::memcpy(&bits, &value, sizeof(bits));
+                fpr_[index] = (fpr_[index] & 0xFFFFFFFF00000000ULL) | bits;
+            };
+            const auto readDouble = [&](unsigned index) {
+                std::uint64_t bits = 0;
+                if (fr) {
+                    bits = fpr_[index];
+                } else {
+                    bits = (static_cast<std::uint64_t>(
+                                static_cast<std::uint32_t>(fpr_[index])) << 32U) |
+                           static_cast<std::uint32_t>(fpr_[index + 1U]);
+                }
+                double value = 0.0;
+                std::memcpy(&value, &bits, sizeof(value));
+                return value;
+            };
+            const auto writeDouble = [&](unsigned index, double value) {
+                std::uint64_t bits = 0;
+                std::memcpy(&bits, &value, sizeof(bits));
+                if (fr) {
+                    fpr_[index] = bits;
+                } else {
+                    fpr_[index] = (fpr_[index] & 0xFFFFFFFF00000000ULL) |
+                                  static_cast<std::uint32_t>(bits >> 32U);
+                    fpr_[index + 1U] = (fpr_[index + 1U] & 0xFFFFFFFF00000000ULL) |
+                                       static_cast<std::uint32_t>(bits);
+                }
+            };
+            if (fpFunction >= 0x30U && fpFunction <= 0x3FU) {
+                const bool unordered = isDouble
+                    ? (std::isnan(readDouble(fs)) || std::isnan(readDouble(ft)))
+                    : (std::isnan(readSingle(fs)) || std::isnan(readSingle(ft)));
+                const double left = isDouble ? readDouble(fs) : readSingle(fs);
+                const double right = isDouble ? readDouble(ft) : readSingle(ft);
+                const bool equal = !unordered && left == right;
+                const bool less = !unordered && left < right;
+                const unsigned predicate = fpFunction & 0x07U;
+                const bool condition = (unordered && (predicate & 0x01U) != 0U) ||
+                    (equal && (predicate & 0x02U) != 0U) ||
+                    (less && (predicate & 0x04U) != 0U);
+                if (unordered && (fpFunction & 0x08U) != 0U)
+                    fcr31_ |= (1U << 6U);
+                fcr31_ = condition ? (fcr31_ | (1U << 23U))
+                                   : (fcr31_ & ~(1U << 23U));
+            } else {
+                if (isDouble) {
+                    const double left = readDouble(fs);
+                    const double right = readDouble(ft);
+                    double value = 0.0;
+                    switch (fpFunction) {
+                    case 0x00: value = left + right; break;
+                    case 0x01: value = left - right; break;
+                    case 0x02: value = left * right; break;
+                    case 0x03: value = left / right; break;
+                    case 0x04: value = std::sqrt(left); break;
+                    case 0x05: value = std::fabs(left); break;
+                    case 0x06: value = left; break;
+                    case 0x07: value = -left; break;
+                    default: return takeException(ExceptionCode::ReservedInstruction);
+                    }
+                    writeDouble(fd, value);
+                } else {
+                    const float left = readSingle(fs);
+                    const float right = readSingle(ft);
+                    float value = 0.0F;
+                    switch (fpFunction) {
+                    case 0x00: value = left + right; break;
+                    case 0x01: value = left - right; break;
+                    case 0x02: value = left * right; break;
+                    case 0x03: value = left / right; break;
+                    case 0x04: value = std::sqrt(left); break;
+                    case 0x05: value = std::fabs(left); break;
+                    case 0x06: value = left; break;
+                    case 0x07: value = -left; break;
+                    default: return takeException(ExceptionCode::ReservedInstruction);
+                    }
+                    writeSingle(fd, value);
+                }
+            }
+        } else {
             return takeException(ExceptionCode::ReservedInstruction);
         }
         break;
