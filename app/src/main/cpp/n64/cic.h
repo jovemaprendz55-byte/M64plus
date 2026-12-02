@@ -14,7 +14,7 @@ enum class TvType : std::uint8_t { Pal = 0, Ntsc = 1, Mpal = 2 };
 struct CicInfo final {
     CicType type = CicType::Unknown;
     std::uint8_t seed = 0x3FU; // documented HLE fallback: CIC-6102
-    std::uint32_t osCicId = 0U;
+    std::uint32_t osCicId = 6102U; // CIC-6102-compatible fallback
     bool recognized = false;
 };
 
