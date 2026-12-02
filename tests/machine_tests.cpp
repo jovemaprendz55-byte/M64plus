@@ -3514,6 +3514,53 @@ void testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite() {
 }
 
 
+void testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned ft, unsigned fs, unsigned fd,
+                               unsigned function) {
+        return (0x11U << 26U) | (17U << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                               m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR for double arithmetic Underflow trap");
+    cpu.setRegister(8U, 0x0010000000000000ULL);
+    cpu.setRegister(9U, 0x3FE0000000000001ULL);
+    cpu.setRegister(10U, 1U << 8U);
+    cpu.setRegister(11U, 0x5A5AA5A5U);
+    require(bus.write32(0U, transfer(5U, 8U, 1U)),
+            "load first double Underflow operand");
+    require(bus.write32(4U, transfer(5U, 9U, 2U)),
+            "load second double Underflow operand");
+    require(bus.write32(8U, transfer(6U, 10U, 31U)),
+            "enable double Underflow exception in FCR31");
+    require(bus.write32(12U, arithmetic(2U, 1U, 3U, 2U)),
+            "encode inexact subnormal MUL.D");
+    require(bus.write32(16U, transfer(0U, 11U, 3U)),
+            "place sentinel read after inexact subnormal MUL.D");
+    require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
+            "load double operands and enable Underflow trap");
+    require(machine.stepCpu(), "execute enabled double Underflow exception");
+    const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                ((cause >> 2U) & 0x1FULL) == 15U,
+            "enabled inexact MUL.D Underflow raises Floating Point exception");
+    require(cpu.lastExceptionEpc() == 12U &&
+                cpu.pc() == 0xFFFFFFFF80000180ULL,
+            "enabled MUL.D Underflow records EPC and enters exception vector");
+    require(cpu.reg(11U) == 0x5A5AA5A5U,
+            "instruction after enabled MUL.D Underflow does not execute");
+}
+
+
 void testCpuCop1DoubleArithmeticInexactFlags() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -6315,6 +6362,7 @@ int main() {
     testCpuCop1ReservedFormatRaisesReservedInstruction();
     testCpuCop1DoubleArithmeticUnderflowOverflowFlags();
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
+    testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticInexactFlags();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
