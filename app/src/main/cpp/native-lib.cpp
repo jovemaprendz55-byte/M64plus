@@ -801,6 +801,31 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Physical=0x" << std::hex << eret.physicalAddress;
     }
     report << std::dec << "\n";
+    report << "CPU exception/ERET chronology:\n";
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionHistoryCount; ++i) {
+        m64plus::n64::ExceptionEventSnapshot event{};
+        if (!cpu.readExceptionEvent(i, event)) break;
+        report << "EX[" << std::dec << i << "] code="
+               << static_cast<unsigned>(event.code)
+               << " tlbRefill=" << (event.tlbRefill ? "true" : "false")
+               << " PC=0x" << std::hex << event.pc
+               << " BadVAddr=0x" << event.badAddress
+               << " Cause=0x" << event.cause
+               << " EPC=0x" << event.epc
+               << " Status=0x" << event.status
+               << " vector=0x" << event.vector << "\n";
+    }
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionReturnHistoryCount; ++i) {
+        m64plus::n64::ExceptionReturnSnapshot ret{};
+        if (!cpu.readExceptionReturn(i, ret)) break;
+        report << "ER[" << std::dec << i << "] instructionPC=0x" << std::hex
+               << ret.instructionPc << " targetPC=0x" << ret.targetPc
+               << " EPC=0x" << ret.epc << " Cause=0x" << ret.cause
+               << " Status=0x" << ret.status
+               << " TLBProbe=" << std::dec << ret.tlbProbeIndex
+               << " TLBResult=" << static_cast<unsigned>(ret.tlbResult)
+               << " Physical=0x" << std::hex << ret.physicalAddress << "\n";
+    }
     report << "CPU exception: present=" << (cpu.hasLastException() ? "true" : "false")
            << " code=" << std::dec << static_cast<unsigned>(cpu.lastExceptionCode())
            << " tlbRefill=" << (cpu.lastExceptionTlbRefill() ? "true" : "false")
