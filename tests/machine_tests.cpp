@@ -2984,6 +2984,65 @@ void testCpuCop0TlbInstructionsWriteProbeAndReadEntry() {
 }
 
 
+void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    require(bus.write32(0U, 0x42000002U), "write TLBWI for 16 MiB CP0 round trip");
+    require(bus.write32(4U, 0x42000001U), "write TLBR for 16 MiB CP0 round trip");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    constexpr std::uint64_t pageMask = 0x01FFE000ULL;
+    constexpr std::uint32_t virtualBase = 0x13ABC000U;
+    constexpr std::uint32_t normalizedBase = virtualBase & ~0x01FFFFFFU;
+    constexpr std::uint8_t asid = 0x2AU;
+    constexpr std::uint32_t evenPfn = 0x12345U;
+    constexpr std::uint32_t oddPfn = 0x23456U;
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kIndex, 6U),
+            "select TLB index for 16 MiB CP0 round trip");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kPageMask, pageMask),
+            "write 16 MiB PageMask to CP0");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi,
+                               static_cast<std::uint64_t>(virtualBase) | asid),
+            "write unnormalized EntryHi to CP0");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo0,
+                               (static_cast<std::uint64_t>(evenPfn) << 6U) | 7ULL),
+            "write even EntryLo for 16 MiB mapping");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1,
+                               (static_cast<std::uint64_t>(oddPfn) << 6U) | 7ULL),
+            "write odd EntryLo for 16 MiB mapping");
+
+    require(machine.stepCpu(), "CPU executes 16 MiB TLBWI");
+    TlbEntryData installed{};
+    require(cpu.readTlbEntry(6U, installed) && installed.occupied,
+            "TLBWI installs the selected 16 MiB entry");
+    require(installed.pageMask == pageMask &&
+            installed.virtualPairBase == normalizedBase,
+            "TLBWI stores the supported PageMask and normalized VPN");
+    require(installed.evenPfn == evenPfn && installed.oddPfn == oddPfn,
+            "TLBWI stores both 16 MiB page frame numbers");
+
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kPageMask, 0U),
+            "clear PageMask before TLBR");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0U),
+            "clear EntryHi before TLBR");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo0, 0U),
+            "clear EntryLo0 before TLBR");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1, 0U),
+            "clear EntryLo1 before TLBR");
+    require(machine.stepCpu(), "CPU executes 16 MiB TLBR");
+    require(cpu.cp0().read(m64plus::n64::Cp0::kPageMask) == pageMask,
+            "TLBR restores the 16 MiB PageMask to CP0");
+    require(cpu.cp0().read(m64plus::n64::Cp0::kEntryHi) ==
+                (static_cast<std::uint64_t>(normalizedBase) | asid),
+            "TLBR restores the normalized VPN and ASID");
+    require(cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0) ==
+                ((static_cast<std::uint64_t>(evenPfn) << 6U) | 7ULL) &&
+            cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1) ==
+                ((static_cast<std::uint64_t>(oddPfn) << 6U) | 7ULL),
+            "TLBR restores both EntryLo values for the large mapping");
+}
+
 void testCpuCop0TlbWriteRandomHonorsWiredBoundary() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -4906,6 +4965,7 @@ int main() {
     testCpuNestedTlbExceptionUpdatesFaultAddressRegisters();
     testCpuXContextWritesOnlyPteBaseField();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
+    testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask();
     testCpuCop0TlbWriteRandomHonorsWiredBoundary();
     testMachineRdpRunnerHonorsCommandBudget();
     testMachineRunsRdpFillIntoFramebuffer();
