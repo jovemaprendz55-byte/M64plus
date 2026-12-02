@@ -1164,7 +1164,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // Cause/Flag bits and trap before committing the FPR result
                     // when the corresponding FCR31 enable is set.
                     if (fpFunction <= 0x03U && std::isfinite(left) &&
-                        std::isfinite(right) && std::isinf(value)) {
+                        std::isfinite(right) && std::isinf(value) &&
+                        !(fpFunction == 0x03U && right == 0.0)) {
                         fcr31_ |= (1U << 14U) | (1U << 4U);
                         if ((fcr31_ & (1U << 9U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
@@ -1201,7 +1202,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // Match the double path: finite operands producing an
                     // infinite arithmetic result signal destination overflow.
                     if (fpFunction <= 0x03U && std::isfinite(left) &&
-                        std::isfinite(right) && std::isinf(value)) {
+                        std::isfinite(right) && std::isinf(value) &&
+                        !(fpFunction == 0x03U && right == 0.0)) {
                         fcr31_ |= (1U << 14U) | (1U << 4U);
                         if ((fcr31_ & (1U << 9U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
