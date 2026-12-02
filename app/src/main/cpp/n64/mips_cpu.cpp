@@ -1159,6 +1159,16 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     case 0x07: value = -left; break;
                     default: return takeException(ExceptionCode::ReservedInstruction);
                     }
+                    // A finite-input arithmetic operation that produces infinity
+                    // has overflowed the destination format. Record the IEEE
+                    // Cause/Flag bits and trap before committing the FPR result
+                    // when the corresponding FCR31 enable is set.
+                    if (fpFunction <= 0x03U && std::isfinite(left) &&
+                        std::isfinite(right) && std::isinf(value)) {
+                        fcr31_ |= (1U << 14U) | (1U << 4U);
+                        if ((fcr31_ & (1U << 9U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
                     writeDouble(fd, value);
                 } else {
                     const float left = readSingle(fs);
@@ -1187,6 +1197,14 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     case 0x06: value = left; break;
                     case 0x07: value = -left; break;
                     default: return takeException(ExceptionCode::ReservedInstruction);
+                    }
+                    // Match the double path: finite operands producing an
+                    // infinite arithmetic result signal destination overflow.
+                    if (fpFunction <= 0x03U && std::isfinite(left) &&
+                        std::isfinite(right) && std::isinf(value)) {
+                        fcr31_ |= (1U << 14U) | (1U << 4U);
+                        if ((fcr31_ & (1U << 9U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
                     }
                     writeSingle(fd, value);
                 }
