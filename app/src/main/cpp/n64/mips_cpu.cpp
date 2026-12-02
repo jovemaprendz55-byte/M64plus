@@ -1139,6 +1139,14 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         if ((fcr31_ & (1U << 11U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
                     }
+                    // Division by zero is raised only for a finite, nonzero
+                    // numerator and a zero denominator (IEEE-754 semantics).
+                    if (fpFunction == 0x03U && std::isfinite(left) &&
+                        left != 0.0 && right == 0.0) {
+                        fcr31_ |= (1U << 15U) | (1U << 5U);
+                        if ((fcr31_ & (1U << 10U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
                     double value = 0.0;
                     switch (fpFunction) {
                     case 0x00: value = left + right; break;
@@ -1159,6 +1167,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     if (fpFunction == 0x04U && left < 0.0F) {
                         fcr31_ |= (1U << 16U) | (1U << 6U);
                         if ((fcr31_ & (1U << 11U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    // Match the double-precision divide-by-zero handling.
+                    if (fpFunction == 0x03U && std::isfinite(left) &&
+                        left != 0.0F && right == 0.0F) {
+                        fcr31_ |= (1U << 15U) | (1U << 5U);
+                        if ((fcr31_ & (1U << 10U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
                     }
                     float value = 0.0F;
