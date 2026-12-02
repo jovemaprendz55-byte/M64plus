@@ -3490,6 +3490,35 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
 }
 
 
+void testCicBootIdDefaultsAndMapsStandardCics() {
+    using m64plus::n64::CicType;
+    using m64plus::n64::detectCicFromIpl3;
+    std::array<std::uint8_t, 0x1000U> rom{};
+
+    const auto fallback = detectCicFromIpl3(rom.data(), rom.size());
+    require(!fallback.recognized && fallback.seed == 0x3FU &&
+                fallback.osCicId == 6102U,
+            "unknown IPL3 uses a consistent CIC-6102 boot ID and seed");
+
+    std::uint64_t remaining = 0x000000D057C85244ULL;
+    for (std::size_t i = 0; i < 0xFC0U / 4U && remaining != 0U; ++i) {
+        const std::uint32_t word = remaining > 0xFFFFFFFFULL
+            ? 0xFFFFFFFFU : static_cast<std::uint32_t>(remaining);
+        remaining -= word;
+        const std::size_t offset = 0x40U + i * 4U;
+        rom[offset] = static_cast<std::uint8_t>(word);
+        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 8U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 16U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(word >> 24U);
+    }
+    require(remaining == 0U, "synthetic CIC-X102 checksum fits IPL3");
+    const auto x102 = detectCicFromIpl3(rom.data(), rom.size());
+    require(x102.recognized && x102.type == CicType::X102 &&
+                x102.seed == 0x3FU && x102.osCicId == 6102U,
+            "CIC-X102 detection publishes its correct OS CIC identifier");
+}
+
+
 void testHleBootDetectsCicAndPalRegionFromRom() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
@@ -5044,6 +5073,7 @@ int main() {
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
     testHleBootMapsKseg1EntryToPhysicalRdram();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
+    testCicBootIdDefaultsAndMapsStandardCics();
     testHleBootDetectsCicAndPalRegionFromRom();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
