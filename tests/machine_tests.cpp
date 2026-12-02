@@ -2503,6 +2503,57 @@ void testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite() {
             "enabled Overflow exception raises Floating Point exception");
 }
 
+
+void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned format, unsigned ft, unsigned fs,
+                               unsigned fd, unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint32_t leftBits, std::uint32_t rightBits,
+                             unsigned function, std::uint32_t expectedFlags,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for DIV.S and SQRT.S exception test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)),
+                "load first DIV.S or SQRT.S operand");
+        require(bus.write32(4U, transfer(4U, 9U, 2U)),
+                "load second DIV.S or SQRT.S operand");
+        require(bus.write32(8U, arithmetic(16U, 2U, 1U, 3U, function)),
+                "encode DIV.S or SQRT.S exception case");
+        require(bus.write32(12U, cfc1Fcr31),
+                "read FCR31 after DIV.S or SQRT.S");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute operands, arithmetic exception case and FCR31 readback");
+        require(!cpu.hasLastException() &&
+                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFlags),
+                description);
+    };
+
+    // 1.0 / +0.0 raises Divide-by-Zero, not Overflow or Inexact.
+    runCase(0x3F800000U, 0x00000000U, 0x03U, 0x00008020U,
+            "DIV.S by zero sets Divide-by-Zero Cause and sticky Flag");
+    // 0.0 / 0.0 is Invalid, not Divide-by-Zero.
+    runCase(0x00000000U, 0x00000000U, 0x03U, 0x00010040U,
+            "zero divided by zero sets Invalid Cause and sticky Flag");
+    // SQRT.S of a negative finite number is Invalid.
+    runCase(0xBF800000U, 0x00000000U, 0x04U, 0x00010040U,
+            "negative SQRT.S sets Invalid Cause and sticky Flag");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5251,6 +5302,7 @@ int main() {
     testCpuCop1InexactConversionUpdatesFcr31();
     testCpuCop1ArithmeticExceptionsUpdateFcr31();
     testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite();
+    testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
