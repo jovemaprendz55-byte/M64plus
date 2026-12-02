@@ -2724,6 +2724,83 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
 }
 
 
+void testCpuCop1FixedWordRoundingIgnoresFcr31Mode() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+    const auto runSingle = [&](std::uint32_t sourceBits, unsigned function,
+                               std::uint32_t expected, const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for fixed single rounding test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, 2U); // RM=+infinity must not affect fixed operations.
+        require(bus.write32(0U, transfer(4U, 8U, 1U)), "load fixed-rounding S source");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)), "set FCR31 RM=+infinity");
+        require(bus.write32(8U, convert(16U, 1U, 2U, function)),
+                "encode fixed ROUND/TRUNC/CEIL/FLOOR.W.S");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read fixed single rounded word");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute fixed single rounding and read result");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expected,
+                description);
+    };
+    const auto runDouble = [&](std::uint64_t sourceBits, unsigned function,
+                               std::uint32_t expected, const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for fixed double rounding test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, 2U);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)), "load fixed-rounding D source");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)), "set FCR31 RM=+infinity");
+        require(bus.write32(8U, convert(17U, 1U, 2U, function)),
+                "encode fixed ROUND/TRUNC/CEIL/FLOOR.W.D");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read fixed double rounded word");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute fixed double rounding and read result");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expected,
+                description);
+    };
+
+    // ROUND.W always uses nearest-even; the other three have fixed directions.
+    runSingle(0x40200000U, 0x0CU, 2U, "ROUND.W.S rounds +2.5 to even 2");
+    runSingle(0xC0200000U, 0x0CU, 0xFFFFFFFEU, "ROUND.W.S rounds -2.5 to even -2");
+    runSingle(0x40200000U, 0x0DU, 2U, "TRUNC.W.S truncates +2.5 toward zero");
+    runSingle(0xC0200000U, 0x0DU, 0xFFFFFFFEU, "TRUNC.W.S truncates -2.5 toward zero");
+    runSingle(0x40200000U, 0x0EU, 3U, "CEIL.W.S rounds +2.5 upward");
+    runSingle(0xC0200000U, 0x0EU, 0xFFFFFFFEU, "CEIL.W.S rounds -2.5 upward");
+    runSingle(0x40200000U, 0x0FU, 2U, "FLOOR.W.S rounds +2.5 downward");
+    runSingle(0xC0200000U, 0x0FU, 0xFFFFFFFDU, "FLOOR.W.S rounds -2.5 downward");
+
+    runDouble(0x4004000000000000ULL, 0x0CU, 2U, "ROUND.W.D rounds +2.5 to even 2");
+    runDouble(0xC004000000000000ULL, 0x0CU, 0xFFFFFFFEU, "ROUND.W.D rounds -2.5 to even -2");
+    runDouble(0x4004000000000000ULL, 0x0DU, 2U, "TRUNC.W.D truncates +2.5 toward zero");
+    runDouble(0xC004000000000000ULL, 0x0DU, 0xFFFFFFFEU, "TRUNC.W.D truncates -2.5 toward zero");
+    runDouble(0x4004000000000000ULL, 0x0EU, 3U, "CEIL.W.D rounds +2.5 upward");
+    runDouble(0xC004000000000000ULL, 0x0EU, 0xFFFFFFFEU, "CEIL.W.D rounds -2.5 upward");
+    runDouble(0x4004000000000000ULL, 0x0FU, 2U, "FLOOR.W.D rounds +2.5 downward");
+    runDouble(0xC004000000000000ULL, 0x0FU, 0xFFFFFFFDU, "FLOOR.W.D rounds -2.5 downward");
+}
+
 void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -5518,6 +5595,7 @@ int main() {
     testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
     testCpuCop1NaNComparisonInvalidAndEnabledTrap();
     testCpuCop1DoublePrecisionComparisonsInFr0Mode();
+    testCpuCop1FixedWordRoundingIgnoresFcr31Mode();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
