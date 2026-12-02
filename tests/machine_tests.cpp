@@ -4947,6 +4947,7 @@ void testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction() {
     require(machine.stepCpu(), "execute LUI before entering unmapped KUSEG");
     require(machine.stepCpu(), "execute JR into unmapped KUSEG");
     require(machine.stepCpu(), "execute JR delay slot before fetch fault");
+    require(machine.stepCpu(), "attempt instruction fetch at the unmapped KUSEG target");
     require(cpu.hasLastException() && cpu.lastExceptionCode() == 2U &&
                 cpu.pc() == 0xFFFFFFFF80000000ULL &&
                 cpu.cp0().read(Cp0::kBadVAddr) == 0x70200000U &&
@@ -5132,6 +5133,7 @@ int main() {
     testHleBootUsesTlbForKusegInstructionFetch();
     testHleBootTlbStoreMissInBranchDelaySlot();
     testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore();
+    testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction();
     testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
