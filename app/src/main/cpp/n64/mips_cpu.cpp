@@ -37,6 +37,12 @@ void MipsCpu::reset(std::uint64_t pc) {
     pendingBranchTarget_ = 0;
     cp0_.reset();
     exceptionReturnSnapshot_ = {};
+    exceptionHistory_ = {};
+    exceptionHistoryNext_ = 0;
+    exceptionHistorySize_ = 0;
+    exceptionReturnHistory_ = {};
+    exceptionReturnHistoryNext_ = 0;
+    exceptionReturnHistorySize_ = 0;
     tlb_.reset();
     tlbHistory_ = {};
     tlbHistoryNext_ = 0;
@@ -150,6 +156,23 @@ bool MipsCpu::setCp0Register(unsigned index, std::uint64_t value) noexcept {
 const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
 const ExceptionReturnSnapshot& MipsCpu::lastExceptionReturn() const noexcept {
     return exceptionReturnSnapshot_;
+}
+bool MipsCpu::readExceptionEvent(std::size_t chronologicalIndex,
+                                 ExceptionEventSnapshot& output) const noexcept {
+    if (chronologicalIndex >= exceptionHistorySize_) return false;
+    const std::size_t oldest = (exceptionHistoryNext_ + kExceptionHistoryCount -
+                                exceptionHistorySize_) % kExceptionHistoryCount;
+    output = exceptionHistory_[(oldest + chronologicalIndex) % kExceptionHistoryCount];
+    return true;
+}
+bool MipsCpu::readExceptionReturn(std::size_t chronologicalIndex,
+                                  ExceptionReturnSnapshot& output) const noexcept {
+    if (chronologicalIndex >= exceptionReturnHistorySize_) return false;
+    const std::size_t oldest = (exceptionReturnHistoryNext_ + kExceptionReturnHistoryCount -
+                                exceptionReturnHistorySize_) % kExceptionReturnHistoryCount;
+    output = exceptionReturnHistory_[(oldest + chronologicalIndex) %
+                                     kExceptionReturnHistoryCount];
+    return true;
 }
 bool MipsCpu::readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
     return tlb_.readEntry(index, output);
@@ -364,6 +387,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionEpc_ = cp0_.read(Cp0::kEpc);
         lastExceptionStatus_ = cp0_.read(Cp0::kStatus);
         lastExceptionBadVAddr_ = cp0_.read(Cp0::kBadVAddr);
+        auto& event = exceptionHistory_[exceptionHistoryNext_];
+        event.code = lastExceptionCode_;
+        event.pc = lastExceptionPc_;
+        event.badAddress = lastExceptionBadVAddr_;
+        event.cause = lastExceptionCause_;
+        event.epc = lastExceptionEpc_;
+        event.status = lastExceptionStatus_;
+        event.vector = pc_;
+        event.tlbRefill = tlbRefill;
+        exceptionHistoryNext_ = (exceptionHistoryNext_ + 1U) % kExceptionHistoryCount;
+        if (exceptionHistorySize_ < kExceptionHistoryCount) ++exceptionHistorySize_;
         // Preserve the first architectural fault separately: timer/MI interrupts
         // may occur later and must not overwrite the original failure evidence.
         if (code != ExceptionCode::Interrupt && !hasFirstNonInterruptException_) {
@@ -1270,6 +1304,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
         snapshot.physicalAddress = 0;
         snapshot.tlbResult = static_cast<std::uint8_t>(
             tlb_.translate(returnTarget, snapshot.asid, false, snapshot.physicalAddress));
+        exceptionReturnHistory_[exceptionReturnHistoryNext_] = snapshot;
+        exceptionReturnHistoryNext_ = (exceptionReturnHistoryNext_ + 1U) %
+                                      kExceptionReturnHistoryCount;
+        if (exceptionReturnHistorySize_ < kExceptionReturnHistoryCount)
+            ++exceptionReturnHistorySize_;
         pc_ = returnTarget;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
