@@ -1112,6 +1112,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // Signaling unordered comparison: Invalid cause + sticky flag.
                     fcr31_ |= (1U << 16U);
                     fcr31_ |= (1U << 6U);
+                    // Invalid-operation enable is FCR31 bit 11. Record the FPU
+                    // state, then take the CPU Floating Point exception before
+                    // changing FCC0 or completing this instruction.
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
                 }
                 fcr31_ = condition ? (fcr31_ | (1U << 23U))
                                    : (fcr31_ & ~(1U << 23U));
