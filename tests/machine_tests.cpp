@@ -2532,7 +2532,7 @@ void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
                 "load first DIV.S or SQRT.S operand");
         require(bus.write32(4U, transfer(4U, 9U, 2U)),
                 "load second DIV.S or SQRT.S operand");
-        require(bus.write32(8U, arithmetic(16U, 2U, 1U, 3U, function)),
+        require(bus.write32(8U, arithmetic(16U, function == 0x04U ? 0U : 2U, 1U, 3U, function)),
                 "encode DIV.S or SQRT.S exception case");
         require(bus.write32(12U, cfc1Fcr31),
                 "read FCR31 after DIV.S or SQRT.S");
