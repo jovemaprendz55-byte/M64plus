@@ -49,6 +49,53 @@ bool isSignalingNaN64(std::uint64_t bits) noexcept {
     return exponent == 0x7FF0000000000000ULL && fraction != 0ULL && !quietBit;
 }
 
+bool isExactSubnormalProduct(double left, double right, double rounded) noexcept {
+    // FMA cannot expose a residual smaller than the least subnormal. Compare
+    // the exact integer significand product against the rounded subnormal
+    // instead, retaining all 106 product bits.
+    std::uint64_t leftBits = 0;
+    std::uint64_t rightBits = 0;
+    std::uint64_t roundedBits = 0;
+    std::memcpy(&leftBits, &left, sizeof(leftBits));
+    std::memcpy(&rightBits, &right, sizeof(rightBits));
+    std::memcpy(&roundedBits, &rounded, sizeof(roundedBits));
+
+    const auto significand = [](std::uint64_t bits) noexcept {
+        const std::uint64_t fraction = bits & 0x000FFFFFFFFFFFFFULL;
+        const unsigned exponent = static_cast<unsigned>((bits >> 52U) & 0x7FFU);
+        return exponent == 0U ? fraction : (fraction | 0x0010000000000000ULL);
+    };
+    const auto binaryExponent = [](std::uint64_t bits) noexcept {
+        const int exponent = static_cast<int>((bits >> 52U) & 0x7FFU);
+        return exponent == 0 ? -1074 : exponent - 1023 - 52;
+    };
+
+    const std::uint64_t leftSignificand = significand(leftBits);
+    const std::uint64_t rightSignificand = significand(rightBits);
+    if (leftSignificand == 0U || rightSignificand == 0U)
+        return (roundedBits & 0x7FFFFFFFFFFFFFFFULL) == 0U;
+
+    using WideUnsigned = unsigned __int128;
+    const WideUnsigned exactProduct =
+        static_cast<WideUnsigned>(leftSignificand) * rightSignificand;
+    const int shift = binaryExponent(leftBits) + binaryExponent(rightBits) + 1074;
+    const WideUnsigned roundedUnits =
+        static_cast<WideUnsigned>(roundedBits & 0x000FFFFFFFFFFFFFULL);
+    if (shift >= 0) {
+        if (shift >= 128) return false;
+        const WideUnsigned maximum = ~static_cast<WideUnsigned>(0);
+        if (exactProduct > (maximum >> static_cast<unsigned>(shift)))
+            return false;
+        return (exactProduct << static_cast<unsigned>(shift)) == roundedUnits;
+    }
+    const unsigned rightShift = static_cast<unsigned>(-shift);
+    if (rightShift >= 128) return false;
+    const WideUnsigned mask =
+        (static_cast<WideUnsigned>(1) << rightShift) - 1U;
+    return (exactProduct & mask) == 0U &&
+           (exactProduct >> rightShift) == roundedUnits;
+}
+
 }
 MipsCpu::MipsCpu() { reset(); }
 void MipsCpu::reset(std::uint64_t pc) {
@@ -1330,12 +1377,19 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                 const double virtualRight = value - left;
                                 residual = (left - (value - virtualRight)) +
                                            (adjustedRight - virtualRight);
+                            } else if (fpFunction == 0x02U &&
+                                       std::fabs(value) < std::numeric_limits<double>::min()) {
+                                // The exact product residual may be smaller than
+                                // the least subnormal and therefore round to zero
+                                // inside FMA. Inspect the integer significands.
+                                inexact = !isExactSubnormalProduct(left, right, value);
                             } else if (fpFunction == 0x02U) {
                                 residual = std::fma(left, right, -value);
+                                inexact = residual != 0.0;
                             } else if (right != 0.0) {
                                 residual = std::fma(-value, right, left);
+                                inexact = residual != 0.0;
                             }
-                            inexact = residual != 0.0;
                         }
                         const bool underflow = inexact &&
                             (value == 0.0 ||
