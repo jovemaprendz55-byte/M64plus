@@ -4902,6 +4902,69 @@ void testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore() {
             "successful retry reaches the jump target without another exception");
 }
 
+void testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+
+    const auto mtc0 = [](unsigned rt, unsigned rd) {
+        return (0x10U << 26U) | (0x04U << 21U) | (rt << 16U) | (rd << 11U);
+    };
+    const std::uint32_t handler[] = {
+        mtc0(12U, Cp0::kEntryHi),   // MTC0 t4, EntryHi
+        mtc0(13U, Cp0::kEntryLo0),  // MTC0 t5, EntryLo0
+        mtc0(14U, Cp0::kEntryLo1),  // MTC0 t6, EntryLo1
+        mtc0(15U, Cp0::kIndex),     // MTC0 t7, Index
+        0x42000002U,                // TLBWI
+        0x42000018U                 // ERET
+    };
+    for (std::size_t i = 0; i < sizeof(handler) / sizeof(handler[0]); ++i)
+        require(bus.write32(static_cast<std::uint32_t>(i * 4U), handler[i]),
+                "write synthetic instruction-fetch TLB refill handler");
+
+    // Enter an unmapped KUSEG address through JR. The target instruction is
+    // already present in physical RDRAM at 0x2000 and becomes visible after TLBWI.
+    const std::uint32_t bootProgram[] = {
+        0x3C087020U, // LUI t0, 0x7020
+        0x01000008U, // JR t0
+        0x00000000U  // delay-slot NOP
+    };
+    for (std::size_t i = 0; i < sizeof(bootProgram) / sizeof(bootProgram[0]); ++i)
+        require(bus.write32(0x1000U + static_cast<std::uint32_t>(i * 4U),
+                            bootProgram[i]),
+                "write KUSEG fetch-miss setup program");
+
+    require(bus.write32(0x2000U, 0x24091234U),
+            "write instruction at physical page to be mapped");
+    cpu.reset(0xFFFFFFFF80001000ULL);
+    cpu.setTlbEnabled(true);
+    cpu.setRegister(12U, 0x70200000U); // EntryHi: even KUSEG page
+    cpu.setRegister(13U, 0x87U);        // PFN 2, valid, dirty, global
+    cpu.setRegister(14U, 0xC7U);        // PFN 3, valid, dirty, global
+    cpu.setRegister(15U, 0U);           // TLB index 0
+
+    require(machine.stepCpu(), "execute LUI before entering unmapped KUSEG");
+    require(machine.stepCpu(), "execute JR into unmapped KUSEG");
+    require(machine.stepCpu(), "execute JR delay slot before fetch fault");
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 2U &&
+                cpu.pc() == 0xFFFFFFFF80000000ULL &&
+                cpu.cp0().read(Cp0::kBadVAddr) == 0x70200000U &&
+                cpu.cp0().read(Cp0::kEpc) == 0x70200000U,
+            "unmapped KUSEG instruction fetch enters TLB refill vector with correct EPC");
+
+    for (unsigned i = 0; i < 6U; ++i)
+        require(machine.stepCpu(), "run instruction-fetch refill handler and ERET");
+
+    require(cpu.pc() == 0x70200000U &&
+                cpu.cp0().read(Cp0::kStatus) % 4U == 0U,
+            "ERET returns to the original fetch address and clears EXL");
+
+    require(machine.stepCpu(), "retry instruction fetch after TLB mapping");
+    require(!cpu.hasLastException() && cpu.reg(9U) == 0x1234U,
+            "mapped instruction is fetched and executed after ERET retry");
+}
+
 void testAbsent64DdReadReturnsOpenBusValue() {
     m64plus::n64::Bus bus;
     std::uint32_t value = 0U;
