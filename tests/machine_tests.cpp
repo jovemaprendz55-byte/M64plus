@@ -2317,6 +2317,50 @@ void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
 }
 
 
+void testCpuCop1DoubleToWordEnabledInvalidTrap() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convertWord = [](unsigned fs, unsigned fd) {
+        return (0x11U << 26U) | (17U << 21U) | (fs << 11U) |
+               (fd << 6U) | 0x24U;
+    };
+
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                               m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR=1 for CVT.W.D Invalid trap");
+    cpu.setRegister(8U, 0x7FF8000000000000ULL);
+    cpu.setRegister(9U, 1U << 11U);
+    cpu.setRegister(11U, 0x5A5AA5A5U);
+    require(bus.write32(0U, transfer(5U, 8U, 1U)),
+            "load quiet NaN double operand");
+    require(bus.write32(4U, transfer(6U, 9U, 31U)),
+            "enable Invalid exception in FCR31");
+    require(bus.write32(8U, convertWord(1U, 2U)),
+            "encode CVT.W.D with NaN operand");
+    require(bus.write32(12U, transfer(0U, 11U, 2U)),
+            "place destination read after CVT.W.D");
+    require(machine.stepCpu() && machine.stepCpu(),
+            "load NaN and enable Invalid trap");
+    require(machine.stepCpu(), "execute CVT.W.D with Invalid enabled");
+
+    const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                ((cause >> 2U) & 0x1FULL) == 15U,
+            "enabled Invalid conversion raises Floating Point exception");
+    require(cpu.lastExceptionEpc() == 8U &&
+                cpu.pc() == 0xFFFFFFFF80000180ULL,
+            "CVT.W.D Invalid trap records EPC and enters general vector");
+    require(cpu.reg(11U) == 0x5A5AA5A5U,
+            "instruction after enabled CVT.W.D trap does not execute");
+}
+
+
 void testCpuCop1WordToSingleAndDoubleConversions() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -5865,6 +5909,7 @@ int main() {
     testCpuCop1FixedWordRoundingIgnoresFcr31Mode();
     testCpuCop1WordConversionInvalidRangeAndSpecialValues();
     testCpuCop1DoubleToWordConversionBoundsAndRounding();
+    testCpuCop1DoubleToWordEnabledInvalidTrap();
     testCpuCop1WordToSingleAndDoubleConversions();
     testCpuCop1WordToSingleEnabledInexactTrap();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
