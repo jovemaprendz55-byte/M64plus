@@ -2555,13 +2555,13 @@ void testCpuCop1DoubleToSingleUnderflowAndOverflowFlags() {
             "CVT.S.D negative directed underflow rounds to negative minimum subnormal");
 
     // 2^128 exceeds the largest finite single; directed modes may return max finite.
-    runCase(0x47F0000000000000ULL, 0U, 0x7F800000U, 0x0000500CU,
+    runCase(0x47F0000000000000ULL, 0U, 0x7F800000U, 0x00005014U,
             "CVT.S.D positive overflow to nearest produces infinity");
-    runCase(0x47F0000000000000ULL, 1U, 0x7F7FFFFFU, 0x0000500DU,
+    runCase(0x47F0000000000000ULL, 1U, 0x7F7FFFFFU, 0x00005015U,
             "CVT.S.D positive overflow toward zero saturates at maximum finite");
-    runCase(0xC7F0000000000000ULL, 2U, 0xFF7FFFFFU, 0x0000500EU,
+    runCase(0xC7F0000000000000ULL, 2U, 0xFF7FFFFFU, 0x00005016U,
             "CVT.S.D negative overflow toward +infinity saturates at negative maximum finite");
-    runCase(0xC7F0000000000000ULL, 3U, 0xFF800000U, 0x0000500FU,
+    runCase(0xC7F0000000000000ULL, 3U, 0xFF800000U, 0x00005017U,
             "CVT.S.D negative overflow toward -infinity produces negative infinity");
 }
 
