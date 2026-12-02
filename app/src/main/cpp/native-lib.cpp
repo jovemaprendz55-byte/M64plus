@@ -1175,14 +1175,10 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
         if (!cpu.readMemoryWrite(i, write)) break;
-        const std::uint64_t writeEnd =
-                static_cast<std::uint64_t>(write.physicalAddress) + 4U;
-        const bool touchesViCurrent =
-                write.physicalAddress <= Bus::kViCurrent &&
-                writeEnd > Bus::kViCurrent;
-        const bool touchesPiStatus =
-                write.physicalAddress <= Bus::kPiStatus &&
-                writeEnd > Bus::kPiStatus;
+        // MMIO acknowledgement registers are word-aligned; match their exact
+        // address so an unrelated neighboring byte/halfword store is not misreported.
+        const bool touchesViCurrent = write.physicalAddress == Bus::kViCurrent;
+        const bool touchesPiStatus = write.physicalAddress == Bus::kPiStatus;
         if (!touchesViCurrent && !touchesPiStatus) continue;
         if (interruptAckStoreCount == 0)
             out << "\\nCPU VI/PI interrupt acknowledgement stores:";
