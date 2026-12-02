@@ -2236,10 +2236,10 @@ void testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber() {
 }
 
 
-void testCpuCop1WithCu1EnabledIsStillUnimplemented() {
+void testCpuCop1ReservedFormatRaisesReservedInstruction() {
     N64Machine machine;
-    require(machine.bus().write32(0U, 0x46800000U),
-            "write an unsupported COP1 conversion instruction while CU1 is enabled");
+    require(machine.bus().write32(0U, 0x46C00000U),
+            "write a reserved COP1 format instruction while CU1 is enabled");
     auto& cpu = machine.cpu();
     cpu.reset(0U);
     require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
@@ -2249,7 +2249,7 @@ void testCpuCop1WithCu1EnabledIsStillUnimplemented() {
     require(cpu.hasLastException() &&
                 cpu.lastExceptionCode() ==
                     static_cast<std::uint8_t>(m64plus::n64::ExceptionCode::ReservedInstruction),
-            "COP1 with CU1 enabled raises Reserved Instruction until FPU exists");
+            "reserved COP1 format raises Reserved Instruction with CU1 enabled");
     const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
     require(((cause >> 2U) & 0x1FULL) == 10U,
             "unimplemented COP1 instruction records ExcCode 10");
@@ -5106,7 +5106,7 @@ int main() {
     testCpuEretReturnsToBranchAfterDelaySlotException();
     testCpuRejectsInvalidCop0ReservedFields();
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
-    testCpuCop1WithCu1EnabledIsStillUnimplemented();
+    testCpuCop1ReservedFormatRaisesReservedInstruction();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
