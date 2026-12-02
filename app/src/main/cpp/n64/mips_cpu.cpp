@@ -23,6 +23,17 @@ std::uint64_t signExtend16(std::uint16_t value) {
     return static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int16_t>(value)));
 }
 
+double roundNearestEven(double value) noexcept {
+    if (!std::isfinite(value)) return value;
+    const double lower = std::floor(value);
+    const double fraction = value - lower;
+    if (fraction < 0.5) return lower;
+    if (fraction > 0.5) return lower + 1.0;
+    // At an exact halfway point, choose the even integer independently of
+    // the host floating-point environment's current rounding mode.
+    return std::fmod(std::fabs(lower), 2.0) == 0.0 ? lower : lower + 1.0;
+}
+
 }
 MipsCpu::MipsCpu() { reset(); }
 void MipsCpu::reset(std::uint64_t pc) {
@@ -1033,7 +1044,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const double source = readDouble(fs);
                 double rounded = source;
                 switch (fpFunction) {
-                case 0x0C: rounded = std::nearbyint(source); break;
+                case 0x0C: rounded = roundNearestEven(source); break;
                 case 0x0D: rounded = std::trunc(source); break;
                 case 0x0E: rounded = std::ceil(source); break;
                 case 0x0F: rounded = std::floor(source); break;
@@ -1051,7 +1062,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const float source = readSingle(fs);
                 float rounded = source;
                 switch (fpFunction) {
-                case 0x0C: rounded = std::nearbyint(source); break;
+                case 0x0C: rounded = roundNearestEven(source); break;
                 case 0x0D: rounded = std::trunc(source); break;
                 case 0x0E: rounded = std::ceil(source); break;
                 case 0x0F: rounded = std::floor(source); break;
@@ -1069,7 +1080,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const double source = isDouble ? readDouble(fs) : readSingle(fs);
                 double rounded = source;
                 switch (fcr31_ & 0x03U) {
-                case 0: rounded = std::nearbyint(source); break;
+                case 0: rounded = roundNearestEven(source); break;
                 case 1: rounded = std::trunc(source); break;
                 case 2: rounded = std::ceil(source); break;
                 case 3: rounded = std::floor(source); break;
