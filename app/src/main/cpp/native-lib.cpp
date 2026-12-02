@@ -1171,6 +1171,33 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " readback=0x" << std::setw(8) << write.observedWord;
     }
     if (spStoreCount == 0) out << "CPU SP store history: none captured";
+    std::size_t interruptAckStoreCount = 0;
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+        m64plus::n64::MemoryWriteSnapshot write{};
+        if (!cpu.readMemoryWrite(i, write)) break;
+        const std::uint64_t writeEnd =
+                static_cast<std::uint64_t>(write.physicalAddress) + 4U;
+        const bool touchesViCurrent =
+                write.physicalAddress <= Bus::kViCurrent &&
+                writeEnd > Bus::kViCurrent;
+        const bool touchesPiStatus =
+                write.physicalAddress <= Bus::kPiStatus &&
+                writeEnd > Bus::kPiStatus;
+        if (!touchesViCurrent && !touchesPiStatus) continue;
+        if (interruptAckStoreCount == 0)
+            out << "\\nCPU VI/PI interrupt acknowledgement stores:";
+        ++interruptAckStoreCount;
+        out << "\\n  #" << std::dec << interruptAckStoreCount
+            << " device=" << (touchesViCurrent ? "VI_CURRENT" : "PI_STATUS")
+            << " PC=0x" << std::hex << std::setw(16) << write.pc
+            << " instr=0x" << std::setw(8) << write.instruction
+            << " vaddr=0x" << std::setw(8) << write.virtualAddress
+            << " paddr=0x" << std::setw(8) << write.physicalAddress
+            << " readback=0x" << std::setw(8) << write.observedWord
+            << " sourceValue=0x" << std::setw(16) << write.sourceValue;
+    }
+    if (interruptAckStoreCount == 0)
+        out << "\\nCPU VI/PI interrupt acknowledgement stores: none captured";
     std::vector<m64plus::n64::InstructionSnapshot> recentInstructions;
     recentInstructions.reserve(m64plus::n64::MipsCpu::kInstructionHistoryCount);
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
