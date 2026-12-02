@@ -1234,7 +1234,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         ((left == 0.0 && right == 0.0) ||
                          (std::isinf(left) && std::isinf(right)));
                     const bool invalidSqrt = fpFunction == 0x04U && left < 0.0;
-                    if (invalidAdd || invalidSub || invalidMul || invalidDiv || invalidSqrt) {
+                    const bool signalingNaN = fpFunction <= 0x04U &&
+                        (isSignalingNaN64(readDoubleBits(fs)) ||
+                         (fpFunction <= 0x03U && isSignalingNaN64(readDoubleBits(ft))));
+                    if (invalidAdd || invalidSub || invalidMul || invalidDiv ||
+                        invalidSqrt || signalingNaN) {
                         fcr31_ |= (1U << 16U) | (1U << 6U);
                         if ((fcr31_ & (1U << 11U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
@@ -1288,7 +1292,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         ((left == 0.0F && right == 0.0F) ||
                          (std::isinf(left) && std::isinf(right)));
                     const bool invalidSqrt = fpFunction == 0x04U && left < 0.0F;
-                    if (invalidAdd || invalidSub || invalidMul || invalidDiv || invalidSqrt) {
+                    const bool signalingNaN = fpFunction <= 0x04U &&
+                        (isSignalingNaN32(static_cast<std::uint32_t>(fpr_[fs])) ||
+                         (fpFunction <= 0x03U &&
+                          isSignalingNaN32(static_cast<std::uint32_t>(fpr_[ft]))));
+                    if (invalidAdd || invalidSub || invalidMul || invalidDiv ||
+                        invalidSqrt || signalingNaN) {
                         fcr31_ |= (1U << 16U) | (1U << 6U);
                         if ((fcr31_ & (1U << 11U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
