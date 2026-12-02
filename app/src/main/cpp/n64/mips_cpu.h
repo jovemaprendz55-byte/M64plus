@@ -76,6 +76,21 @@ struct TlbOperationSnapshot {
     bool entry3OddValid = false;
 };
 
+struct ExceptionReturnSnapshot {
+    bool valid = false;
+    std::uint64_t instructionPc = 0;
+    std::uint64_t targetPc = 0;
+    std::uint64_t status = 0;
+    std::uint64_t cause = 0;
+    std::uint64_t epc = 0;
+    std::uint64_t entryHi = 0;
+    std::uint64_t index = 0;
+    std::uint8_t asid = 0;
+    int tlbProbeIndex = -2;
+    std::uint8_t tlbResult = 0;
+    std::uint32_t physicalAddress = 0;
+};
+
 class MipsCpu final {
 public:
     static constexpr std::size_t kTlbHistoryCount = 64;
@@ -127,6 +142,7 @@ public:
     bool readFirstFaultInstruction(std::size_t index, InstructionSnapshot& output) const noexcept;
     bool readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     const Cp0& cp0() const noexcept;
+    const ExceptionReturnSnapshot& lastExceptionReturn() const noexcept;
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     bool readTlbOperation(std::size_t chronologicalIndex,
                           TlbOperationSnapshot& output) const noexcept;
@@ -155,6 +171,7 @@ private:
     bool pendingBranch_ = false;
     std::uint64_t pendingBranchTarget_ = 0;
     Cp0 cp0_{};
+    ExceptionReturnSnapshot exceptionReturnSnapshot_{};
     Tlb tlb_{};
     std::array<TlbOperationSnapshot, kTlbHistoryCount> tlbHistory_{};
     std::size_t tlbHistoryNext_ = 0;
