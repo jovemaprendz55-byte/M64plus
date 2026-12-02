@@ -2497,6 +2497,12 @@ void testCpuCop1WordToSingleHonorsRoundingMode() {
             "CVT.S.W rounds negative input toward +infinity");
     runCase(-16777217, 3U, 0xCB800001U,
             "CVT.S.W rounds negative input toward -infinity");
+    // These values make nearest-even land away from zero, so RM=1 must
+    // advance to the adjacent representable single toward zero.
+    runCase(16777219, 1U, 0x4B800001U,
+            "CVT.S.W corrects positive nearest result toward zero");
+    runCase(-16777219, 1U, 0xCB800001U,
+            "CVT.S.W corrects negative nearest result toward zero");
 }
 
 
