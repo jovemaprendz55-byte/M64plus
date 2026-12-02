@@ -2676,6 +2676,53 @@ void testCpuCop1NaNComparisonInvalidAndEnabledTrap() {
             "instruction after enabled comparison exception does not execute");
 }
 
+
+void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto compare = [](unsigned ft, unsigned fs, unsigned condition) {
+        return (0x11U << 26U) | (17U << 21U) | (ft << 16U) |
+               (fs << 11U) | (condition & 0x3FU);
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint64_t leftBits, std::uint64_t rightBits,
+                             unsigned condition, std::uint32_t expected,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for FR=0 double comparison test");
+        cpu.setRegister(8U, static_cast<std::uint32_t>(leftBits >> 32U));
+        cpu.setRegister(9U, static_cast<std::uint32_t>(leftBits));
+        cpu.setRegister(10U, static_cast<std::uint32_t>(rightBits >> 32U));
+        cpu.setRegister(11U, static_cast<std::uint32_t>(rightBits));
+        require(bus.write32(0U, transfer(4U, 8U, 2U)), "load left double high word");
+        require(bus.write32(4U, transfer(4U, 9U, 3U)), "load left double low word");
+        require(bus.write32(8U, transfer(4U, 10U, 4U)), "load right double high word");
+        require(bus.write32(12U, transfer(4U, 11U, 5U)), "load right double low word");
+        require(bus.write32(16U, compare(4U, 2U, condition)), "encode C.*.D comparison");
+        require(bus.write32(20U, cfc1Fcr31), "read FCR31 after double comparison");
+        require(machine.runCpuInstructions(6U) == 6U,
+                "execute FR=0 double operand loads, comparison and FCR31 read");
+        require(!cpu.hasLastException() &&
+                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expected),
+                description);
+    };
+
+    runCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
+            0x32U, 0x00800000U,
+            "C.EQ.D compares equal FR=0 register pairs and sets FCC0");
+    runCase(0x3FF0000000000000ULL, 0x4000000000000000ULL,
+            0x34U, 0x00000000U,
+            "C.LT.D compares FR=0 register pairs and clears FCC0 when false");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5427,6 +5474,7 @@ int main() {
     testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31();
     testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
     testCpuCop1NaNComparisonInvalidAndEnabledTrap();
+    testCpuCop1DoublePrecisionComparisonsInFr0Mode();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
