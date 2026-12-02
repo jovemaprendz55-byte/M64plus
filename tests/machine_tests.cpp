@@ -2268,9 +2268,6 @@ void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
     };
     constexpr std::uint32_t cfc1Fcr31 =
         (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
-    constexpr std::uint32_t ctc1Fcr31 =
-        (0x11U << 26U) | (0x06U << 21U) | (9U << 16U) | (31U << 11U);
-
     const auto runCase = [&](std::uint64_t sourceBits, std::uint32_t roundingMode,
                              std::uint32_t expectedResult,
                              std::uint32_t expectedFlags,
@@ -2311,6 +2308,82 @@ void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
             "CVT.W.D nearest-even rounding sets Inexact Cause/Flag");
     runCase(0x4004000000000000ULL, 2U, 3U, 0x00001004U,
             "CVT.W.D obeys FCR31 round-toward-positive-infinity");
+}
+
+
+void testCpuCop1WordToSingleAndDoubleConversions() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runSingle = [&](std::uint32_t source, std::uint32_t expectedBits,
+                               std::uint32_t expectedFcr31,
+                               const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for CVT.S.W");
+        cpu.setRegister(8U, source);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)), "write CVT.S.W source");
+        require(bus.write32(4U, convert(20U, 1U, 2U, 0x20U)),
+                "encode CVT.S.W");
+        require(bus.write32(8U, cfc1Fcr31), "read CVT.S.W FCR31");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read CVT.S.W result");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute CVT.S.W and inspect result");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFcr31,
+                description);
+    };
+
+    runSingle(16777216U, 0x4B800000U, 0U,
+              "CVT.S.W exactly represents 2^24 without Inexact");
+    runSingle(16777217U, 0x4B800000U, 0x00001004U,
+              "CVT.S.W records Inexact when 2^24+1 loses precision");
+    runSingle(static_cast<std::uint32_t>(-16777217), 0xCB800000U,
+              0x00001004U,
+              "CVT.S.W records Inexact for a negative non-representable integer");
+
+    const auto runDouble = [&](std::int32_t source, std::uint64_t expectedBits,
+                               const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for CVT.D.W");
+        cpu.setRegister(8U, static_cast<std::uint32_t>(source));
+        require(bus.write32(0U, transfer(4U, 8U, 1U)), "write CVT.D.W source");
+        require(bus.write32(4U, convert(20U, 1U, 2U, 0x21U)),
+                "encode CVT.D.W");
+        require(bus.write32(8U, transfer(1U, 10U, 2U)),
+                "read CVT.D.W double result");
+        require(machine.runCpuInstructions(3U) == 3U,
+                "execute CVT.D.W and inspect 64-bit result");
+        require(!cpu.hasLastException() && cpu.reg(10U) == expectedBits,
+                description);
+    };
+
+    runDouble(2147483647, 0x41DFFFFFFFC00000ULL,
+              "CVT.D.W exactly converts INT32_MAX to double");
+    runDouble(-2147483647, 0xC1DFFFFFFFC00000ULL,
+              "CVT.D.W exactly converts negative INT32_MAX to double");
+    runDouble(INT32_MIN, 0xC1E0000000000000ULL,
+              "CVT.D.W exactly converts INT32_MIN to double");
 }
 
 void testCpuCop1WordRegisterTransfers() {
@@ -5742,6 +5815,7 @@ int main() {
     testCpuCop1FixedWordRoundingIgnoresFcr31Mode();
     testCpuCop1WordConversionInvalidRangeAndSpecialValues();
     testCpuCop1DoubleToWordConversionBoundsAndRounding();
+    testCpuCop1WordToSingleAndDoubleConversions();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
