@@ -61,6 +61,9 @@ bool N64Machine::bootCartridgeHle() noexcept {
     const std::uint64_t canonicalEntry = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(entryPoint)));
     cpu_.reset(canonicalEntry);
+    // Real R4300 mapped segments use the software-managed TLB after boot.
+    // Keep KSEG0/KSEG1 direct-mapped; KUSEG must not silently alias RDRAM.
+    cpu_.setTlbEnabled(true);
     cpu_.setRegister(11U, 0xFFFFFFFFA4000040ULL); // t3: IPL3/DMEM handoff address
     cpu_.setRegister(19U, 0U);                    // s3: cartridge ROM type
     cpu_.setRegister(20U, 1U);                    // s4: NTSC
