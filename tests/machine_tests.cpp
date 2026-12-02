@@ -2410,6 +2410,27 @@ void testCpuCop1SingleAndDoubleArithmetic() {
             "execute DMTC1, DMTC1, ADD.D and DMFC1");
     require(!cpu.hasLastException() && cpu.reg(10U) == 0x400E000000000000ULL,
             "ADD.D computes 1.5 + 2.25 = 3.75");
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                               m64plus::n64::Cp0::kStatusFr),
+            "enable COP1 conversions with FR=1");
+    cpu.setRegister(8U, 0x400E000000000000ULL); // 3.75 double
+    cpu.setRegister(9U, 0x40700000U); // 3.75 single
+    require(bus.write32(0U, transfer(5U, 8U, 1U)), "load CVT.S.D source");
+    require(bus.write32(4U, arithmetic(17U, 0U, 1U, 3U, 0x20U)),
+            "encode CVT.S.D");
+    require(bus.write32(8U, transfer(0U, 10U, 3U)), "read CVT.S.D result");
+    require(bus.write32(12U, transfer(4U, 9U, 5U)), "load CVT.D.S source");
+    require(bus.write32(16U, arithmetic(16U, 0U, 5U, 6U, 0x21U)),
+            "encode CVT.D.S");
+    require(bus.write32(20U, transfer(1U, 11U, 6U)), "read CVT.D.S result");
+    require(machine.runCpuInstructions(6U) == 6U,
+            "execute both COP1 precision conversions and transfers");
+    require(!cpu.hasLastException() && cpu.reg(10U) == 0x40700000U &&
+                cpu.reg(11U) == 0x400E000000000000ULL,
+            "CVT.S.D and CVT.D.S preserve the value 3.75");
 }
 
 void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
