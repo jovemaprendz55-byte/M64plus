@@ -1011,6 +1011,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
+            if (isWord && (ft != 0U ||
+                           (fpFunction != 0x20U && fpFunction != 0x21U)))
+                return takeException(ExceptionCode::ReservedInstruction);
             if (isWord && (fpFunction == 0x20U || fpFunction == 0x21U)) {
                 // CVT.S.W / CVT.D.W: signed 32-bit integer in the source FPR.
                 const auto source = static_cast<std::int32_t>(
