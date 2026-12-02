@@ -1072,9 +1072,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // single when a directed rounding mode requires it.
                     if (nearestValue != exactSource) {
                         const bool roundDown =
-                            (roundingMode == 1U &&
-                             ((source > 0 && nearestValue > exactSource) ||
-                              (source < 0 && nearestValue < exactSource))) ||
+                            (roundingMode == 1U && source > 0 &&
+                             nearestValue > exactSource) ||
                             (roundingMode == 3U && nearestValue > exactSource);
                         const bool roundUp =
                             (roundingMode == 2U && nearestValue < exactSource) ||
