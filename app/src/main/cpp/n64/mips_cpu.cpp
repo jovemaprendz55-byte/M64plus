@@ -1282,7 +1282,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (storeAddress >= Bus::kSpMemAddr &&
                      storeAddress <= Bus::kSpDmaBusy) ||
                     storeAddress == Bus::kSpPc;
-            if (writesSuspectPte || writesSpRegister) {
+            const bool writesInterruptAcknowledge =
+                    (storeAddress <= Bus::kViCurrent &&
+                     writeEnd > Bus::kViCurrent) ||
+                    (storeAddress <= Bus::kPiStatus &&
+                     writeEnd > Bus::kPiStatus);
+            if (writesSuspectPte || writesSpRegister || writesInterruptAcknowledge) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
