@@ -1058,11 +1058,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 case 0x0F: rounded = std::floor(source); break;
                 default: break;
                 }
-                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
-                if (std::isfinite(rounded) &&
+                const bool valid = std::isfinite(rounded) &&
                     rounded >= static_cast<double>(INT32_MIN) &&
-                    rounded <= static_cast<double>(INT32_MAX))
-                    converted = static_cast<std::int32_t>(rounded);
+                    rounded <= static_cast<double>(INT32_MAX);
+                if (!valid) {
+                    fcr31_ |= (1U << 16U) | (1U << 6U);
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                } else if (rounded != source) {
+                    fcr31_ |= (1U << 12U) | (1U << 2U);
+                    if ((fcr31_ & (1U << 7U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                }
+                const std::int32_t converted = valid
+                    ? static_cast<std::int32_t>(rounded)
+                    : static_cast<std::int32_t>(0x80000000U);
                 fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
                            static_cast<std::uint32_t>(converted);
             } else if (!isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
@@ -1093,11 +1103,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 case 2: rounded = std::ceil(source); break;
                 case 3: rounded = std::floor(source); break;
                 }
-                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
-                if (std::isfinite(rounded) &&
+                const bool valid = std::isfinite(rounded) &&
                     rounded >= static_cast<double>(INT32_MIN) &&
-                    rounded <= static_cast<double>(INT32_MAX))
-                    converted = static_cast<std::int32_t>(rounded);
+                    rounded <= static_cast<double>(INT32_MAX);
+                if (!valid) {
+                    fcr31_ |= (1U << 16U) | (1U << 6U);
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                } else if (rounded != source) {
+                    fcr31_ |= (1U << 12U) | (1U << 2U);
+                    if ((fcr31_ & (1U << 7U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                }
+                const std::int32_t converted = valid
+                    ? static_cast<std::int32_t>(rounded)
+                    : static_cast<std::int32_t>(0x80000000U);
                 fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
                            static_cast<std::uint32_t>(converted);
             } else if (fpFunction >= 0x30U && fpFunction <= 0x3FU) {
