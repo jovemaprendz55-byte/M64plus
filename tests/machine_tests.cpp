@@ -2386,6 +2386,52 @@ void testCpuCop1WordToSingleAndDoubleConversions() {
               "CVT.D.W exactly converts INT32_MIN to double");
 }
 
+
+void testCpuCop1WordToSingleEnabledInexactTrap() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for CVT.S.W enabled Inexact test");
+    cpu.setRegister(8U, 16777217U);
+    cpu.setRegister(9U, 1U << 7U);
+    cpu.setRegister(11U, 0x5A5AA5A5U);
+    require(bus.write32(0U, transfer(4U, 8U, 1U)),
+            "load inexact CVT.S.W integer source");
+    require(bus.write32(4U, transfer(6U, 9U, 31U)),
+            "enable Inexact exception in FCR31");
+    require(bus.write32(8U, convert(20U, 1U, 3U, 0x20U)),
+            "encode CVT.S.W that loses integer precision");
+    require(bus.write32(12U, transfer(0U, 11U, 3U)),
+            "place destination read after CVT.S.W");
+    require(machine.stepCpu() && machine.stepCpu(),
+            "load source and enable Inexact trap");
+    require(machine.stepCpu(), "execute CVT.S.W with Inexact enabled");
+
+    const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+    const std::uint64_t fcr31 = cpu.reg(0U);
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                ((cause >> 2U) & 0x1FULL) == 15U,
+            "enabled Inexact conversion raises Floating Point exception");
+    require(cpu.lastExceptionEpc() == 8U &&
+                cpu.pc() == 0xFFFFFFFF80000180ULL,
+            "CVT.S.W Inexact trap records EPC and enters general vector");
+    require(cpu.reg(11U) == 0x5A5AA5A5U,
+            "instruction after enabled CVT.S.W trap does not execute");
+    (void)fcr31;
+}
+
 void testCpuCop1WordRegisterTransfers() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5816,6 +5862,7 @@ int main() {
     testCpuCop1WordConversionInvalidRangeAndSpecialValues();
     testCpuCop1DoubleToWordConversionBoundsAndRounding();
     testCpuCop1WordToSingleAndDoubleConversions();
+    testCpuCop1WordToSingleEnabledInexactTrap();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
