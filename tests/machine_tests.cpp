@@ -5,6 +5,7 @@
 #include "n64/cp0.h"
 #include "n64/tlb.h"
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
