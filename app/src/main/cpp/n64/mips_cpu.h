@@ -87,6 +87,9 @@ struct ExceptionEventSnapshot {
     std::uint64_t status = 0;
     std::uint64_t vector = 0;
     bool tlbRefill = false;
+    std::uint32_t miInterrupt = 0;
+    std::uint32_t miInterruptMask = 0;
+    bool miSnapshotValid = false;
 };
 
 struct ExceptionReturnSnapshot {
