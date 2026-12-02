@@ -3512,7 +3512,7 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
     runCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL, 0U,
             0x3FF0000000000000ULL,
             "ADD.D halfway addition rounds to even and records Inexact");
-    runCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL, 1U,
+    runCase(0x3FF0000000000000ULL, 0x3C90000000000000ULL, 1U,
             0x3FF0000000000000ULL,
             "SUB.D halfway subtraction rounds to even and records Inexact");
     runCase(0x3FF0000000000001ULL, 0x3FF0000000000001ULL, 2U,
