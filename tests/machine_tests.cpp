@@ -2870,6 +2870,59 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
 }
 
 
+void testCpuCop1DoubleToSingleEnabledExceptionsTrapBeforeWrite() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+
+    const auto runCase = [&](std::uint64_t sourceBits, std::uint32_t enableMask,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR for CVT.S.D enabled-exception test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, enableMask);
+        cpu.setRegister(10U, 0x5A5AA5A5U);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load double source for enabled CVT.S.D exception");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)),
+                "enable CVT.S.D exception in FCR31");
+        require(bus.write32(8U, convert(17U, 1U, 2U, 0x20U)),
+                "encode enabled CVT.S.D conversion");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "place destination read after enabled conversion");
+        require(machine.stepCpu() && machine.stepCpu(),
+                "load source and enable CVT.S.D exception");
+        require(machine.stepCpu(), "execute enabled CVT.S.D exception");
+        const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                    ((cause >> 2U) & 0x1FULL) == 15U,
+                description);
+        require(cpu.lastExceptionEpc() == 8U &&
+                    cpu.pc() == 0xFFFFFFFF80000180ULL,
+                "enabled CVT.S.D exception records EPC and enters exception vector");
+        require(cpu.reg(10U) == 0x5A5AA5A5U,
+                "instruction after enabled CVT.S.D exception does not execute");
+    };
+
+    runCase(0x3690000000000000ULL, 1U << 8U,
+            "enabled CVT.S.D Underflow raises Floating Point exception");
+    runCase(0x47F0000000000000ULL, 1U << 9U,
+            "enabled CVT.S.D Overflow raises Floating Point exception");
+    runCase(0x3FF0000010000000ULL, 1U << 7U,
+            "enabled CVT.S.D Inexact raises Floating Point exception");
+}
+
 void testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -6098,6 +6151,7 @@ int main() {
     testCpuCop1ControlRegisterTransfers();
     testCpuCop1InexactConversionUpdatesFcr31();
     testCpuCop1ArithmeticExceptionsUpdateFcr31();
+    testCpuCop1DoubleToSingleEnabledExceptionsTrapBeforeWrite();
     testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite();
     testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31();
     testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
