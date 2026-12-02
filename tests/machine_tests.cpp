@@ -2723,6 +2723,49 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
             "C.LT.D compares FR=0 register pairs and clears FCC0 when false");
 }
 
+
+void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convertWord = [](unsigned fs, unsigned fd) {
+        return (0x10U << 26U) | (16U << 21U) | (fs << 11U) |
+               (fd << 6U) | 0x24U;
+    };
+
+    const auto runCase = [&](std::uint32_t sourceBits, unsigned roundingMode,
+                             std::uint32_t expected, const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for CVT.W rounding-mode test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, roundingMode);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)), "load CVT.W.S source");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)), "set FCR31 rounding mode");
+        require(bus.write32(8U, convertWord(1U, 2U)), "encode CVT.W.S");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)), "read converted word");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute CVT.W.S and read converted integer");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expected,
+                description);
+    };
+
+    // Ties-to-even, toward zero, toward +infinity and toward -infinity.
+    runCase(0x40200000U, 0U, 2U, "CVT.W.S nearest-even rounds +2.5 to 2");
+    runCase(0x40200000U, 1U, 2U, "CVT.W.S toward-zero rounds +2.5 to 2");
+    runCase(0x40200000U, 2U, 3U, "CVT.W.S toward-positive rounds +2.5 to 3");
+    runCase(0x40200000U, 3U, 2U, "CVT.W.S toward-negative rounds +2.5 to 2");
+    runCase(0xC0200000U, 0U, 0xFFFFFFFEU, "CVT.W.S nearest-even rounds -2.5 to -2");
+    runCase(0xC0200000U, 1U, 0xFFFFFFFEU, "CVT.W.S toward-zero rounds -2.5 to -2");
+    runCase(0xC0200000U, 2U, 0xFFFFFFFEU, "CVT.W.S toward-positive rounds -2.5 to -2");
+    runCase(0xC0200000U, 3U, 0xFFFFFFFDU, "CVT.W.S toward-negative rounds -2.5 to -3");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5475,6 +5518,7 @@ int main() {
     testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
     testCpuCop1NaNComparisonInvalidAndEnabledTrap();
     testCpuCop1DoublePrecisionComparisonsInFr0Mode();
+    testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
