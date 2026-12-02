@@ -116,6 +116,7 @@ public:
     static constexpr std::size_t kRefillTraceCount = 128;
     static constexpr std::size_t kMemoryReadHistoryCount = 128;
     static constexpr std::size_t kFirstFaultTraceCount = 16;
+    static constexpr std::size_t kWaitLoopTraceCount = 16;
     static constexpr std::size_t kExceptionHistoryCount = 16;
     static constexpr std::size_t kExceptionReturnHistoryCount = 16;
     MipsCpu();
@@ -170,6 +171,9 @@ public:
                       Cp0WriteSnapshot& output) const noexcept;
     bool readInstruction(std::size_t chronologicalIndex,
                          InstructionSnapshot& output) const noexcept;
+    std::size_t waitLoopInstructionCount() const noexcept;
+    bool readWaitLoopInstruction(std::size_t index,
+                                 InstructionSnapshot& output) const noexcept;
     bool readMemoryWrite(std::size_t chronologicalIndex,
                          MemoryWriteSnapshot& output) const noexcept;
     bool readRefillInstruction(std::size_t chronologicalIndex,
@@ -211,6 +215,9 @@ private:
     std::array<InstructionSnapshot, kInstructionHistoryCount> instructionHistory_{};
     std::size_t instructionHistoryNext_ = 0;
     std::size_t instructionHistorySize_ = 0;
+    std::array<InstructionSnapshot, kWaitLoopTraceCount> waitLoopTrace_{};
+    std::size_t waitLoopTraceSize_ = 0;
+    bool hasWaitLoopTrace_ = false;
     std::array<InstructionSnapshot, kRefillTraceCount> refillHistory_{};
     std::size_t refillHistoryNext_ = 0;
     std::size_t refillHistorySize_ = 0;
