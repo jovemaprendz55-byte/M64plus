@@ -1173,6 +1173,21 @@ Estado MMIO no momento da parada:"
     append("PI_DRAM_ADDR", Bus::kPiDramAddr);
     append("PI_CART_ADDR", Bus::kPiCartAddr);
     append("SI_STATUS", Bus::kSiStatus);
+    out << "\nRDRAM físico da página TLB do primeiro destino (VPN 0x7f000000 -> PFN 0x340):";
+    for (std::uint32_t offset = 0x0BC0U; offset <= 0x0C00U; offset += 4U) {
+        std::uint32_t word = 0;
+        const std::uint32_t address = 0x00340000U + offset;
+        out << "\n  [0x" << std::setw(8) << address << "]=0x";
+        if (bus.read32(address, word)) out << std::setw(8) << word;
+        else out << "UNREADABLE";
+    }
+    out << "\nRDRAM físico no início da página mapeada:";
+    for (std::uint32_t offset = 0U; offset < 0x40U; offset += 4U) {
+        std::uint32_t word = 0;
+        out << "\n  [0x" << std::setw(8) << offset << "]=0x";
+        if (bus.read32(0x00340000U + offset, word)) out << std::setw(8) << word;
+        else out << "UNREADABLE";
+    }
     return env->NewStringUTF(out.str().c_str());
 }
 
