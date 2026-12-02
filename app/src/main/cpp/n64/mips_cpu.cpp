@@ -1315,10 +1315,35 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // Match the double path: finite operands producing an
                     // infinite arithmetic result signal destination overflow.
                     if (fpFunction <= 0x03U && std::isfinite(left) &&
-                        std::isfinite(right) && std::isinf(value) &&
-                        !(fpFunction == 0x03U && right == 0.0)) {
-                        fcr31_ |= (1U << 14U) | (1U << 4U);
-                        if ((fcr31_ & (1U << 9U)) != 0U)
+                        std::isfinite(right)) {
+                        // Float operands are exactly representable as double, and
+                        // their add/subtract/multiply intermediates fit in double.
+                        // Use that wider result to detect rounding in the R4300
+                        // single-precision destination without relying on host fenv.
+                        double exact = 0.0;
+                        switch (fpFunction) {
+                        case 0x00: exact = static_cast<double>(left) + static_cast<double>(right); break;
+                        case 0x01: exact = static_cast<double>(left) - static_cast<double>(right); break;
+                        case 0x02: exact = static_cast<double>(left) * static_cast<double>(right); break;
+                        case 0x03: exact = static_cast<double>(left) / static_cast<double>(right); break;
+                        default: break;
+                        }
+                        const bool overflow = std::isinf(value) &&
+                            !(fpFunction == 0x03U && right == 0.0F);
+                        const bool inexact = overflow ||
+                            static_cast<double>(value) != exact;
+                        const bool underflow = inexact &&
+                            (value == 0.0F ||
+                             std::fabs(value) < std::numeric_limits<float>::min());
+                        if (overflow)
+                            fcr31_ |= (1U << 14U) | (1U << 4U);
+                        if (underflow)
+                            fcr31_ |= (1U << 13U) | (1U << 3U);
+                        if (inexact)
+                            fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((overflow && (fcr31_ & (1U << 9U)) != 0U) ||
+                            (underflow && (fcr31_ & (1U << 8U)) != 0U) ||
+                            (inexact && (fcr31_ & (1U << 7U)) != 0U))
                             return takeException(ExceptionCode::FloatingPoint);
                     }
                     writeSingle(fd, value);
