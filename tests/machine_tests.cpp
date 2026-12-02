@@ -2437,6 +2437,69 @@ void testCpuCop1WordToSingleAndDoubleConversions() {
 }
 
 
+void testCpuCop1DoubleToSingleHonorsRoundingMode() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint64_t sourceBits, unsigned roundingMode,
+                             std::uint32_t expectedBits,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR for CVT.S.D rounding test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, roundingMode);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load double source for CVT.S.D");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)),
+                "set FCR31 rounding mode for CVT.S.D");
+        require(bus.write32(8U, convert(17U, 1U, 2U, 0x20U)),
+                "encode CVT.S.D rounding test");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read CVT.S.D rounded result");
+        require(bus.write32(16U, cfc1Fcr31),
+                "read CVT.S.D FCR31 flags");
+        require(machine.runCpuInstructions(5U) == 5U,
+                "execute CVT.S.D and inspect rounding result");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) ==
+                        (0x00001004U | roundingMode),
+                description);
+    };
+
+    // Exact halfway values between 1.0f and its next representable value.
+    runCase(0x3FF0000010000000ULL, 0U, 0x3F800000U,
+            "CVT.S.D positive halfway uses nearest-even");
+    runCase(0x3FF0000010000000ULL, 1U, 0x3F800000U,
+            "CVT.S.D positive halfway rounds toward zero");
+    runCase(0x3FF0000010000000ULL, 2U, 0x3F800001U,
+            "CVT.S.D positive halfway rounds toward +infinity");
+    runCase(0x3FF0000010000000ULL, 3U, 0x3F800000U,
+            "CVT.S.D positive halfway rounds toward -infinity");
+    runCase(0xBFF0000010000000ULL, 0U, 0xBF800000U,
+            "CVT.S.D negative halfway uses nearest-even");
+    runCase(0xBFF0000010000000ULL, 1U, 0xBF800000U,
+            "CVT.S.D negative halfway rounds toward zero");
+    runCase(0xBFF0000010000000ULL, 2U, 0xBF800000U,
+            "CVT.S.D negative halfway rounds toward +infinity");
+    runCase(0xBFF0000010000000ULL, 3U, 0xBF800001U,
+            "CVT.S.D negative halfway rounds toward -infinity");
+}
+
 void testCpuCop1WordToSingleHonorsRoundingMode() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -5980,6 +6043,7 @@ int main() {
     testCpuCop1DoubleToWordConversionBoundsAndRounding();
     testCpuCop1DoubleToWordEnabledInvalidTrap();
     testCpuCop1WordToSingleAndDoubleConversions();
+    testCpuCop1DoubleToSingleHonorsRoundingMode();
     testCpuCop1WordToSingleHonorsRoundingMode();
     testCpuCop1WordToSingleEnabledInexactTrap();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
