@@ -2449,6 +2449,60 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
             "underflowing MUL.S sets Underflow and Inexact Cause and sticky Flags");
 }
 
+
+void testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned format, unsigned ft, unsigned fs,
+                               unsigned fd, unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+
+    const auto runCase = [&](std::uint32_t leftBits, std::uint32_t rightBits,
+                             std::uint32_t enableMask, const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for enabled FPU exception test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        cpu.setRegister(10U, enableMask);
+        cpu.setRegister(11U, 0x5A5AA5A5U);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)),
+                "load first enabled-exception operand");
+        require(bus.write32(4U, transfer(4U, 9U, 2U)),
+                "load second enabled-exception operand");
+        require(bus.write32(8U, transfer(6U, 10U, 31U)),
+                "enable selected FCR31 exception");
+        require(bus.write32(12U, arithmetic(16U, 2U, 1U, 3U, 0x02U)),
+                "encode exception-generating MUL.S");
+        require(bus.write32(16U, transfer(0U, 11U, 3U)),
+                "place destination read after exception-generating instruction");
+        require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
+                "load operands and enable FCR31 exception");
+        require(machine.stepCpu(), "execute enabled FPU exception");
+        const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                    ((cause >> 2U) & 0x1FULL) == 15U,
+                description);
+        require(cpu.lastExceptionEpc() == 12U &&
+                    cpu.pc() == 0xFFFFFFFF80000180ULL,
+                "enabled FPU exception records EPC and enters general exception vector");
+        require(cpu.reg(11U) == 0x5A5AA5A5U,
+                "instruction after enabled FPU exception does not execute");
+    };
+
+    runCase(0x00000000U, 0x7F800000U, 1U << 11U,
+            "enabled Invalid exception raises Floating Point exception");
+    runCase(0x7F7FFFFFU, 0x40000000U, 1U << 9U,
+            "enabled Overflow exception raises Floating Point exception");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5196,6 +5250,7 @@ int main() {
     testCpuCop1ControlRegisterTransfers();
     testCpuCop1InexactConversionUpdatesFcr31();
     testCpuCop1ArithmeticExceptionsUpdateFcr31();
+    testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
