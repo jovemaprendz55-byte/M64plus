@@ -2500,6 +2500,71 @@ void testCpuCop1DoubleToSingleHonorsRoundingMode() {
             "CVT.S.D negative halfway rounds toward -infinity");
 }
 
+void testCpuCop1DoubleToSingleUnderflowAndOverflowFlags() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convert = [](unsigned format, unsigned fs, unsigned fd,
+                            unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint64_t sourceBits, unsigned roundingMode,
+                             std::uint32_t expectedResult,
+                             std::uint32_t expectedFlags,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR for CVT.S.D range test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, roundingMode);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load CVT.S.D range-test source");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)),
+                "set CVT.S.D range-test rounding mode");
+        require(bus.write32(8U, convert(17U, 1U, 2U, 0x20U)),
+                "encode CVT.S.D range test");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read CVT.S.D range-test result");
+        require(bus.write32(16U, cfc1Fcr31),
+                "read CVT.S.D range-test flags");
+        require(machine.runCpuInstructions(5U) == 5U,
+                "execute CVT.S.D range test");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expectedResult &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
+                description);
+    };
+
+    // 2^-150 is exactly halfway between zero and the smallest subnormal.
+    runCase(0x3690000000000000ULL, 0U, 0x00000000U, 0x0000300CU,
+            "CVT.S.D halfway underflow rounds to even zero and sets Underflow/Inexact");
+    runCase(0x3690000000000000ULL, 2U, 0x00000001U, 0x0000300EU,
+            "CVT.S.D positive directed underflow rounds to minimum subnormal");
+    runCase(0xB690000000000000ULL, 1U, 0x80000000U, 0x0000300DU,
+            "CVT.S.D negative toward-zero underflow rounds to negative zero");
+    runCase(0xB690000000000000ULL, 3U, 0x80000001U, 0x0000300FU,
+            "CVT.S.D negative directed underflow rounds to negative minimum subnormal");
+
+    // 2^128 exceeds the largest finite single; directed modes may return max finite.
+    runCase(0x47F0000000000000ULL, 0U, 0x7F800000U, 0x0000500CU,
+            "CVT.S.D positive overflow to nearest produces infinity");
+    runCase(0x47F0000000000000ULL, 1U, 0x7F7FFFFFU, 0x0000500DU,
+            "CVT.S.D positive overflow toward zero saturates at maximum finite");
+    runCase(0xC7F0000000000000ULL, 2U, 0xFF7FFFFFU, 0x0000500EU,
+            "CVT.S.D negative overflow toward +infinity saturates at negative maximum finite");
+    runCase(0xC7F0000000000000ULL, 3U, 0xFF800000U, 0x0000500FU,
+            "CVT.S.D negative overflow toward -infinity produces negative infinity");
+}
+
 void testCpuCop1WordToSingleHonorsRoundingMode() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -6044,6 +6109,7 @@ int main() {
     testCpuCop1DoubleToWordEnabledInvalidTrap();
     testCpuCop1WordToSingleAndDoubleConversions();
     testCpuCop1DoubleToSingleHonorsRoundingMode();
+    testCpuCop1DoubleToSingleUnderflowAndOverflowFlags();
     testCpuCop1WordToSingleHonorsRoundingMode();
     testCpuCop1WordToSingleEnabledInexactTrap();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
