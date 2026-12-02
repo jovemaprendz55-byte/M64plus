@@ -1,7 +1,5 @@
 #include "n64/machine.h"
 
-#include <array>
-
 #include <algorithm>
 #include <cstdint>
 
@@ -12,40 +10,32 @@ N64Machine::N64Machine() { reset(); }
 bool N64Machine::bootCartridgeHle() noexcept {
     constexpr std::uint32_t kRomPayloadOffset = 0x1000U;
     constexpr std::size_t kMaxBootPayload = 0x100000U;
+    constexpr std::uint32_t kBootDmemBase = Bus::kSpDmemBase;
     constexpr std::uint64_t kBootStatus = 0x34000000ULL;
 
     if (bus_.cartridgeSize() < kRomPayloadOffset + 4U) return false;
     std::uint32_t entryPoint = 0;
     if (!bus_.read32(Bus::kCartridgeBase + 8U, entryPoint)) return false;
-    // Accept both cached KSEG0 and uncached KSEG1 virtual addresses.
-    // Both segments alias the same physical RDRAM range after masking.
-    if (entryPoint < 0x80000000U || entryPoint >= 0xC0000000U ||
+    if (entryPoint < 0x80000000U || entryPoint >= 0xA0000000U ||
         (entryPoint & 3U) != 0U) return false;
 
     const std::size_t available = bus_.cartridgeSize() - kRomPayloadOffset;
     const std::size_t payloadSize = std::min(available, kMaxBootPayload);
     const std::uint32_t physicalEntry = entryPoint & 0x1FFFFFFFU;
-    // The first 0x400 bytes of RDRAM are reserved for the IPL/PIF handoff
-    // and OS boot parameters (including osTvType at 0x300). Starting the
-    // cartridge payload below 0x400 would overwrite that handoff area.
-    if (physicalEntry < 0x400U || payloadSize == 0U ||
+    if (payloadSize == 0U ||
         static_cast<std::uint64_t>(physicalEntry) + payloadSize > Rdram::kSize)
         return false;
-
-    // Identify the IPL3 CIC before reset; the cartridge remains inserted.
-    std::array<std::uint8_t, 0x1000U> bootRom{};
-    for (std::uint32_t i = 0; i < bootRom.size(); ++i) {
-        if (!bus_.read8(Bus::kCartridgeBase + i, bootRom[i])) return false;
-    }
-    const CicInfo cic = detectCicFromIpl3(bootRom.data(), bootRom.size());
-    const TvType tv = detectTvType(bootRom[0x3EU]);
-    const std::uint32_t tvType = static_cast<std::uint32_t>(tv);
 
     // Reset hardware state while preserving the inserted cartridge.
     reset();
 
-    // HLE the post-IPL3 handoff. The real IPL3 clears SP DMEM and IMEM
-    // before entering the cartridge program; reset() has already done that.
+    // HLE the PIF/IPL2 handoff: make the cartridge header and IPL3 visible in DMEM.
+    for (std::uint32_t i = 0; i < kRomPayloadOffset; ++i) {
+        std::uint8_t byte = 0;
+        if (!bus_.read8(Bus::kCartridgeBase + i, byte) ||
+            !bus_.write8(kBootDmemBase + i, byte)) return false;
+    }
+
     // HLE the common IPL3 action: copy up to 1 MiB from ROM offset 0x1000
     // to the entry point specified by the cartridge header.
     for (std::size_t i = 0; i < payloadSize; ++i) {
@@ -60,7 +50,7 @@ bool N64Machine::bootCartridgeHle() noexcept {
     const auto writeBootWord = [this](std::uint32_t address, std::uint32_t value) {
         return bus_.rdram().write32(address, value);
     };
-    if (!writeBootWord(0x300U, tvType) ||    // osTvType from cartridge region
+    if (!writeBootWord(0x300U, 1U) ||       // osTvType: NTSC
         !writeBootWord(0x304U, 0U) ||       // osRomType: cartridge
         !writeBootWord(0x308U, 0xB0000000U) || // osRomBase
         !writeBootWord(0x30CU, 0U) ||       // osResetType: cold
@@ -68,21 +58,14 @@ bool N64Machine::bootCartridgeHle() noexcept {
         !writeBootWord(0x318U, static_cast<std::uint32_t>(Rdram::kSize)))
         return false;
 
-    if (cic.osCicId != 0U && !writeBootWord(0x310U, cic.osCicId)) return false;
-
     const std::uint64_t canonicalEntry = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(entryPoint)));
     cpu_.reset(canonicalEntry);
-    // Cartridge code may switch into kuseg while setting up the OS. Keep
-    // software-managed TLB translation active so an unmapped virtual fetch
-    // raises a TLB refill exception instead of being treated as a physical
-    // bus access to an impossible address such as 0x70000000.
-    cpu_.setTlbEnabled(true);
     cpu_.setRegister(11U, 0xFFFFFFFFA4000040ULL); // t3: IPL3/DMEM handoff address
     cpu_.setRegister(19U, 0U);                    // s3: cartridge ROM type
-    cpu_.setRegister(20U, tvType);                // s4: TV type from ROM region
+    cpu_.setRegister(20U, 1U);                    // s4: NTSC
     cpu_.setRegister(21U, 0U);                    // s5: cold reset
-    cpu_.setRegister(22U, cic.seed);              // s6: detected CIC seed (6102 fallback)
+    cpu_.setRegister(22U, 0x3FU);                 // s6: CIC-6102 seed
     cpu_.setRegister(23U, 0U);                    // s7: IPL2 version
     cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL); // sp: boot stack in DMEM
     return cpu_.setCp0Register(Cp0::kStatus, kBootStatus);

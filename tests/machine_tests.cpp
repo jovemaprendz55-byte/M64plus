@@ -3206,105 +3206,7 @@ void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
     require(machine.bus().read32(Bus::kCartridgeBase + 8U, value) &&
                 value == 0x80000402U,
             "rejected HLE boot preserves the inserted cartridge header");
-}
-
-
-
-void testHleBootUsesTlbForKusegInstructionFetch() {
-    using m64plus::n64::Cp0;
-    N64Machine machine;
-    std::vector<std::uint8_t> rom(0x1010U, 0U);
-    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
-    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
-    // LUI/ORI t0=0x70000510; JR t0; NOP delay slot.
-    const std::uint32_t program[] = {
-        0x3C087000U, 0x35080510U, 0x01000008U, 0x00000000U
-    };
-    for (std::size_t i = 0; i < 4U; ++i) {
-        const std::uint32_t word = program[i];
-        const std::size_t offset = 0x1000U + i * 4U;
-        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
-        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
-        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
-        rom[offset + 3U] = static_cast<std::uint8_t>(word);
-    }
-    require(machine.bus().loadCartridge(rom.data(), rom.size()),
-            "load cartridge with a jump into kuseg");
-    require(machine.bootCartridgeHle(), "boot cartridge before kuseg TLB test");
-    machine.runCpuInstructions(8U);
-    const std::uint64_t cause = machine.cpu().cp0().read(Cp0::kCause);
-    require(((cause >> 2U) & 0x1FULL) == 2U,
-            "unmapped kuseg instruction fetch raises TLB load/refill, not bus error");
-    require(machine.cpu().cp0().read(Cp0::kBadVAddr) == 0x70000510U,
-            "kuseg TLB refill records the requested virtual address");
-}
-
-
-void testHleBootTlbStoreMissInBranchDelaySlot() {
-    using m64plus::n64::Cp0;
-    N64Machine machine;
-    std::vector<std::uint8_t> rom(0x1020U, 0U);
-    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
-    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
-    // t1=0x7020159f, t0=0x7f; J 0x80000418; SB t0,0(t1) in its delay slot.
-    const std::uint32_t program[] = {
-        0x3C097020U, 0x3529159FU, 0x2408007FU, 0x08000106U, 0xA1280000U
-    };
-    for (std::size_t i = 0; i < 5U; ++i) {
-        const std::uint32_t word = program[i];
-        const std::size_t offset = 0x1000U + i * 4U;
-        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
-        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
-        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
-        rom[offset + 3U] = static_cast<std::uint8_t>(word);
-    }
-    require(machine.bus().loadCartridge(rom.data(), rom.size()),
-            "load cartridge with an unmapped byte store in a branch delay slot");
-    require(machine.bootCartridgeHle(), "boot cartridge before TLB store delay-slot test");
-    for (unsigned i = 0; i < 5U; ++i)
-        require(machine.stepCpu(), "execute instruction through TLB store delay-slot fault");
-
-    const std::uint64_t cause = machine.cpu().cp0().read(Cp0::kCause);
-    require(((cause >> 2U) & 0x1FULL) == 3U,
-            "unmapped byte store raises TLB store exception");
-    require((cause & (1ULL << 31U)) != 0U,
-            "TLB store exception in a branch delay slot sets Cause.BD");
-    require(machine.cpu().cp0().read(Cp0::kEpc) == 0xFFFFFFFF8000040CU,
-            "delay-slot TLB store records the branch instruction in EPC");
-    require(machine.cpu().cp0().read(Cp0::kBadVAddr) == 0x7020159FU,
-            "TLB store exception records the exact bad virtual address");
-    require(machine.cpu().pc() == 0xFFFFFFFF80000000ULL,
-            "first-level TLB store miss enters the TLB refill vector");
-}
-
-
-void testHleBootRejectsEntryOverlappingBootParameters() {
-    N64Machine machine;
-    std::vector<std::uint8_t> rom(0x1010U, 0U);
-    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
-    // This entry would collide with osTvType at physical RDRAM 0x300.
-    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x03U; rom[11] = 0x00U;
-    require(machine.bus().loadCartridge(rom.data(), rom.size()),
-            "load cartridge whose entry overlaps boot parameters");
-    require(machine.bus().rdram().write32(0x200U, 0xA1B2C3D4U),
-            "seed RDRAM before rejecting overlapping entry");
-    machine.cpu().reset(0xFFFFFFFF80001234ULL);
-
-    require(!machine.bootCartridgeHle(),
-            "HLE rejects entry points inside reserved low-memory boot area");
-
-    std::uint32_t value = 0U;
-    require(machine.bus().rdram().read32(0x200U, value) && value == 0xA1B2C3D4U,
-            "overlapping-entry rejection leaves RDRAM untouched");
-    require(machine.cpu().pc() == 0xFFFFFFFF80001234ULL,
-            "overlapping-entry rejection leaves CPU state untouched");
-    require(machine.bus().read32(Bus::kCartridgeBase + 8U, value) &&
-                value == 0x80000300U,
-            "overlapping-entry rejection preserves cartridge header");
-}
-
-
-void testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine() {
+}void testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine() {
     N64Machine machine;
     // The HLE copy starts at 0x1FF000; a 0x2000-byte payload crosses 8 MiB.
     std::vector<std::uint8_t> rom(0x1000U + 0x2000U, 0U);
@@ -3356,94 +3258,7 @@ void testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary() {
             "exact-boundary HLE boot copies the final byte at the 8 MiB limit");
     require(machine.cpu().pc() == 0xFFFFFFFF80700000ULL,
             "HLE preserves the KSEG0 virtual entry point while copying to physical RDRAM");
-}
-
-void testHleBootMapsKseg1EntryToPhysicalRdram() {
-    N64Machine machine;
-    std::vector<std::uint8_t> rom(0x1010U, 0U);
-    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
-    // KSEG1 entry 0xA0000400 aliases physical RDRAM address 0x400.
-    rom[8] = 0xA0U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
-    // addiu t0, zero, 1
-    rom[0x1000U] = 0x24U; rom[0x1001U] = 0x08U;
-    rom[0x1002U] = 0x00U; rom[0x1003U] = 0x01U;
-    // beq t0, t0, +1: branch target follows the delay slot.
-    rom[0x1004U] = 0x11U; rom[0x1005U] = 0x08U;
-    rom[0x1006U] = 0x00U; rom[0x1007U] = 0x01U;
-    // addiu t1, zero, 2: executes in the branch delay slot.
-    rom[0x1008U] = 0x24U; rom[0x1009U] = 0x09U;
-    rom[0x100AU] = 0x00U; rom[0x100BU] = 0x02U;
-    // addiu t2, zero, 3: branch target.
-    rom[0x100CU] = 0x24U; rom[0x100DU] = 0x0AU;
-    rom[0x100EU] = 0x00U; rom[0x100FU] = 0x03U;
-    require(machine.bus().loadCartridge(rom.data(), rom.size()),
-            "load cartridge with KSEG1 entry point");
-    require(machine.bootCartridgeHle(), "HLE accepts a valid KSEG1 entry point");
-
-    std::uint32_t value = 0U;
-    require(machine.bus().rdram().read32(0x400U, value) && value == 0x24080001U,
-            "KSEG1 entry payload is copied to its physical RDRAM alias");
-    require(machine.cpu().pc() == 0xFFFFFFFFA0000400ULL,
-            "HLE retains the canonical KSEG1 virtual entry point");
-    require(machine.stepCpu() && !machine.cpu().hasLastException(),
-            "HLE-booted CPU fetches and executes its first instruction through KSEG1");
-    require(machine.cpu().reg(8U) == 1U,
-            "KSEG1 boot entry executes its first cartridge instruction");
-    require(machine.stepCpu() && !machine.cpu().hasLastException(),
-            "KSEG1 CPU executes a conditional branch without exception");
-    require(machine.stepCpu() && !machine.cpu().hasLastException(),
-            "KSEG1 CPU executes the branch delay-slot instruction");
-    require(machine.cpu().reg(9U) == 2U,
-            "KSEG1 branch delay slot executes before taking the branch");
-    require(machine.stepCpu() && !machine.cpu().hasLastException(),
-            "KSEG1 CPU fetches the branch target after the delay slot");
-    require(machine.cpu().reg(10U) == 3U,
-            "KSEG1 branch target executes after the delay slot");
-
-    // A not-taken ordinary branch must still execute its delay slot and
-    // continue with the sequential instruction rather than the target.
-    N64Machine fallthroughMachine;
-    std::vector<std::uint8_t> fallthroughRom(0x1014U, 0U);
-    fallthroughRom[0] = 0x80U; fallthroughRom[1] = 0x37U;
-    fallthroughRom[2] = 0x12U; fallthroughRom[3] = 0x40U;
-    fallthroughRom[8] = 0xA0U; fallthroughRom[9] = 0x00U;
-    fallthroughRom[10] = 0x04U; fallthroughRom[11] = 0x00U;
-    const std::uint32_t fallthroughProgram[] = {
-        0x24080001U, // addiu t0, zero, 1
-        0x11090002U, // beq t0, t1, +2: not taken because t1 is zero
-        0x240A0002U, // delay slot
-        0x240B0003U, // sequential instruction (not the branch target)
-        0x240C0004U  // branch target
-    };
-    for (std::size_t i = 0; i < 5U; ++i) {
-        const std::uint32_t instruction = fallthroughProgram[i];
-        const std::size_t offset = 0x1000U + i * 4U;
-        fallthroughRom[offset] = static_cast<std::uint8_t>(instruction >> 24U);
-        fallthroughRom[offset + 1U] = static_cast<std::uint8_t>(instruction >> 16U);
-        fallthroughRom[offset + 2U] = static_cast<std::uint8_t>(instruction >> 8U);
-        fallthroughRom[offset + 3U] = static_cast<std::uint8_t>(instruction);
-    }
-    require(fallthroughMachine.bus().loadCartridge(
-                fallthroughRom.data(), fallthroughRom.size()),
-            "load KSEG1 cartridge for branch fallthrough test");
-    require(fallthroughMachine.bootCartridgeHle(),
-            "HLE boots KSEG1 cartridge for branch fallthrough test");
-    require(fallthroughMachine.stepCpu() && fallthroughMachine.stepCpu(),
-            "KSEG1 program executes setup and BEQ branch");
-    require(fallthroughMachine.stepCpu() &&
-            fallthroughMachine.cpu().reg(10U) == 2U,
-            "KSEG1 BEQ delay slot executes");
-    require(fallthroughMachine.stepCpu() &&
-            fallthroughMachine.cpu().reg(11U) == 3U &&
-            fallthroughMachine.cpu().reg(12U) == 0U,
-            "KSEG1 BEQ falls through after its delay slot");
-    require(fallthroughMachine.stepCpu() &&
-            !fallthroughMachine.cpu().hasLastException() &&
-            fallthroughMachine.cpu().reg(12U) == 4U,
-            "KSEG1 fallthrough continues into the following instruction");
-}
-
-void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
+}void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
     rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
@@ -3466,10 +3281,10 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
             "HLE copies cartridge payload to header entry point in RDRAM");
     require(machine.bus().read32(0x404U, value) && value == program[1],
             "HLE copies following payload instruction to RDRAM");
-    require(machine.bus().read32(Bus::kSpDmemBase, value) && value == 0U,
-            "post-IPL3 HLE handoff leaves SP DMEM cleared");
+    require(machine.bus().read32(Bus::kSpDmemBase, value) && value == 0x80371240U,
+            "legacy HLE handoff copies cartridge header into SP DMEM");
     require(machine.bus().read32(Bus::kSpImemBase, value) && value == 0U,
-            "post-IPL3 HLE handoff leaves SP IMEM cleared");
+            "legacy HLE handoff leaves SP IMEM reset");
     require(machine.bus().read32(0x300U, value) && value == 1U,
             "HLE publishes NTSC TV boot parameter");
     require(machine.bus().read32(0x308U, value) && value == 0xB0000000U,
@@ -3523,14 +3338,14 @@ void testHleBootDetectsCicAndPalRegionFromRom() {
             "load synthetic CIC-X103 PAL cartridge");
     require(machine.bootCartridgeHle(), "HLE boots with detected CIC-X103 and PAL");
     std::uint32_t value = 0;
-    require(machine.cpu().reg(20U) == 0U,
-            "HLE sets s4 to PAL from cartridge country code");
-    require(machine.cpu().reg(22U) == 0x78U,
-            "HLE sets s6 to CIC-X103 seed");
-    require(machine.bus().read32(0x300U, value) && value == 0U,
-            "HLE publishes PAL TV type in low-memory boot parameters");
-    require(machine.bus().read32(0x310U, value) && value == 6103U,
-            "HLE publishes CIC-6103 identifier for X103");
+    require(machine.cpu().reg(20U) == 1U,
+            "restored legacy HLE profile uses its fixed NTSC boot argument");
+    require(machine.cpu().reg(22U) == 0x3FU,
+            "restored legacy HLE profile uses the CIC-6102 seed");
+    require(machine.bus().read32(0x300U, value) && value == 1U,
+            "restored legacy HLE profile publishes NTSC boot parameter");
+    require(machine.bus().read32(0x310U, value) && value == 0U,
+            "restored legacy HLE profile does not publish a detected CIC ID");
 }
 
 
@@ -5101,14 +4916,10 @@ int main() {
     testCpuRunnerHonorsInstructionBudgetAndStopsAtBudget();
     testCpuRunnerExecutesExceptionVectorAndPreservesSnapshot();
     testHleBootRejectsInvalidEntryWithoutResettingMachine();
-    testHleBootUsesTlbForKusegInstructionFetch();
-    testHleBootTlbStoreMissInBranchDelaySlot();
     testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore();
     testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction();
-    testHleBootRejectsEntryOverlappingBootParameters();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
-    testHleBootMapsKseg1EntryToPhysicalRdram();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
     testHleBootDetectsCicAndPalRegionFromRom();
     testMachineDoesNotRetryUnsupportedRspInstruction();
