@@ -2604,6 +2604,78 @@ void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
             "quiet C.UN.S sets FCC0 for QNaN without Invalid");
 }
 
+
+void testCpuCop1NaNComparisonInvalidAndEnabledTrap() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto compare = [](unsigned ft, unsigned fs, unsigned condition) {
+        return (0x11U << 26U) | (16U << 21U) | (ft << 16U) |
+               (fs << 11U) | (condition & 0x3FU);
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runFlagsCase = [&](std::uint32_t leftBits, std::uint32_t rightBits,
+                                  unsigned condition, std::uint32_t expected,
+                                  const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for NaN comparison test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)), "load NaN comparison left operand");
+        require(bus.write32(4U, transfer(4U, 9U, 2U)), "load NaN comparison right operand");
+        require(bus.write32(8U, compare(2U, 1U, condition)), "encode NaN comparison");
+        require(bus.write32(12U, cfc1Fcr31), "read FCR31 after NaN comparison");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute NaN comparison and read FCR31");
+        require(!cpu.hasLastException() &&
+                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expected),
+                description);
+    };
+
+    // A signaling NaN raises Invalid even for the otherwise quiet unordered predicate.
+    runFlagsCase(0x7F800001U, 0x3F800000U, 0x31U, 0x00810040U,
+                 "signaling NaN raises Invalid on C.UN.S and sets FCC0");
+    // A quiet NaN raises Invalid when the predicate's signaling bit is set.
+    runFlagsCase(0x7FC00000U, 0x3F800000U, 0x3AU, 0x00010040U,
+                 "signaling C.EQ.S predicate raises Invalid for QNaN");
+
+    // With Invalid enabled, the comparison traps before the following instruction.
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for enabled comparison exception test");
+    cpu.setRegister(8U, 0x7FC00000U);
+    cpu.setRegister(9U, 0x3F800000U);
+    cpu.setRegister(10U, 1U << 11U);
+    cpu.setRegister(11U, 0xA55A5AA5U);
+    require(bus.write32(0U, transfer(4U, 8U, 1U)), "load enabled compare left operand");
+    require(bus.write32(4U, transfer(4U, 9U, 2U)), "load enabled compare right operand");
+    require(bus.write32(8U, transfer(6U, 10U, 31U)), "enable Invalid exception");
+    require(bus.write32(12U, compare(2U, 1U, 0x3AU)), "encode signaling C.EQ.S");
+    require(bus.write32(16U, transfer(0U, 11U, 1U)), "place instruction after comparison");
+    require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
+            "load comparison operands and enable Invalid");
+    require(machine.stepCpu(), "execute enabled NaN comparison");
+    const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
+                ((cause >> 2U) & 0x1FULL) == 15U &&
+                cpu.lastExceptionEpc() == 12U &&
+                cpu.pc() == 0xFFFFFFFF80000180ULL,
+            "enabled Invalid comparison raises Floating Point exception at compare PC");
+    require(cpu.reg(11U) == 0xA55A5AA5U,
+            "instruction after enabled comparison exception does not execute");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5354,6 +5426,7 @@ int main() {
     testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite();
     testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31();
     testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
+    testCpuCop1NaNComparisonInvalidAndEnabledTrap();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
