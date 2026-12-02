@@ -1060,8 +1060,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const bool overflow = finiteSource && std::isinf(converted);
                 const bool inexact = finiteSource &&
                     static_cast<double>(converted) != source;
-                const bool underflow = inexact && converted != 0.0F &&
-                    std::fabs(converted) < std::numeric_limits<float>::min();
+                const bool underflow = inexact &&
+                    (converted == 0.0F ||
+                     std::fabs(converted) < std::numeric_limits<float>::min());
                 if (overflow) {
                     fcr31_ |= (1U << 14U) | (1U << 4U);
                 }
