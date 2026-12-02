@@ -28,9 +28,9 @@ CicInfo detectCicFromIpl3(const std::uint8_t* rom, std::size_t size) noexcept {
             result.type = CicType::Cic5101; result.seed = 0xACU; break;
         case 0x000000D0027FDF31ULL:
         case 0x000000CFFB631223ULL:
-            result.type = CicType::X101; result.seed = 0x3FU; result.osCicId = 6101U; break;
+            result.type = CicType::X101; result.seed = 0x3FU; break;
         case 0x000000D057C85244ULL:
-            result.type = CicType::X102; result.seed = 0x3FU; result.osCicId = 6102U; break;
+            result.type = CicType::X102; result.seed = 0x3FU; break;
         case 0x000000D6497E414BULL:
             result.type = CicType::X103; result.seed = 0x78U; result.osCicId = 6103U; break;
         case 0x0000011A49F60E96ULL:
