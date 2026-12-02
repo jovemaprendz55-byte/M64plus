@@ -1099,9 +1099,34 @@ bool MipsCpu::stepMemory(Memory& memory) {
             } else if (isDouble && fpFunction == 0x20U) {
                 // CVT.S.D: detect overflow, underflow and inexact conversion.
                 const double source = readDouble(fs);
-                const float converted = static_cast<float>(source);
+                float converted = static_cast<float>(source);
                 const bool finiteSource = std::isfinite(source);
-                const bool overflow = finiteSource && std::isinf(converted);
+                const bool overflow = finiteSource &&
+                    std::fabs(source) > static_cast<double>(
+                        std::numeric_limits<float>::max());
+                const unsigned roundingMode =
+                    static_cast<unsigned>(fcr31_ & 0x3U);
+                // The host conversion supplies a nearest-even candidate.
+                // Apply the R4300 FCR31 directed mode using the adjacent
+                // representable single when nearest-even is on the wrong side.
+                if (finiteSource && static_cast<double>(converted) != source) {
+                    const double nearestValue = static_cast<double>(converted);
+                    const bool roundDown =
+                        (roundingMode == 1U && source > 0.0 &&
+                         nearestValue > source) ||
+                        (roundingMode == 3U && nearestValue > source);
+                    const bool roundUp =
+                        (roundingMode == 1U && source < 0.0 &&
+                         nearestValue < source) ||
+                        (roundingMode == 2U && nearestValue < source);
+                    if (roundDown) {
+                        converted = std::nextafter(
+                            converted, -std::numeric_limits<float>::infinity());
+                    } else if (roundUp) {
+                        converted = std::nextafter(
+                            converted, std::numeric_limits<float>::infinity());
+                    }
+                }
                 const bool inexact = finiteSource &&
                     static_cast<double>(converted) != source;
                 const bool underflow = inexact &&
