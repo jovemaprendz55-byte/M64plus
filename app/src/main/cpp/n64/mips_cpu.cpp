@@ -1268,10 +1268,38 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     // Cause/Flag bits and trap before committing the FPR result
                     // when the corresponding FCR31 enable is set.
                     if (fpFunction <= 0x03U && std::isfinite(left) &&
-                        std::isfinite(right) && std::isinf(value) &&
-                        !(fpFunction == 0x03U && right == 0.0)) {
-                        fcr31_ |= (1U << 14U) | (1U << 4U);
-                        if ((fcr31_ & (1U << 9U)) != 0U)
+                        std::isfinite(right)) {
+                        const bool overflow = std::isinf(value) &&
+                            !(fpFunction == 0x03U && right == 0.0);
+                        bool inexact = overflow;
+                        if (!overflow && std::isfinite(value)) {
+                            double residual = 0.0;
+                            if (fpFunction == 0x00U || fpFunction == 0x01U) {
+                                // Error-free TwoSum residual for addition/subtraction.
+                                const double adjustedRight =
+                                    fpFunction == 0x00U ? right : -right;
+                                const double virtualRight = value - left;
+                                residual = (left - (value - virtualRight)) +
+                                           (adjustedRight - virtualRight);
+                            } else if (fpFunction == 0x02U) {
+                                residual = std::fma(left, right, -value);
+                            } else if (right != 0.0) {
+                                residual = std::fma(-value, right, left);
+                            }
+                            inexact = residual != 0.0;
+                        }
+                        const bool underflow = inexact &&
+                            (value == 0.0 ||
+                             std::fabs(value) < std::numeric_limits<double>::min());
+                        if (overflow)
+                            fcr31_ |= (1U << 14U) | (1U << 4U);
+                        if (underflow)
+                            fcr31_ |= (1U << 13U) | (1U << 3U);
+                        if (inexact)
+                            fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((overflow && (fcr31_ & (1U << 9U)) != 0U) ||
+                            (underflow && (fcr31_ & (1U << 8U)) != 0U) ||
+                            (inexact && (fcr31_ & (1U << 7U)) != 0U))
                             return takeException(ExceptionCode::FloatingPoint);
                     }
                     writeDouble(fd, value);
