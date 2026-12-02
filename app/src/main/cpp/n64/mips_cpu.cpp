@@ -5,6 +5,7 @@
 #include "n64/tlb.h"
 #include <algorithm>
 #include <cstdint>
+#include <type_traits>
 namespace m64plus::n64 {
 namespace {
 std::uint64_t memoryWriteEpoch(const Rdram& memory, std::uint32_t address) noexcept {
@@ -396,6 +397,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
         event.status = lastExceptionStatus_;
         event.vector = pc_;
         event.tlbRefill = tlbRefill;
+        if constexpr (std::is_same_v<std::remove_cv_t<Memory>, Bus>) {
+            event.miSnapshotValid =
+                memory.read32(Bus::kMiInterrupt, event.miInterrupt) &&
+                memory.read32(Bus::kMiInterruptMask, event.miInterruptMask);
+        } else {
+            event.miSnapshotValid = false;
+            event.miInterrupt = 0;
+            event.miInterruptMask = 0;
+        }
         exceptionHistoryNext_ = (exceptionHistoryNext_ + 1U) % kExceptionHistoryCount;
         if (exceptionHistorySize_ < kExceptionHistoryCount) ++exceptionHistorySize_;
         // Preserve the first architectural fault separately: timer/MI interrupts
