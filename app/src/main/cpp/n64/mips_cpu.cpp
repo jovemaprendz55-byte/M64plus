@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <type_traits>
 namespace m64plus::n64 {
 namespace {
@@ -1033,17 +1034,48 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if (isWord && (ft != 0U ||
                            (fpFunction != 0x20U && fpFunction != 0x21U)))
                 return takeException(ExceptionCode::ReservedInstruction);
+            // Cause describes only the current COP1 operation; sticky Flags
+            // are intentionally retained until software clears them via CTC1.
+            fcr31_ &= ~(0x3FU << 12U);
             if (isWord && (fpFunction == 0x20U || fpFunction == 0x21U)) {
                 // CVT.S.W / CVT.D.W: signed 32-bit integer in the source FPR.
                 const auto source = static_cast<std::int32_t>(
                     static_cast<std::uint32_t>(fpr_[fs]));
-                if (fpFunction == 0x20U)
-                    writeSingle(fd, static_cast<float>(source));
-                else
+                if (fpFunction == 0x20U) {
+                    const float converted = static_cast<float>(source);
+                    if (static_cast<double>(converted) != static_cast<double>(source)) {
+                        fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((fcr31_ & (1U << 7U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    writeSingle(fd, converted);
+                } else {
                     writeDouble(fd, static_cast<double>(source));
+                }
             } else if (isDouble && fpFunction == 0x20U) {
-                // CVT.S.D: convert the source double to a single-precision FPR.
-                writeSingle(fd, static_cast<float>(readDouble(fs)));
+                // CVT.S.D: detect overflow, underflow and inexact conversion.
+                const double source = readDouble(fs);
+                const float converted = static_cast<float>(source);
+                const bool finiteSource = std::isfinite(source);
+                const bool overflow = finiteSource && std::isinf(converted);
+                const bool inexact = finiteSource &&
+                    static_cast<double>(converted) != source;
+                const bool underflow = inexact && converted != 0.0F &&
+                    std::fabs(converted) < std::numeric_limits<float>::min();
+                if (overflow) {
+                    fcr31_ |= (1U << 14U) | (1U << 4U);
+                }
+                if (underflow) {
+                    fcr31_ |= (1U << 13U) | (1U << 3U);
+                }
+                if (inexact) {
+                    fcr31_ |= (1U << 12U) | (1U << 2U);
+                }
+                if ((overflow && (fcr31_ & (1U << 9U)) != 0U) ||
+                    (underflow && (fcr31_ & (1U << 8U)) != 0U) ||
+                    (inexact && (fcr31_ & (1U << 7U)) != 0U))
+                    return takeException(ExceptionCode::FloatingPoint);
+                writeSingle(fd, converted);
             } else if (!isDouble && fpFunction == 0x21U) {
                 // CVT.D.S: convert the source single to a double-precision FPR.
                 writeDouble(fd, static_cast<double>(readSingle(fs)));
@@ -1086,11 +1118,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 case 0x0F: rounded = std::floor(source); break;
                 default: break;
                 }
-                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
-                if (std::isfinite(rounded) &&
+                const bool valid = std::isfinite(rounded) &&
                     static_cast<double>(rounded) >= static_cast<double>(INT32_MIN) &&
-                    static_cast<double>(rounded) <= static_cast<double>(INT32_MAX))
-                    converted = static_cast<std::int32_t>(rounded);
+                    static_cast<double>(rounded) <= static_cast<double>(INT32_MAX);
+                if (!valid) {
+                    fcr31_ |= (1U << 16U) | (1U << 6U);
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                } else if (rounded != source) {
+                    fcr31_ |= (1U << 12U) | (1U << 2U);
+                    if ((fcr31_ & (1U << 7U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                }
+                const std::int32_t converted = valid
+                    ? static_cast<std::int32_t>(rounded)
+                    : static_cast<std::int32_t>(0x80000000U);
                 fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
                            static_cast<std::uint32_t>(converted);
             } else if (fpFunction == 0x24U) {
@@ -1132,10 +1174,6 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const bool condition = (unordered && (predicate & 0x01U) != 0U) ||
                     (equal && (predicate & 0x02U) != 0U) ||
                     (less && (predicate & 0x04U) != 0U);
-                // FCR31 Cause bits (17:12) describe the current FP
-                // operation; unlike sticky Flag bits, they are cleared before
-                // recording this comparison's exception condition.
-                fcr31_ &= ~(0x3FU << 12U);
                 if (unordered && (fpFunction & 0x08U) != 0U) {
                     // Signaling unordered comparison: Invalid cause + sticky flag.
                     fcr31_ |= (1U << 16U);
@@ -1149,8 +1187,6 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 fcr31_ = condition ? (fcr31_ | (1U << 23U))
                                    : (fcr31_ & ~(1U << 23U));
             } else {
-                // Start a fresh FP operation cause field. Sticky flags remain set.
-                fcr31_ &= ~(0x3FU << 12U);
                 if (isDouble) {
                     const double left = readDouble(fs);
                     const double right = readDouble(ft);
