@@ -477,6 +477,36 @@ void testTlbLargeFourMiBPagesRespectPageMask() {
 }
 
 
+void testTlbSupportsSixteenMiBPagesAndNormalizesVpn() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0;
+
+    // 0x01FFE000 describes a 16 MiB page / 32 MiB paired entry.
+    constexpr std::uint32_t pageMask = 0x01FFE000U;
+    constexpr std::uint32_t virtualBase = 0x13ABCDEFU;
+    constexpr std::uint32_t normalizedBase = virtualBase & ~0x01FFFFFFU;
+
+    require(tlb.writeEntry(6U, virtualBase, 0x2AU, 0x1000U, 0x2000U,
+                           true, true, true, true, false, pageMask),
+            "accept the largest architecturally supported 16 MiB page mask");
+    require(tlb.probe(normalizedBase + 0x00FEDCBAU, 0x2AU) == 6,
+            "normalize VPN bits covered by PageMask when installing an entry");
+    require(tlb.translate(normalizedBase + 0x00FEDCBAU, 0x2AU, false, physical) ==
+                TlbResult::Success && physical == 0x01FEDCBAU,
+            "translate an address within the 16 MiB even page");
+    require(tlb.translate(normalizedBase + 0x010EDCBAU, 0x2AU, false, physical) ==
+                TlbResult::Success && physical == 0x02FEDCBAU,
+            "translate an address within the 16 MiB odd page");
+
+    require(!tlb.writeEntry(7U, 0x20000000U, 0U, 0U, 0U,
+                            true, true, true, true, false, 0x0000A000U),
+            "reject a PageMask with non-contiguous page-size bits");
+}
+
+
 
 void testCpuSupervisorSsegUsesTlbForFetchLoadAndStore() {
     N64Machine machine;
@@ -4825,6 +4855,7 @@ int main() {
     testMachineResetClearsCpuAndMiInterruptState();
     testTlbPairedPagesAsidGlobalAndPermissions();
     testTlbLargeFourMiBPagesRespectPageMask();
+    testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
