@@ -816,7 +816,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " BadVAddr=0x" << cpu.lastExceptionBadVAddr() << std::dec << "\
 ";
     }
-    report << "CPU first non-interrupt fault: present="\n           << (cpu.hasFirstNonInterruptException() ? "true" : "false");
+    report << "CPU first non-interrupt fault: present="
+           << (cpu.hasFirstNonInterruptException() ? "true" : "false");
     if (cpu.hasFirstNonInterruptException()) {
         report << " code=" << std::dec << static_cast<unsigned>(cpu.firstFaultCode())
                << " PC=0x" << std::hex << cpu.firstFaultPc()
@@ -934,7 +935,8 @@ CPU CP0 write history (oldest to newest):";
             if (!cpu.readCp0Write(i, cp0Write)) break;
             report << "\
   PC=0x" << std::hex << cp0Write.pc
-                   << " CP0[" << std::dec << cp0Write.registerIndex << "]"\n                   << " source=r" << cp0Write.sourceRegister
+                   << " CP0[" << std::dec << cp0Write.registerIndex << "]"
+                   << " source=r" << cp0Write.sourceRegister
                    << " value=0x" << std::hex << cp0Write.sourceValue
                    << " stored=0x" << cp0Write.resultValue;
         }
@@ -1010,7 +1012,8 @@ CPU CP0 write history (oldest to newest):";
     const auto& image = machine->rdp().colorImage;
     report << "hasColorImage=" << (machine->rdp().hasColorImage ? "true" : "false")
            << " format=" << image.format << " size=" << image.size
-           << " width=" << image.width << " address=0x"\n           << std::hex << image.address << std::dec << "\
+           << " width=" << image.width << " address=0x"
+           << std::hex << image.address << std::dec << "\
 ";
     const std::string value = report.str();
     return env->NewStringUTF(value.c_str());
@@ -1141,7 +1144,8 @@ CPU recent instruction trace (oldest to newest):";
             << " ra=0x" << std::setw(16) << instruction.ra;
     }
     out << "\
-Estado MMIO no momento da parada:"\n        << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
+Estado MMIO no momento da parada:"
+        << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
         << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
         << " halted=" << (rsp.halted() ? 1 : 0)
@@ -1556,7 +1560,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferDiagnostic(
             " | format=" + std::to_string(image.format) +
             " size=" + std::to_string(image.size) +
             " width=" + std::to_string(image.width) +
-            " height=240"\n            " address=" + std::to_string(image.address) +
+            " height=240"
+            " address=" + std::to_string(image.address) +
             " RDRAM=" + std::to_string(machine->bus().rdram().size());
     return env->NewStringUTF(diagnostic.c_str());
 }
