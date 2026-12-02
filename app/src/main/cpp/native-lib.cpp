@@ -782,6 +782,25 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
             m64plus::n64::Bus::kSpImemBase + rspPc, instruction);
     std::ostringstream report;
     const auto& cpu = machine->cpu();
+    // Capture the raw MI interrupt sources and mask alongside CP0 Cause/Status.
+    // Cause.IP2 only reports the aggregated MI line; these registers identify
+    // which N64 device is asserting it.
+    std::uint32_t miInterrupt = 0;
+    std::uint32_t miInterruptMask = 0;
+    machine->bus().read32(m64plus::n64::Bus::kMiInterrupt, miInterrupt);
+    machine->bus().read32(m64plus::n64::Bus::kMiInterruptMask, miInterruptMask);
+    report << "MI interrupt=0x" << std::hex << miInterrupt
+           << " mask=0x" << miInterruptMask
+           << " pending=0x" << (miInterrupt & miInterruptMask)
+           << " sources[SP,SI,AI,VI,PI,DP]=";
+    for (unsigned source = 0; source < 6U; ++source)
+        report << ((miInterrupt & (1U << source)) != 0U ? '1' : '0');
+    report << " enabled=";
+    for (unsigned source = 0; source < 6U; ++source)
+        report << ((miInterruptMask & (1U << source)) != 0U ? '1' : '0');
+    report << " CP0_Status=0x" << cpu.cp0().read(m64plus::n64::Cp0::kStatus)
+           << " CP0_Cause=0x" << cpu.cp0().read(m64plus::n64::Cp0::kCause)
+           << std::dec << "\\n";
     report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
            << " instrucoes=" << cpu.instructionsExecuted() << "\
 ";
