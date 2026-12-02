@@ -2,13 +2,15 @@
 
 namespace m64plus::n64 {
 namespace {
+// MIPS III paired-page masks: 4 KiB through 16 MiB per half.
 constexpr std::uint32_t kSupportedPageMasks[] = {
-    0x00000000U, 0x00006000U, 0x0001E000U,
-    0x0007E000U, 0x001FE000U, 0x007FE000U
+    0x00000000U, 0x00006000U, 0x0001E000U, 0x0007E000U,
+    0x001FE000U, 0x007FE000U, 0x01FFE000U
 };
 bool supportedPageMask(std::uint32_t mask) noexcept {
-    for (const auto supported : kSupportedPageMasks)
+    for (const auto supported : kSupportedPageMasks) {
         if (mask == supported) return true;
+    }
     return false;
 }
 std::uint32_t pageOffsetMask(std::uint32_t mask) noexcept {
@@ -28,11 +30,14 @@ bool Tlb::writeEntry(std::size_t index, std::uint32_t virtualPairBase,
                      std::uint32_t oddPfn, bool evenValid, bool oddValid,
                      bool evenDirty, bool oddDirty, bool global,
                      std::uint32_t pageMask) noexcept {
-    if (index >= entries_.size() || !supportedPageMask(pageMask) ||
-        (virtualPairBase & pairAddressMask(pageMask)) != 0U)
+    if (index >= entries_.size() || !supportedPageMask(pageMask))
         return false;
+
+    // VPN bits masked by PageMask are not significant in a hardware TLB
+    // entry. Normalize them instead of rejecting otherwise valid writes.
+    const std::uint32_t pairMask = pairAddressMask(pageMask);
     Entry entry{};
-    entry.vpn2 = virtualPairBase;
+    entry.vpn2 = virtualPairBase & ~pairMask;
     entry.pageMask = pageMask;
     entry.asid = asid;
     entry.pfn[0] = evenPfn & 0xFFFFFU;
