@@ -3013,7 +3013,7 @@ void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
             "write odd EntryLo for 16 MiB mapping");
 
     require(machine.stepCpu(), "CPU executes 16 MiB TLBWI");
-    TlbEntryData installed{};
+    m64plus::n64::TlbEntryData installed{};
     require(cpu.readTlbEntry(6U, installed) && installed.occupied,
             "TLBWI installs the selected 16 MiB entry");
     require(installed.pageMask == pageMask &&
