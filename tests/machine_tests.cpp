@@ -2554,6 +2554,56 @@ void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
             "negative SQRT.S sets Invalid Cause and sticky Flag");
 }
 
+
+void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto compare = [](unsigned ft, unsigned fs, unsigned condition) {
+        return (0x11U << 26U) | (16U << 21U) | (ft << 16U) |
+               (fs << 11U) | (condition & 0x3FU);
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint32_t leftBits, std::uint32_t rightBits,
+                             unsigned condition, std::uint32_t expectedFcr31,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for single comparison test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)),
+                "load left comparison operand");
+        require(bus.write32(4U, transfer(4U, 9U, 2U)),
+                "load right comparison operand");
+        require(bus.write32(8U, compare(2U, 1U, condition)),
+                "encode COP1 single comparison");
+        require(bus.write32(12U, cfc1Fcr31),
+                "read FCR31 after comparison");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute comparison operands and FCR31 readback");
+        require(!cpu.hasLastException() &&
+                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFcr31),
+                description);
+    };
+
+    // C.EQ.S sets FCC0 for equal finite operands.
+    runCase(0x3F800000U, 0x3F800000U, 0x32U, 0x00800000U,
+            "C.EQ.S sets FCC0 when operands are equal");
+    // C.LT.S clears FCC0 for an ordered false comparison.
+    runCase(0x40000000U, 0x3F800000U, 0x34U, 0x00000000U,
+            "C.LT.S clears FCC0 when left operand is greater");
+    // Quiet C.UN.S treats a quiet NaN as unordered without Invalid.
+    runCase(0x7FC00000U, 0x3F800000U, 0x31U, 0x00800000U,
+            "quiet C.UN.S sets FCC0 for QNaN without Invalid");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5303,6 +5353,7 @@ int main() {
     testCpuCop1ArithmeticExceptionsUpdateFcr31();
     testCpuCop1EnabledExceptionTrapsBeforeDestinationWrite();
     testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31();
+    testCpuCop1SinglePrecisionComparisonsUpdateFcc0();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
