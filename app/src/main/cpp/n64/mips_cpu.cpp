@@ -35,6 +35,20 @@ double roundNearestEven(double value) noexcept {
     return std::fmod(std::fabs(lower), 2.0) == 0.0 ? lower : lower + 1.0;
 }
 
+bool isSignalingNaN32(std::uint32_t bits) noexcept {
+    const std::uint32_t exponent = bits & 0x7F800000U;
+    const std::uint32_t fraction = bits & 0x007FFFFFU;
+    const bool quietBit = (fraction & 0x00400000U) != 0U;
+    return exponent == 0x7F800000U && fraction != 0U && !quietBit;
+}
+
+bool isSignalingNaN64(std::uint64_t bits) noexcept {
+    const std::uint64_t exponent = bits & 0x7FF0000000000000ULL;
+    const std::uint64_t fraction = bits & 0x000FFFFFFFFFFFFFULL;
+    const bool quietBit = (fraction & 0x0008000000000000ULL) != 0ULL;
+    return exponent == 0x7FF0000000000000ULL && fraction != 0ULL && !quietBit;
+}
+
 }
 MipsCpu::MipsCpu() { reset(); }
 void MipsCpu::reset(std::uint64_t pc) {
@@ -1164,6 +1178,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
                            static_cast<std::uint32_t>(converted);
             } else if (fpFunction >= 0x30U && fpFunction <= 0x3FU) {
+                const std::uint32_t leftSingleBits = static_cast<std::uint32_t>(fpr_[fs]);
+                const std::uint32_t rightSingleBits = static_cast<std::uint32_t>(fpr_[ft]);
+                const std::uint64_t leftDoubleBits = readDoubleBits(fs);
+                const std::uint64_t rightDoubleBits = readDoubleBits(ft);
+                const bool signalingNaN = isDouble
+                    ? (isSignalingNaN64(leftDoubleBits) || isSignalingNaN64(rightDoubleBits))
+                    : (isSignalingNaN32(leftSingleBits) || isSignalingNaN32(rightSingleBits));
                 const bool unordered = isDouble
                     ? (std::isnan(readDouble(fs)) || std::isnan(readDouble(ft)))
                     : (std::isnan(readSingle(fs)) || std::isnan(readSingle(ft)));
@@ -1175,8 +1196,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const bool condition = (unordered && (predicate & 0x01U) != 0U) ||
                     (equal && (predicate & 0x02U) != 0U) ||
                     (less && (predicate & 0x04U) != 0U);
-                if (unordered && (fpFunction & 0x08U) != 0U) {
-                    // Signaling unordered comparison: Invalid cause + sticky flag.
+                if (signalingNaN || (unordered && (fpFunction & 0x08U) != 0U)) {
+                    // Signaling NaNs always raise Invalid; signaling predicates
+                    // also raise Invalid for quiet NaNs. Quiet predicates accept QNaN.
                     fcr31_ |= (1U << 16U);
                     fcr31_ |= (1U << 6U);
                     // Invalid-operation enable is FCR31 bit 11. Record the FPU
