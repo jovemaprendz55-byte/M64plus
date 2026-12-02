@@ -2257,6 +2257,62 @@ void testCpuCop1ReservedFormatRaisesReservedInstruction() {
             "Reserved Instruction does not report a false coprocessor number");
 }
 
+
+void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convertWord = [](unsigned fs, unsigned fd) {
+        return (0x11U << 26U) | (17U << 21U) | (fs << 11U) |
+               (fd << 6U) | 0x24U;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+    constexpr std::uint32_t ctc1Fcr31 =
+        (0x11U << 26U) | (0x06U << 21U) | (9U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint64_t sourceBits, std::uint32_t roundingMode,
+                             std::uint32_t expectedResult,
+                             std::uint32_t expectedFlags,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for CVT.W.D test");
+        cpu.setRegister(8U, sourceBits);
+        cpu.setRegister(9U, roundingMode);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load CVT.W.D double source");
+        require(bus.write32(4U, transfer(6U, 9U, 31U)),
+                "set CVT.W.D rounding mode");
+        require(bus.write32(8U, convertWord(1U, 2U)),
+                "encode CVT.W.D");
+        require(bus.write32(12U, cfc1Fcr31),
+                "read FCR31 after CVT.W.D");
+        require(bus.write32(16U, transfer(0U, 10U, 2U)),
+                "read CVT.W.D integer result");
+        require(machine.runCpuInstructions(5U) == 5U,
+                "execute CVT.W.D and inspect result/flags");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == expectedResult &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
+                description);
+    };
+
+    runCase(0xC1E0000000000000ULL, 0U, 0x80000000U, 0U,
+            "CVT.W.D accepts the exact INT32_MIN boundary");
+    runCase(0x41E0000000000000ULL, 0U, 0x80000000U, 0x00010040U,
+            "CVT.W.D rejects +2^31 and sets Invalid Cause/Flag");
+    runCase(0x4004000000000000ULL, 0U, 2U, 0x00001004U,
+            "CVT.W.D nearest-even rounding sets Inexact Cause/Flag");
+    runCase(0x4004000000000000ULL, 2U, 3U, 0x00001004U,
+            "CVT.W.D obeys FCR31 round-toward-positive-infinity");
+}
+
 void testCpuCop1WordRegisterTransfers() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5685,6 +5741,7 @@ int main() {
     testCpuCop1DoublePrecisionComparisonsInFr0Mode();
     testCpuCop1FixedWordRoundingIgnoresFcr31Mode();
     testCpuCop1WordConversionInvalidRangeAndSpecialValues();
+    testCpuCop1DoubleToWordConversionBoundsAndRounding();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
