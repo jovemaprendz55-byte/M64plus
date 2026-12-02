@@ -3206,7 +3206,9 @@ void testHleBootRejectsInvalidEntryWithoutResettingMachine() {
     require(machine.bus().read32(Bus::kCartridgeBase + 8U, value) &&
                 value == 0x80000402U,
             "rejected HLE boot preserves the inserted cartridge header");
-}void testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine() {
+}
+
+void testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine() {
     N64Machine machine;
     // The HLE copy starts at 0x1FF000; a 0x2000-byte payload crosses 8 MiB.
     std::vector<std::uint8_t> rom(0x1000U + 0x2000U, 0U);
@@ -3258,7 +3260,9 @@ void testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary() {
             "exact-boundary HLE boot copies the final byte at the 8 MiB limit");
     require(machine.cpu().pc() == 0xFFFFFFFF80700000ULL,
             "HLE preserves the KSEG0 virtual entry point while copying to physical RDRAM");
-}void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
+}
+
+void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
     rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
@@ -3306,7 +3310,7 @@ void testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary() {
 }
 
 
-void testHleBootDetectsCicAndPalRegionFromRom() {
+void testHleBootUsesLegacyFixedNtscCicProfile() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
     rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
@@ -4921,7 +4925,7 @@ int main() {
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
-    testHleBootDetectsCicAndPalRegionFromRom();
+    testHleBootUsesLegacyFixedNtscCicProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
     std::cout << "N64 machine CPU/RSP integration tests passed.\n";
