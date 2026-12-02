@@ -1079,8 +1079,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         const bool roundUp =
                             (roundingMode == 2U && nearestValue < exactSource) ||
                             (roundingMode == 1U &&
-                             ((source > 0 && nearestValue < exactSource) ||
-                              (source < 0 && nearestValue > exactSource)));
+                             source < 0 && nearestValue < exactSource);
                         if (roundDown) {
                             converted = std::nextafter(
                                 converted, -std::numeric_limits<float>::infinity());
