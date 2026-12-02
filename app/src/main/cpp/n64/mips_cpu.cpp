@@ -963,10 +963,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if ((instruction & 0x7FFU) != 0U || rd != 31U)
                 return takeException(ExceptionCode::ReservedInstruction);
             // CTC1 cannot overwrite the read-only Cause field (17:12).
-            // Keep it from the previous FP operation; accept only defined
-            // writable fields: FCCs, Enables, Flags, and rounding mode.
+            // The R4300 exposes FCC0 (bit 23), the five exception enables,
+            // five sticky flags, and the two rounding-mode bits. Higher
+            // condition-code fields belong to later MIPS FPU extensions and
+            // are reserved on this CPU.
             constexpr std::uint32_t kFcr31CauseMask = 0x0003F000U;
-            constexpr std::uint32_t kFcr31WritableMask = 0xFE800FFFU;
+            constexpr std::uint32_t kFcr31WritableMask = 0x00800FFFU;
             fcr31_ = (fcr31_ & kFcr31CauseMask) |
                      (static_cast<std::uint32_t>(gpr_[rt]) & kFcr31WritableMask);
         } else if (rs == 0x08U) { // BC1F/BC1T and likely variants (FCC0).
