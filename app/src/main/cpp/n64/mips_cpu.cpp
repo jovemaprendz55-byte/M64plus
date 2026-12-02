@@ -953,7 +953,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 return takeException(ExceptionCode::ReservedInstruction);
             fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);
         } else if (rs == 0x08U) { // BC1F/BC1T and likely variants (FCC0).
-            if (inDelaySlot || (rt & 0x03U) != 0U)
+            if (inDelaySlot || (rt & 0x1CU) != 0U)
                 return takeException(ExceptionCode::ReservedInstruction);
             const bool condition = (fcr31_ & (1U << 23U)) != 0U;
             const bool branchOnTrue = (rt & 0x01U) != 0U;
