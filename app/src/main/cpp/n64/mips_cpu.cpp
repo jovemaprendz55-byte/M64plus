@@ -1104,8 +1104,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const bool condition = (unordered && (predicate & 0x01U) != 0U) ||
                     (equal && (predicate & 0x02U) != 0U) ||
                     (less && (predicate & 0x04U) != 0U);
-                if (unordered && (fpFunction & 0x08U) != 0U)
+                // FCR31 Cause bits (17:12) describe the current FP
+                // operation; unlike sticky Flag bits, they are cleared before
+                // recording this comparison's exception condition.
+                fcr31_ &= ~(0x3FU << 12U);
+                if (unordered && (fpFunction & 0x08U) != 0U) {
+                    // Signaling unordered comparison: Invalid cause + sticky flag.
+                    fcr31_ |= (1U << 16U);
                     fcr31_ |= (1U << 6U);
+                }
                 fcr31_ = condition ? (fcr31_ | (1U << 23U))
                                    : (fcr31_ & ~(1U << 23U));
             } else {
