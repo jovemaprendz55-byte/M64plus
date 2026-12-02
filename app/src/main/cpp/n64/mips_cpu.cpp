@@ -1127,9 +1127,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 fcr31_ = condition ? (fcr31_ | (1U << 23U))
                                    : (fcr31_ & ~(1U << 23U));
             } else {
+                // Start a fresh FP operation cause field. Sticky flags remain set.
+                fcr31_ &= ~(0x3FU << 12U);
                 if (isDouble) {
                     const double left = readDouble(fs);
                     const double right = readDouble(ft);
+                    // R4300 SQRT of a negative nonzero finite value is Invalid.
+                    // Preserve -0 as a valid input and trap before writing fd.
+                    if (fpFunction == 0x04U && left < 0.0) {
+                        fcr31_ |= (1U << 16U) | (1U << 6U);
+                        if ((fcr31_ & (1U << 11U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
                     double value = 0.0;
                     switch (fpFunction) {
                     case 0x00: value = left + right; break;
@@ -1146,6 +1155,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 } else {
                     const float left = readSingle(fs);
                     const float right = readSingle(ft);
+                    // Same Invalid handling for single-precision SQRT.
+                    if (fpFunction == 0x04U && left < 0.0F) {
+                        fcr31_ |= (1U << 16U) | (1U << 6U);
+                        if ((fcr31_ & (1U << 11U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
                     float value = 0.0F;
                     switch (fpFunction) {
                     case 0x00: value = left + right; break;
