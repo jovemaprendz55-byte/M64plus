@@ -2801,6 +2801,94 @@ void testCpuCop1FixedWordRoundingIgnoresFcr31Mode() {
     runDouble(0xC004000000000000ULL, 0x0FU, 0xFFFFFFFDU, "FLOOR.W.D rounds -2.5 downward");
 }
 
+void testCpuCop1WordConversionInvalidRangeAndSpecialValues() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto convertWord = [](unsigned fs, unsigned fd) {
+        return (0x10U << 26U) | (16U << 21U) | (fs << 11U) |
+               (fd << 6U) | 0x24U;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runInvalid = [&](std::uint32_t sourceBits,
+                                const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for invalid word-conversion test");
+        cpu.setRegister(8U, sourceBits);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)),
+                "load invalid CVT.W.S source");
+        require(bus.write32(4U, convertWord(1U, 2U)),
+                "encode invalid CVT.W.S");
+        require(bus.write32(8U, cfc1Fcr31), "read FCR31 after invalid conversion");
+        require(bus.write32(12U, transfer(0U, 10U, 2U)),
+                "read invalid conversion result");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute invalid conversion and read FCR31/result");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == 0x00010040U &&
+                    static_cast<std::uint32_t>(cpu.reg(10U)) == 0x80000000U,
+                description);
+    };
+
+    // The negative endpoint is representable; the positive endpoint is not.
+    N64Machine minimumMachine;
+    Bus& minimumBus = minimumMachine.bus();
+    auto& minimumCpu = minimumMachine.cpu();
+    minimumCpu.reset(0U);
+    require(minimumCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                      m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for signed conversion endpoint test");
+    minimumCpu.setRegister(8U, 0xCF000000U); // exactly -2^31
+    require(minimumBus.write32(0U, transfer(4U, 8U, 1U)), "load INT32_MIN float");
+    require(minimumBus.write32(4U, convertWord(1U, 2U)), "encode endpoint CVT.W.S");
+    require(minimumBus.write32(8U, cfc1Fcr31), "read endpoint FCR31");
+    require(minimumMachine.runCpuInstructions(3U) == 3U,
+            "execute valid INT32_MIN conversion");
+    require(!minimumCpu.hasLastException() &&
+                static_cast<std::uint32_t>(minimumCpu.reg(2U)) == 0U,
+            "CVT.W.S accepts exact INT32_MIN without Invalid flag");
+
+    runInvalid(0x4F000000U, "CVT.W.S rejects +2^31 as Invalid");
+    runInvalid(0xCF000001U, "CVT.W.S rejects value below INT32_MIN as Invalid");
+    runInvalid(0x7F800000U, "CVT.W.S rejects positive infinity as Invalid");
+    runInvalid(0x7FC00000U, "CVT.W.S rejects quiet NaN as Invalid");
+
+    // With Invalid enabled, the conversion traps before the following CFC1.
+    N64Machine trapMachine;
+    Bus& trapBus = trapMachine.bus();
+    auto& trapCpu = trapMachine.cpu();
+    trapCpu.reset(0U);
+    require(trapCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for enabled conversion Invalid trap");
+    trapCpu.setRegister(8U, 0x7F800000U);
+    trapCpu.setRegister(9U, 1U << 11U);
+    require(trapBus.write32(0U, transfer(4U, 8U, 1U)),
+            "load infinity for enabled conversion trap");
+    require(trapBus.write32(4U, transfer(6U, 9U, 31U)),
+            "enable Invalid exception in FCR31");
+    require(trapBus.write32(8U, convertWord(1U, 2U)),
+            "encode trapping CVT.W.S");
+    require(trapBus.write32(12U, cfc1Fcr31),
+            "place FCR31 read after trapping conversion");
+    require(trapMachine.stepCpu() && trapMachine.stepCpu(),
+            "load source and enable Invalid exception");
+    require(trapMachine.stepCpu(), "execute Invalid CVT.W.S");
+    const std::uint64_t cause = trapCpu.cp0().read(m64plus::n64::Cp0::kCause);
+    require(trapCpu.hasLastException() && trapCpu.lastExceptionCode() == 15U &&
+                ((cause >> 2U) & 0x1FULL) == 15U &&
+                trapCpu.lastExceptionEpc() == 8U &&
+                trapCpu.pc() == 0xFFFFFFFF80000180ULL,
+            "enabled Invalid during CVT.W.S raises precise Floating Point exception");
+}
+
 void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -5596,6 +5684,7 @@ int main() {
     testCpuCop1NaNComparisonInvalidAndEnabledTrap();
     testCpuCop1DoublePrecisionComparisonsInFr0Mode();
     testCpuCop1FixedWordRoundingIgnoresFcr31Mode();
+    testCpuCop1WordConversionInvalidRangeAndSpecialValues();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
