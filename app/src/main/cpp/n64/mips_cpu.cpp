@@ -962,7 +962,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
         } else if (rs == 0x06U) { // CTC1: write FPU control register.
             if ((instruction & 0x7FFU) != 0U || rd != 31U)
                 return takeException(ExceptionCode::ReservedInstruction);
-            fcr31_ = static_cast<std::uint32_t>(gpr_[rt]);
+            // CTC1 cannot overwrite the read-only Cause field (17:12).
+            // Keep it from the previous FP operation; accept only defined
+            // writable fields: FCCs, Enables, Flags, and rounding mode.
+            constexpr std::uint32_t kFcr31CauseMask = 0x0003F000U;
+            constexpr std::uint32_t kFcr31WritableMask = 0xFE800FFFU;
+            fcr31_ = (fcr31_ & kFcr31CauseMask) |
+                     (static_cast<std::uint32_t>(gpr_[rt]) & kFcr31WritableMask);
         } else if (rs == 0x08U) { // BC1F/BC1T and likely variants (FCC0).
             if (inDelaySlot || (rt & 0x1CU) != 0U)
                 return takeException(ExceptionCode::ReservedInstruction);
