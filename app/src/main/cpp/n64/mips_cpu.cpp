@@ -970,8 +970,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const unsigned fs = rd;
             const unsigned fd = shift;
             const unsigned fpFunction = function;
-            if (isDouble && !fr && ((fs & 1U) != 0U || (ft & 1U) != 0U ||
-                                    (fd & 1U) != 0U))
+            if ((isDouble && !fr && ((fs & 1U) != 0U || (ft & 1U) != 0U ||
+                                     (fd & 1U) != 0U)) ||
+                (!isDouble && fpFunction == 0x21U && !fr && (fd & 1U) != 0U))
                 return takeException(ExceptionCode::ReservedInstruction);
             const auto readSingle = [&](unsigned index) {
                 std::uint32_t bits = static_cast<std::uint32_t>(fpr_[index]);
@@ -1009,7 +1010,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
-            if (isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
+            if (isDouble && fpFunction == 0x20U) {
+                // CVT.S.D: convert the source double to a single-precision FPR.
+                writeSingle(fd, static_cast<float>(readDouble(fs)));
+            } else if (!isDouble && fpFunction == 0x21U) {
+                // CVT.D.S: convert the source single to a double-precision FPR.
+                writeDouble(fd, static_cast<double>(readSingle(fs)));
+            } else if (isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
                 // ROUND.W.D / TRUNC.W.D / CEIL.W.D / FLOOR.W.D.
                 const double source = readDouble(fs);
                 double rounded = source;
