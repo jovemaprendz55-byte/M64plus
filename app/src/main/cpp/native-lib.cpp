@@ -784,6 +784,22 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     const auto& cpu = machine->cpu();
     report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
            << " instrucoes=" << cpu.instructionsExecuted() << "\\n";
+    const auto& eret = cpu.lastExceptionReturn();
+    report << "CPU ERET snapshot: present=" << (eret.valid ? "true" : "false");
+    if (eret.valid) {
+        report << " instructionPC=0x" << std::hex << eret.instructionPc
+               << " targetPC=0x" << eret.targetPc
+               << " Status=0x" << eret.status
+               << " Cause=0x" << eret.cause
+               << " EPC=0x" << eret.epc
+               << " EntryHi=0x" << eret.entryHi
+               << " Index=0x" << eret.index
+               << " ASID=0x" << static_cast<unsigned>(eret.asid)
+               << " TLBProbe=" << std::dec << eret.tlbProbeIndex
+               << " TLBResult=" << static_cast<unsigned>(eret.tlbResult)
+               << " Physical=0x" << std::hex << eret.physicalAddress;
+    }
+    report << std::dec << "\n";
     report << "CPU exception: present=" << (cpu.hasLastException() ? "true" : "false")
            << " code=" << std::dec << static_cast<unsigned>(cpu.lastExceptionCode())
            << " tlbRefill=" << (cpu.lastExceptionTlbRefill() ? "true" : "false")
