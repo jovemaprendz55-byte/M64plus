@@ -2308,6 +2308,12 @@ void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
             "CVT.W.D nearest-even rounding sets Inexact Cause/Flag");
     runCase(0x4004000000000000ULL, 2U, 3U, 0x00001004U,
             "CVT.W.D obeys FCR31 round-toward-positive-infinity");
+    runCase(0xC1E0000000200000ULL, 0U, 0x80000000U, 0x00010040U,
+            "CVT.W.D rejects values below INT32_MIN and sets Invalid Cause/Flag");
+    runCase(0xFFF0000000000000ULL, 0U, 0x80000000U, 0x00010040U,
+            "CVT.W.D rejects negative infinity and sets Invalid Cause/Flag");
+    runCase(0x7FF8000000000000ULL, 0U, 0x80000000U, 0x00010040U,
+            "CVT.W.D rejects quiet NaN and sets Invalid Cause/Flag");
 }
 
 
