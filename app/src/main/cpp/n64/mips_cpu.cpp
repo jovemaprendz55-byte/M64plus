@@ -1191,9 +1191,22 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 if (isDouble) {
                     const double left = readDouble(fs);
                     const double right = readDouble(ft);
-                    // R4300 SQRT of a negative nonzero finite value is Invalid.
-                    // Preserve -0 as a valid input and trap before writing fd.
-                    if (fpFunction == 0x04U && left < 0.0) {
+                    // Detect IEEE Invalid arithmetic before committing the result.
+                    // This covers indeterminate infinities and zero/infinity forms.
+                    const bool invalidAdd = fpFunction == 0x00U &&
+                        std::isinf(left) && std::isinf(right) &&
+                        std::signbit(left) != std::signbit(right);
+                    const bool invalidSub = fpFunction == 0x01U &&
+                        std::isinf(left) && std::isinf(right) &&
+                        std::signbit(left) == std::signbit(right);
+                    const bool invalidMul = fpFunction == 0x02U &&
+                        ((left == 0.0 && std::isinf(right)) ||
+                         (right == 0.0 && std::isinf(left)));
+                    const bool invalidDiv = fpFunction == 0x03U &&
+                        ((left == 0.0 && right == 0.0) ||
+                         (std::isinf(left) && std::isinf(right)));
+                    const bool invalidSqrt = fpFunction == 0x04U && left < 0.0;
+                    if (invalidAdd || invalidSub || invalidMul || invalidDiv || invalidSqrt) {
                         fcr31_ |= (1U << 16U) | (1U << 6U);
                         if ((fcr31_ & (1U << 11U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
@@ -1233,8 +1246,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 } else {
                     const float left = readSingle(fs);
                     const float right = readSingle(ft);
-                    // Same Invalid handling for single-precision SQRT.
-                    if (fpFunction == 0x04U && left < 0.0F) {
+                    // Match the double path for all Invalid arithmetic forms.
+                    const bool invalidAdd = fpFunction == 0x00U &&
+                        std::isinf(left) && std::isinf(right) &&
+                        std::signbit(left) != std::signbit(right);
+                    const bool invalidSub = fpFunction == 0x01U &&
+                        std::isinf(left) && std::isinf(right) &&
+                        std::signbit(left) == std::signbit(right);
+                    const bool invalidMul = fpFunction == 0x02U &&
+                        ((left == 0.0F && std::isinf(right)) ||
+                         (right == 0.0F && std::isinf(left)));
+                    const bool invalidDiv = fpFunction == 0x03U &&
+                        ((left == 0.0F && right == 0.0F) ||
+                         (std::isinf(left) && std::isinf(right)));
+                    const bool invalidSqrt = fpFunction == 0x04U && left < 0.0F;
+                    if (invalidAdd || invalidSub || invalidMul || invalidDiv || invalidSqrt) {
                         fcr31_ |= (1U << 16U) | (1U << 6U);
                         if ((fcr31_ & (1U << 11U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
