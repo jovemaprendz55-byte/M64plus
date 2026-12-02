@@ -2238,8 +2238,8 @@ void testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber() {
 
 void testCpuCop1WithCu1EnabledIsStillUnimplemented() {
     N64Machine machine;
-    require(machine.bus().write32(0U, 0x46000000U),
-            "write COP1 instruction while CU1 is enabled");
+    require(machine.bus().write32(0U, 0x46800000U),
+            "write an unsupported COP1 conversion instruction while CU1 is enabled");
     auto& cpu = machine.cpu();
     cpu.reset(0U);
     require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
@@ -2365,6 +2365,53 @@ void testCpuCop1ControlRegisterTransfers() {
             "CFC1 sign-extends the FCR31 value into the GPR");
 }
 
+void testCpuCop1SingleAndDoubleArithmetic() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned format, unsigned ft, unsigned fs,
+                               unsigned fd, unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable COP1 for single-precision arithmetic");
+    cpu.setRegister(8U, 0x3FC00000U); // 1.5f
+    cpu.setRegister(9U, 0x40100000U); // 2.25f
+    require(bus.write32(0U, transfer(4U, 8U, 1U)), "load first single FPR");
+    require(bus.write32(4U, transfer(4U, 9U, 2U)), "load second single FPR");
+    require(bus.write32(8U, arithmetic(16U, 2U, 1U, 3U, 0U)),
+            "encode ADD.S");
+    require(bus.write32(12U, transfer(0U, 10U, 3U)), "read ADD.S result");
+    require(machine.runCpuInstructions(4U) == 4U,
+            "execute MTC1, MTC1, ADD.S and MFC1");
+    require(!cpu.hasLastException() && cpu.reg(10U) == 0x40700000U,
+            "ADD.S computes 1.5 + 2.25 = 3.75");
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                               m64plus::n64::Cp0::kStatusFr),
+            "enable COP1 FR=1 for double-precision arithmetic");
+    cpu.setRegister(8U, 0x3FF8000000000000ULL); // 1.5
+    cpu.setRegister(9U, 0x4002000000000000ULL); // 2.25
+    require(bus.write32(0U, transfer(5U, 8U, 1U)), "load first double FPR");
+    require(bus.write32(4U, transfer(5U, 9U, 2U)), "load second double FPR");
+    require(bus.write32(8U, arithmetic(17U, 2U, 1U, 3U, 0U)),
+            "encode ADD.D");
+    require(bus.write32(12U, transfer(1U, 10U, 3U)), "read ADD.D result");
+    require(machine.runCpuInstructions(4U) == 4U,
+            "execute DMTC1, DMTC1, ADD.D and DMFC1");
+    require(!cpu.hasLastException() && cpu.reg(10U) == 0x400E000000000000ULL,
+            "ADD.D computes 1.5 + 2.25 = 3.75");
+}
+
 void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -2395,7 +2442,8 @@ void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
                                    m64plus::n64::Cp0::kStatusCu1),
                 "enable CU1 for COP1 instruction class test");
         const bool stepResult = machine.stepCpu();
-        if (format == 0U || format == 4U) {
+        if (format == 0U || format == 4U || format == 8U ||
+            format == 16U || format == 17U) {
             require(stepResult && !cpu.hasLastException(),
                     "implemented MFC1/MTC1 transfers execute when CU1 is set");
         } else {
@@ -5019,6 +5067,7 @@ int main() {
     testCpuRejectsInvalidCop0ReservedFields();
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
     testCpuCop1WithCu1EnabledIsStillUnimplemented();
+    testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
     testCpuCop1WordRegisterTransfers();
