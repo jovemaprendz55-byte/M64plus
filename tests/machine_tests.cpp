@@ -2431,6 +2431,25 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(!cpu.hasLastException() && cpu.reg(10U) == 0x40700000U &&
                 cpu.reg(11U) == 0x400E000000000000ULL,
             "CVT.S.D and CVT.D.S preserve the value 3.75");
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                               m64plus::n64::Cp0::kStatusFr),
+            "enable COP1 word conversions");
+    cpu.setRegister(8U, static_cast<std::uint64_t>(static_cast<std::int64_t>(-42)));
+    require(bus.write32(0U, transfer(4U, 8U, 1U)), "load signed word source");
+    require(bus.write32(4U, arithmetic(20U, 0U, 1U, 2U, 0x20U)),
+            "encode CVT.S.W");
+    require(bus.write32(8U, transfer(0U, 10U, 2U)), "read CVT.S.W result");
+    require(bus.write32(12U, arithmetic(20U, 0U, 1U, 4U, 0x21U)),
+            "encode CVT.D.W");
+    require(bus.write32(16U, transfer(1U, 11U, 4U)), "read CVT.D.W result");
+    require(machine.runCpuInstructions(6U) == 6U,
+            "execute signed word conversions and transfers");
+    require(!cpu.hasLastException() && cpu.reg(10U) == 0xC2280000U &&
+                cpu.reg(11U) == 0xC045000000000000ULL,
+            "CVT.S.W and CVT.D.W convert -42 correctly");
 }
 
 void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
