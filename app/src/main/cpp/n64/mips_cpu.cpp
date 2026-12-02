@@ -1033,6 +1033,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 std::memcpy(&value, &bits, sizeof(value));
                 return value;
             };
+            const auto readDoubleBits = [&](unsigned index) -> std::uint64_t {
+                if (fr) return fpr_[index];
+                return (static_cast<std::uint64_t>(
+                            static_cast<std::uint32_t>(fpr_[index])) << 32U) |
+                       static_cast<std::uint32_t>(fpr_[index + 1U]);
+            };
             const auto writeDouble = [&](unsigned index, double value) {
                 std::uint64_t bits = 0;
                 std::memcpy(&bits, &value, sizeof(bits));
