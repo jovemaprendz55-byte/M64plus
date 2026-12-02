@@ -1,5 +1,12 @@
 #include <jni.h>
-#include "n64/mips_cpu.h"\n#include "n64/cp0.h"\n#include "n64/rdram.h"\n#include "n64/tlb.h"\n#include "n64/bus.h"\n#include "n64/machine.h"\n#include "n64/framebuffer.h"\n#include <algorithm>
+#include "n64/mips_cpu.h"
+#include "n64/cp0.h"
+#include "n64/rdram.h"
+#include "n64/tlb.h"
+#include "n64/bus.h"
+#include "n64/machine.h"
+#include "n64/framebuffer.h"
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <sstream>
