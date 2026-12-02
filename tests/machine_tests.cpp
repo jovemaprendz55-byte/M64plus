@@ -498,7 +498,7 @@ void testTlbSupportsSixteenMiBPagesAndNormalizesVpn() {
                 TlbResult::Success && physical == 0x01FEDCBAU,
             "translate an address within the 16 MiB even page");
     require(tlb.translate(normalizedBase + 0x010EDCBAU, 0x2AU, false, physical) ==
-                TlbResult::Success && physical == 0x02FEDCBAU,
+                TlbResult::Success && physical == 0x020EDCBAU,
             "translate an address within the 16 MiB odd page");
 
     require(!tlb.writeEntry(7U, 0x20000000U, 0U, 0U, 0U,
