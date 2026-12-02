@@ -2420,7 +2420,6 @@ void testCpuCop1WordToSingleEnabledInexactTrap() {
     require(machine.stepCpu(), "execute CVT.S.W with Inexact enabled");
 
     const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
-    const std::uint64_t fcr31 = cpu.reg(0U);
     require(cpu.hasLastException() && cpu.lastExceptionCode() == 15U &&
                 ((cause >> 2U) & 0x1FULL) == 15U,
             "enabled Inexact conversion raises Floating Point exception");
@@ -2429,7 +2428,6 @@ void testCpuCop1WordToSingleEnabledInexactTrap() {
             "CVT.S.W Inexact trap records EPC and enters general vector");
     require(cpu.reg(11U) == 0x5A5AA5A5U,
             "instruction after enabled CVT.S.W trap does not execute");
-    (void)fcr31;
 }
 
 void testCpuCop1WordRegisterTransfers() {
