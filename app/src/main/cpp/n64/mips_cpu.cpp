@@ -54,6 +54,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     instructionHistory_ = {};
     instructionHistoryNext_ = 0;
     instructionHistorySize_ = 0;
+    waitLoopTrace_ = {};
+    waitLoopTraceSize_ = 0;
+    hasWaitLoopTrace_ = false;
     refillHistory_ = {};
     refillHistoryNext_ = 0;
     refillHistorySize_ = 0;
@@ -233,6 +236,19 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
     return true;
 }
 void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept {
+    const bool captureWaitLoop = !hasWaitLoopTrace_ && pc == 0x70005064ULL;
+    std::size_t waitLoopPreviousCount = 0;
+    if (captureWaitLoop) {
+        waitLoopPreviousCount = std::min<std::size_t>(
+            kWaitLoopTraceCount - 1U, instructionHistorySize_);
+        const std::size_t oldest = (instructionHistoryNext_ + kInstructionHistoryCount -
+                                    instructionHistorySize_) % kInstructionHistoryCount;
+        const std::size_t first = instructionHistorySize_ - waitLoopPreviousCount;
+        for (std::size_t i = 0; i < waitLoopPreviousCount; ++i) {
+            waitLoopTrace_[i] = instructionHistory_[
+                (oldest + first + i) % kInstructionHistoryCount];
+        }
+    }
     auto& item = instructionHistory_[instructionHistoryNext_];
     item.pc = pc;
     item.instruction = instruction;
@@ -248,6 +264,11 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.sp = gpr_[29];
     item.ra = gpr_[31];
     item.a1 = gpr_[5];
+    if (captureWaitLoop) {
+        waitLoopTrace_[waitLoopPreviousCount] = item;
+        waitLoopTraceSize_ = waitLoopPreviousCount + 1U;
+        hasWaitLoopTrace_ = true;
+    }
     instructionHistoryNext_ = (instructionHistoryNext_ + 1U) % kInstructionHistoryCount;
     if (instructionHistorySize_ < kInstructionHistoryCount) ++instructionHistorySize_;
     // Capture only instructions executed after the architectural TLB-refill
@@ -299,6 +320,15 @@ bool MipsCpu::readInstruction(std::size_t chronologicalIndex,
     const std::size_t oldest =
         (instructionHistoryNext_ + kInstructionHistoryCount - instructionHistorySize_) %        kInstructionHistoryCount;
     output = instructionHistory_[(oldest + chronologicalIndex) % kInstructionHistoryCount];
+    return true;
+}
+std::size_t MipsCpu::waitLoopInstructionCount() const noexcept {
+    return waitLoopTraceSize_;
+}
+bool MipsCpu::readWaitLoopInstruction(std::size_t index,
+                                      InstructionSnapshot& output) const noexcept {
+    if (index >= waitLoopTraceSize_) return false;
+    output = waitLoopTrace_[index];
     return true;
 }
 void MipsCpu::recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
