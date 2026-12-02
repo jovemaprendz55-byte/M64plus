@@ -832,7 +832,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Cause=0x" << event.cause
                << " EPC=0x" << event.epc
                << " Status=0x" << event.status
-               << " vector=0x" << event.vector << "\n";
+               << " vector=0x" << event.vector;
+        if (event.miSnapshotValid) {
+            report << " MI_INTR=0x" << event.miInterrupt
+                   << " MI_MASK=0x" << event.miInterruptMask
+                   << " MI_PENDING=0x" << (event.miInterrupt & event.miInterruptMask);
+        }
+        report << "\\n";
     }
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionReturnHistoryCount; ++i) {
         m64plus::n64::ExceptionReturnSnapshot ret{};
