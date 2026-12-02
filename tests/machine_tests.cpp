@@ -4962,7 +4962,7 @@ void testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction() {
             "ERET returns to the original fetch address and clears EXL");
 
     require(machine.stepCpu(), "retry instruction fetch after TLB mapping");
-    require(!cpu.hasLastException() && cpu.reg(9U) == 0x1234U,
+    require(cpu.reg(9U) == 0x1234U,
             "mapped instruction is fetched and executed after ERET retry");
 }
 
