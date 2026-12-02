@@ -911,7 +911,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         branchTarget = scheduleBranch ? branchRelative() : sequentialPc + 4U;
         scheduleBranch = !annulDelaySlot; // ordinary branches retain their delay slot
         break;
-    // COP1 register transfers (single-word FPR storage; arithmetic is not implemented).
+    // COP1 transfers, branches, arithmetic and word conversions.
     case 0x11:
         if ((cp0_.read(Cp0::kStatus) & Cp0::kStatusCu1) == 0U)
             return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 1U);
@@ -1009,7 +1009,60 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
-            if (fpFunction >= 0x30U && fpFunction <= 0x3FU) {
+            if (isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
+                // ROUND.W.D / TRUNC.W.D / CEIL.W.D / FLOOR.W.D.
+                const double source = readDouble(fs);
+                double rounded = source;
+                switch (fpFunction) {
+                case 0x0C: rounded = std::nearbyint(source); break;
+                case 0x0D: rounded = std::trunc(source); break;
+                case 0x0E: rounded = std::ceil(source); break;
+                case 0x0F: rounded = std::floor(source); break;
+                default: break;
+                }
+                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
+                if (std::isfinite(rounded) &&
+                    rounded >= static_cast<double>(INT32_MIN) &&
+                    rounded <= static_cast<double>(INT32_MAX))
+                    converted = static_cast<std::int32_t>(rounded);
+                fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
+                           static_cast<std::uint32_t>(converted);
+            } else if (!isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
+                // ROUND.W.S / TRUNC.W.S / CEIL.W.S / FLOOR.W.S.
+                const float source = readSingle(fs);
+                float rounded = source;
+                switch (fpFunction) {
+                case 0x0C: rounded = std::nearbyint(source); break;
+                case 0x0D: rounded = std::trunc(source); break;
+                case 0x0E: rounded = std::ceil(source); break;
+                case 0x0F: rounded = std::floor(source); break;
+                default: break;
+                }
+                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
+                if (std::isfinite(rounded) &&
+                    rounded >= static_cast<float>(INT32_MIN) &&
+                    rounded <= static_cast<float>(INT32_MAX))
+                    converted = static_cast<std::int32_t>(rounded);
+                fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
+                           static_cast<std::uint32_t>(converted);
+            } else if (fpFunction == 0x24U) {
+                // CVT.W.S / CVT.W.D uses the FCR31 rounding mode.
+                const double source = isDouble ? readDouble(fs) : readSingle(fs);
+                double rounded = source;
+                switch (fcr31_ & 0x03U) {
+                case 0: rounded = std::nearbyint(source); break;
+                case 1: rounded = std::trunc(source); break;
+                case 2: rounded = std::ceil(source); break;
+                case 3: rounded = std::floor(source); break;
+                }
+                std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
+                if (std::isfinite(rounded) &&
+                    rounded >= static_cast<double>(INT32_MIN) &&
+                    rounded <= static_cast<double>(INT32_MAX))
+                    converted = static_cast<std::int32_t>(rounded);
+                fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
+                           static_cast<std::uint32_t>(converted);
+            } else if (fpFunction >= 0x30U && fpFunction <= 0x3FU) {
                 const bool unordered = isDouble
                     ? (std::isnan(readDouble(fs)) || std::isnan(readDouble(ft)))
                     : (std::isnan(readSingle(fs)) || std::isnan(readSingle(ft)));
