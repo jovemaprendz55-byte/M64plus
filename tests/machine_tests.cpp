@@ -3400,13 +3400,14 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
 
 
 void testHleBootEnablesKusegTlbTranslation() {
+    using m64plus::n64::Cp0;
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x100CU, 0U);
     rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
     rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
 
-    // KSEG0 boot code jumps into an unmapped KUSEG address. Physical RDRAM
-    // exists at 0x00400000, so a disabled TLB would incorrectly fetch zeroes.
+    // KSEG0 boot code jumps into KUSEG. The target instruction is present
+    // at physical 0x2000 and will become visible only after the handler maps it.
     const std::uint32_t program[] = {
         0x3C080040U, // LUI t0, 0x0040
         0x01000008U, // JR t0
@@ -3425,6 +3426,24 @@ void testHleBootEnablesKusegTlbTranslation() {
     require(machine.bootCartridgeHle(),
             "HLE boots cartridge before testing mapped KUSEG access");
 
+    const auto mtc0 = [](unsigned rt, unsigned rd) {
+        return (0x10U << 26U) | (0x04U << 21U) | (rt << 16U) | (rd << 11U);
+    };
+    const std::uint32_t handler[] = {
+        mtc0(12U, Cp0::kEntryHi),
+        mtc0(13U, Cp0::kEntryLo0),
+        mtc0(14U, Cp0::kEntryLo1),
+        mtc0(15U, Cp0::kIndex),
+        0x42000002U, // TLBWI
+        0x42000018U  // ERET
+    };
+    for (std::size_t i = 0; i < sizeof(handler) / sizeof(handler[0]); ++i)
+        require(machine.bus().write32(static_cast<std::uint32_t>(i * 4U), handler[i]),
+                "install synthetic refill handler after HLE reset");
+
+    require(machine.bus().write32(0x2000U, 0x24091234U),
+            "place target instruction in physical RDRAM page");
+
     require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
             "execute KSEG0 jump and its delay slot");
     require(machine.cpu().pc() == 0x00400000U,
@@ -3434,9 +3453,24 @@ void testHleBootEnablesKusegTlbTranslation() {
     require(machine.cpu().hasLastException() &&
                 machine.cpu().lastExceptionCode() == 2U &&
                 machine.cpu().pc() == 0xFFFFFFFF80000000ULL &&
-                machine.cpu().cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400000U,
-            "HLE runtime applies TLB translation to KUSEG instead of aliasing physical RDRAM");
+                machine.cpu().cp0().read(Cp0::kBadVAddr) == 0x00400000U,
+            "HLE runtime routes KUSEG fetch through TLB and enters refill vector");
+
+    machine.cpu().setRegister(12U, 0x00400000U); // EntryHi: faulting VPN2
+    machine.cpu().setRegister(13U, 0x00000087U); // PFN 2, valid, dirty, global
+    machine.cpu().setRegister(14U, 0x000000C7U); // PFN 3, valid, dirty, global
+    machine.cpu().setRegister(15U, 0U);          // Index 0
+    for (unsigned i = 0; i < 6U; ++i)
+        require(machine.stepCpu(), "execute HLE-booted refill handler through ERET");
+
+    require(machine.cpu().pc() == 0x00400000U &&
+                (machine.cpu().cp0().read(Cp0::kStatus) & Cp0::kStatusExl) == 0U,
+            "ERET returns to the original KUSEG fetch and clears EXL");
+    require(machine.stepCpu() && machine.cpu().reg(9U) == 0x1234U,
+            "TLB-mapped instruction fetch succeeds after ERET retry");
 }
+
+
 
 
 void testHleBootUsesLegacyFixedNtscCicProfile() {
