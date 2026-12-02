@@ -3399,6 +3399,46 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
 }
 
 
+void testHleBootEnablesKusegTlbTranslation() {
+    N64Machine machine;
+    std::vector<std::uint8_t> rom(0x100CU, 0U);
+    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
+    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
+
+    // KSEG0 boot code jumps into an unmapped KUSEG address. Physical RDRAM
+    // exists at 0x00400000, so a disabled TLB would incorrectly fetch zeroes.
+    const std::uint32_t program[] = {
+        0x3C080040U, // LUI t0, 0x0040
+        0x01000008U, // JR t0
+        0x00000000U  // delay-slot NOP
+    };
+    for (unsigned i = 0; i < 3U; ++i) {
+        const std::uint32_t instruction = program[i];
+        const std::size_t offset = 0x1000U + i * 4U;
+        rom[offset] = static_cast<std::uint8_t>(instruction >> 24U);
+        rom[offset + 1U] = static_cast<std::uint8_t>(instruction >> 16U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(instruction >> 8U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(instruction);
+    }
+    require(machine.bus().loadCartridge(rom.data(), rom.size()),
+            "load synthetic cartridge for KUSEG TLB boot test");
+    require(machine.bootCartridgeHle(),
+            "HLE boots cartridge before testing mapped KUSEG access");
+
+    require(machine.stepCpu() && machine.stepCpu() && machine.stepCpu(),
+            "execute KSEG0 jump and its delay slot");
+    require(machine.cpu().pc() == 0x00400000U,
+            "control flow reaches the unmapped KUSEG target");
+    require(machine.stepCpu(),
+            "unmapped KUSEG fetch raises a TLB miss after HLE boot");
+    require(machine.cpu().hasLastException() &&
+                machine.cpu().lastExceptionCode() == 2U &&
+                machine.cpu().pc() == 0xFFFFFFFF80000000ULL &&
+                machine.cpu().cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400000U,
+            "HLE runtime applies TLB translation to KUSEG instead of aliasing physical RDRAM");
+}
+
+
 void testHleBootUsesLegacyFixedNtscCicProfile() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
@@ -5015,6 +5055,7 @@ int main() {
     testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction();
     testHleBootRejectsPayloadBeyondRdramWithoutResettingMachine();
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
+    testHleBootEnablesKusegTlbTranslation();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
     testHleBootUsesLegacyFixedNtscCicProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
