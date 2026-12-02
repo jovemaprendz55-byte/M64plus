@@ -36,6 +36,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     pendingBranch_ = false;
     pendingBranchTarget_ = 0;
     cp0_.reset();
+    exceptionReturnSnapshot_ = {};
     tlb_.reset();
     tlbHistory_ = {};
     tlbHistoryNext_ = 0;
@@ -147,6 +148,9 @@ bool MipsCpu::setCp0Register(unsigned index, std::uint64_t value) noexcept {
     return cp0_.write(index, value);
 }
 const Cp0& MipsCpu::cp0() const noexcept { return cp0_; }
+const ExceptionReturnSnapshot& MipsCpu::lastExceptionReturn() const noexcept {
+    return exceptionReturnSnapshot_;
+}
 bool MipsCpu::readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
     return tlb_.readEntry(index, output);
 }
@@ -1249,7 +1253,22 @@ bool MipsCpu::stepMemory(Memory& memory) {
     cp0_.tick();
     if (doExceptionReturn) {
         capturingTlbRefillHandler_ = false;
-        pc_ = cp0_.exceptionReturn();
+        const std::uint64_t returnTarget = cp0_.exceptionReturn();
+        auto& snapshot = exceptionReturnSnapshot_;
+        snapshot.valid = true;
+        snapshot.instructionPc = pc_;
+        snapshot.targetPc = returnTarget;
+        snapshot.status = cp0_.read(Cp0::kStatus);
+        snapshot.cause = cp0_.read(Cp0::kCause);
+        snapshot.epc = cp0_.read(Cp0::kEpc);
+        snapshot.entryHi = cp0_.read(Cp0::kEntryHi);
+        snapshot.index = cp0_.read(Cp0::kIndex);
+        snapshot.asid = static_cast<std::uint8_t>(snapshot.entryHi & 0xFFU);
+        snapshot.tlbProbeIndex = tlb_.probe(returnTarget, snapshot.asid);
+        snapshot.physicalAddress = 0;
+        snapshot.tlbResult = static_cast<std::uint8_t>(
+            tlb_.translate(returnTarget, snapshot.asid, false, snapshot.physicalAddress));
+        pc_ = returnTarget;
         pendingBranch_ = false;
         pendingBranchTarget_ = 0;
     } else if (annulDelaySlot) {
