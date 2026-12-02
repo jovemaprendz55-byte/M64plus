@@ -165,6 +165,8 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation, std::uint64_t targetInd
     item.targetIndex = targetIndex;
     item.random = cp0_.read(Cp0::kRandom);
     item.pageMask = cp0_.read(Cp0::kPageMask);
+    item.a0 = gpr_[4];
+    item.ra = gpr_[31];
     TlbEntryData entry3{};
     if (tlb_.readEntry(3U, entry3)) {
         item.entry3Occupied = entry3.occupied;
