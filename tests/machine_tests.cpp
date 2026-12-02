@@ -3404,6 +3404,63 @@ void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
     runCase(0xC0200000U, 3U, 0xFFFFFFFDU, "CVT.W.S toward-negative rounds -2.5 to -3");
 }
 
+void testCpuCop1DoubleArithmeticInexactFlags() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned ft, unsigned fs, unsigned fd,
+                               unsigned function) {
+        return (0x11U << 26U) | (17U << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint64_t leftBits, std::uint64_t rightBits,
+                             unsigned function, std::uint64_t expectedBits,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for double arithmetic precision test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load first double arithmetic operand");
+        require(bus.write32(4U, transfer(5U, 9U, 2U)),
+                "load second double arithmetic operand");
+        require(bus.write32(8U, arithmetic(2U, 1U, 3U, function)),
+                "encode double arithmetic precision case");
+        require(bus.write32(12U, transfer(1U, 10U, 3U)),
+                "read double arithmetic result");
+        require(bus.write32(16U, cfc1Fcr31),
+                "read double arithmetic FCR31 flags");
+        require(machine.runCpuInstructions(5U) == 5U,
+                "execute double arithmetic and inspect result/flags");
+        require(!cpu.hasLastException() && cpu.reg(10U) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == 0x00001004U,
+                description);
+    };
+
+    runCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL, 0U,
+            0x3FF0000000000000ULL,
+            "ADD.D halfway addition rounds to even and records Inexact");
+    runCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL, 1U,
+            0x3FF0000000000000ULL,
+            "SUB.D halfway subtraction rounds to even and records Inexact");
+    runCase(0x3FF0000000000001ULL, 0x3FF0000000000001ULL, 2U,
+            0x3FF0000000000002ULL,
+            "MUL.D detects a nonzero exact-product residual and records Inexact");
+    runCase(0x3FF0000000000000ULL, 0x4024000000000000ULL, 3U,
+            0x3FB999999999999AULL,
+            "DIV.D detects a non-exact quotient and records Inexact");
+}
+
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -6146,6 +6203,7 @@ int main() {
     testCpuRejectsInvalidCop0ReservedFields();
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
     testCpuCop1ReservedFormatRaisesReservedInstruction();
+    testCpuCop1DoubleArithmeticInexactFlags();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
