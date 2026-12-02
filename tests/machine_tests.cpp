@@ -2365,6 +2365,40 @@ void testCpuCop1ControlRegisterTransfers() {
             "CFC1 sign-extends the FCR31 value into the GPR");
 }
 
+void testCpuCop1InexactConversionUpdatesFcr31() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned format, unsigned ft, unsigned fs,
+                               unsigned fd, unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for FCR31 inexact conversion test");
+    // 16,777,217 cannot be represented exactly by an IEEE-754 single.
+    cpu.setRegister(8U, 0x01000001U);
+    require(bus.write32(0U, transfer(4U, 8U, 1U)),
+            "load inexact signed-word conversion source");
+    require(bus.write32(4U, arithmetic(20U, 0U, 1U, 3U, 0x20U)),
+            "encode CVT.S.W for an inexact result");
+    require(bus.write32(8U, cfc1Fcr31), "read FCR31 after CVT.S.W");
+    require(machine.runCpuInstructions(3U) == 3U,
+            "execute MTC1, inexact CVT.S.W and CFC1");
+    constexpr std::uint64_t kInexactCauseAndFlag = (1U << 12U) | (1U << 2U);
+    require(!cpu.hasLastException() &&
+                cpu.reg(2U) == (0xFFFFFFFF00000000ULL | kInexactCauseAndFlag),
+            "inexact conversion sets FCR31 Cause and sticky Inexact Flag");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -5110,6 +5144,7 @@ int main() {
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
+    testCpuCop1InexactConversionUpdatesFcr31();
     testCpuCop1WordRegisterTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
