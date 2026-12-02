@@ -783,7 +783,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     std::ostringstream report;
     const auto& cpu = machine->cpu();
     report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
-           << " instrucoes=" << cpu.instructionsExecuted() << "\\n";
+           << " instrucoes=" << cpu.instructionsExecuted() << "\
+";
     const auto& eret = cpu.lastExceptionReturn();
     report << "CPU ERET snapshot: present=" << (eret.valid ? "true" : "false");
     if (eret.valid) {
@@ -799,11 +800,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " TLBResult=" << static_cast<unsigned>(eret.tlbResult)
                << " Physical=0x" << std::hex << eret.physicalAddress;
     }
-    report << std::dec << "\n";
+    report << std::dec << "
+";
     report << "CPU exception: present=" << (cpu.hasLastException() ? "true" : "false")
            << " code=" << std::dec << static_cast<unsigned>(cpu.lastExceptionCode())
            << " tlbRefill=" << (cpu.lastExceptionTlbRefill() ? "true" : "false")
-           << " halted=" << (cpu.haltedOnException() ? "true" : "false") << "\\n";
+           << " halted=" << (cpu.haltedOnException() ? "true" : "false") << "\
+";
     if (cpu.hasLastException()) {
         report << "CPU exception detail: PC=0x" << std::hex << cpu.lastExceptionPc()
                << " instruction=0x" << cpu.lastExceptionInstruction()
@@ -811,7 +814,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Cause=0x" << cpu.lastExceptionCause()
                << " EPC=0x" << cpu.lastExceptionEpc()
                << " Status=0x" << cpu.lastExceptionStatus()
-               << " BadVAddr=0x" << cpu.lastExceptionBadVAddr() << std::dec << "\\n";
+               << " BadVAddr=0x" << cpu.lastExceptionBadVAddr() << std::dec << "\
+";
     }
     report << "CPU first non-interrupt fault: present="
            << (cpu.hasFirstNonInterruptException() ? "true" : "false");
@@ -823,19 +827,23 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Cause=0x" << cpu.firstFaultCause()
                << " EPC=0x" << cpu.firstFaultEpc()
                << " BadVAddr=0x" << cpu.firstFaultBadVAddr() << std::dec;
-        report << "\\nFirst-fault fetch TLB: checked=" << cpu.firstFaultTlbChecked()
+        report << "\
+First-fault fetch TLB: checked=" << cpu.firstFaultTlbChecked()
                << " probeIndex=" << cpu.firstFaultTlbProbeIndex()
                << " ASID=0x" << std::hex << static_cast<unsigned>(cpu.firstFaultTlbAsid())
                << " result=" << std::dec << static_cast<unsigned>(cpu.firstFaultTlbResult())
                << " (0=Success,1=Miss,2=Invalid,3=Modified)";
-        report << "\\nCPU registers at first fault:";
+        report << "\
+CPU registers at first fault:";
         for (unsigned i = 0; i < 32U; ++i)
             report << " r" << std::dec << i << "=0x" << std::hex << cpu.firstFaultRegister(i);
-        report << std::dec << "\\nCPU instructions before first fault:";
+        report << std::dec << "\
+CPU instructions before first fault:";
         m64plus::n64::InstructionSnapshot faultInstruction{};
         for (std::size_t i = 0; i < cpu.firstFaultInstructionCount(); ++i) {
             if (!cpu.readFirstFaultInstruction(i, faultInstruction)) continue;
-            report << "\\n  PC=0x" << std::hex << faultInstruction.pc
+            report << "\
+  PC=0x" << std::hex << faultInstruction.pc
                    << " instr=0x" << faultInstruction.instruction
                    << " t0=0x" << faultInstruction.t0
                    << " t1=0x" << faultInstruction.t1
@@ -846,11 +854,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " sp=0x" << faultInstruction.sp
                    << " ra=0x" << faultInstruction.ra;
         }
-        report << std::dec << "\\nTLB entries at first fault:";
+        report << std::dec << "\
+TLB entries at first fault:";
         m64plus::n64::TlbEntryData faultEntry{};
         for (std::size_t i = 0; i < 32U; ++i) {
             if (!cpu.readFirstFaultTlbEntry(i, faultEntry) || !faultEntry.occupied) continue;
-            report << "\\n  index=" << std::dec << i << " VPN2=0x" << std::hex
+            report << "\
+  index=" << std::dec << i << " VPN2=0x" << std::hex
                    << faultEntry.virtualPairBase << " ASID=0x" << static_cast<unsigned>(faultEntry.asid)
                    << " PageMask=0x" << faultEntry.pageMask
                    << " PFN0=0x" << faultEntry.evenPfn << " PFN1=0x" << faultEntry.oddPfn
@@ -858,7 +868,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " D0=" << faultEntry.evenDirty << " D1=" << faultEntry.oddDirty
                    << " G=" << faultEntry.global;
         }
-        report << std::dec << "\\nCPU TLB operation history (oldest to newest):";
+        report << std::dec << "\
+CPU TLB operation history (oldest to newest):";
         m64plus::n64::TlbOperationSnapshot tlbOperation{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
             if (!cpu.readTlbOperation(i, tlbOperation)) break;
@@ -866,7 +877,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                 tlbOperation.operation == 2U ? "TLBR" :
                 tlbOperation.operation == 3U ? "TLBWI" :
                 tlbOperation.operation == 4U ? "TLBWR" : "UNKNOWN";
-            report << "\\n  " << operationName
+            report << "\
+  " << operationName
                    << " PC=0x" << std::hex << tlbOperation.pc
                    << " EntryHi=0x" << tlbOperation.entryHi
                    << " EntryLo0=0x" << tlbOperation.entryLo0
@@ -885,11 +897,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " Entry3V0=" << std::dec << tlbOperation.entry3EvenValid
                    << " Entry3V1=" << tlbOperation.entry3OddValid;
         }
-        report << std::dec << "\\nCPU TLB refill instruction trace (oldest to newest):";
+        report << std::dec << "\
+CPU TLB refill instruction trace (oldest to newest):";
         m64plus::n64::InstructionSnapshot refillInstruction{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount; ++i) {
             if (!cpu.readRefillInstruction(i, refillInstruction)) break;
-            report << "\\n  PC=0x" << std::hex << refillInstruction.pc
+            report << "\
+  PC=0x" << std::hex << refillInstruction.pc
                    << " instr=0x" << refillInstruction.instruction
                    << " t0=0x" << refillInstruction.t0
                    << " t1=0x" << refillInstruction.t1
@@ -900,11 +914,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " sp=0x" << refillInstruction.sp
                    << " ra=0x" << refillInstruction.ra;
         }
-        report << std::dec << "\\nCPU TLB refill memory-read trace (oldest to newest):";
+        report << std::dec << "\
+CPU TLB refill memory-read trace (oldest to newest):";
         m64plus::n64::MemoryReadSnapshot refillRead{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryReadHistoryCount; ++i) {
             if (!cpu.readMemoryRead(i, refillRead)) break;
-            report << "\\n  PC=0x" << std::hex << refillRead.pc
+            report << "\
+  PC=0x" << std::hex << refillRead.pc
                    << " instr=0x" << refillRead.instruction
                    << " virtual=0x" << refillRead.virtualAddress
                    << " physical=0x" << refillRead.physicalAddress
@@ -913,11 +929,13 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " target=r" << std::dec << refillRead.targetRegister
                    << " loaded=0x" << std::hex << refillRead.loadedValue;
         }
-        report << std::dec << "\\nCPU CP0 write history (oldest to newest):";
+        report << std::dec << "\
+CPU CP0 write history (oldest to newest):";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kCp0WriteHistoryCount; ++i) {
             if (!cpu.readCp0Write(i, cp0Write)) break;
-            report << "\\n  PC=0x" << std::hex << cp0Write.pc
+            report << "\
+  PC=0x" << std::hex << cp0Write.pc
                    << " CP0[" << std::dec << cp0Write.registerIndex << "]"
                    << " source=r" << cp0Write.sourceRegister
                    << " value=0x" << std::hex << cp0Write.sourceValue
@@ -925,34 +943,79 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
         }
         report << std::dec;
     }
-    report << "\\n";
+    report << "\
+";
     report << "CPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
            << " EntryLo0=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0)
            << " EntryLo1=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1)
            << " Context=0x" << cpu.cp0().read(m64plus::n64::Cp0::kContext)
            << " Index=0x" << cpu.cp0().read(m64plus::n64::Cp0::kIndex)
-           << " Random=0x" << cpu.cp0().read(m64plus::n64::Cp0::kRandom) << std::dec << "\\n";
+           << " Random=0x" << cpu.cp0().read(m64plus::n64::Cp0::kRandom) << std::dec << "\
+";
+    report << "\nCPU GPR atuais (r0-r31):";
+    for (unsigned i = 0; i < 32U; ++i) {
+        report << "\n  r" << std::dec << i << "=0x" << std::hex << cpu.reg(i);
+    }
+    report << std::dec << "\nCPU TLB atual (entradas ocupadas):";
+    for (std::size_t i = 0; i < 32U; ++i) {
+        m64plus::n64::TlbEntryData entry{};
+        if (!cpu.readTlbEntry(i, entry) || !entry.occupied) continue;
+        report << "\n  index=" << std::dec << i
+               << " VPN2=0x" << std::hex << entry.virtualPairBase
+               << " ASID=0x" << static_cast<unsigned>(entry.asid)
+               << " PageMask=0x" << entry.pageMask
+               << " PFN0=0x" << entry.evenPfn << " PFN1=0x" << entry.oddPfn
+               << " V0=" << std::dec << entry.evenValid
+               << " V1=" << entry.oddValid
+               << " D0=" << entry.evenDirty << " D1=" << entry.oddDirty
+               << " G=" << entry.global;
+    }
+    report << std::dec << "\nCPU últimas instruções (histórico circular):";
+    m64plus::n64::InstructionSnapshot currentInstruction{};
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
+        if (!cpu.readInstruction(i, currentInstruction)) break;
+        report << "\n  PC=0x" << std::hex << currentInstruction.pc
+               << " instr=0x" << currentInstruction.instruction
+               << " t0=0x" << currentInstruction.t0
+               << " t1=0x" << currentInstruction.t1
+               << " v0=0x" << currentInstruction.v0
+               << " v1=0x" << currentInstruction.v1
+               << " a0=0x" << currentInstruction.a0
+               << " k0=0x" << currentInstruction.k0
+               << " k1=0x" << currentInstruction.k1
+               << " t2=0x" << currentInstruction.t2
+               << " t8=0x" << currentInstruction.t8
+               << " sp=0x" << currentInstruction.sp
+               << " ra=0x" << currentInstruction.ra
+               << " a1=0x" << currentInstruction.a1;
+    }
+    report << std::dec << "\n";
     std::uint32_t cartridgeEntry = 0;
     if (machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + 8U, cartridgeEntry)) {
         report << "ROM entrypoint=0x" << std::hex << cartridgeEntry
-               << " physical=0x" << (cartridgeEntry & 0x1FFFFFFFU) << std::dec << "\\n";
+               << " physical=0x" << (cartridgeEntry & 0x1FFFFFFFU) << std::dec << "\
+";
     }
     report << "RSP halted=" << (rsp.halted() ? "true" : "false")
            << " faulted=" << (rsp.faulted() ? "true" : "false")
            << " PC=0x" << std::hex << rspPc << std::dec
-           << " instrucoes=" << rsp.instructionsExecuted() << "\\n";
+           << " instrucoes=" << rsp.instructionsExecuted() << "\
+";
     report << "RSP instrucao em IMEM=";
     if (readable) report << "0x" << std::hex << instruction;
     else report << "ilegivel";
-    report << std::dec << "\\n";
-    report << "ROM bytes=" << machine->bus().cartridgeSize() << "\\n";
+    report << std::dec << "\
+";
+    report << "ROM bytes=" << machine->bus().cartridgeSize() << "\
+";
     report << "Framebuffer: ";
     const auto& image = machine->rdp().colorImage;
     report << "hasColorImage=" << (machine->rdp().hasColorImage ? "true" : "false")
            << " format=" << image.format << " size=" << image.size
            << " width=" << image.width << " address=0x"
-           << std::hex << image.address << std::dec << "\\n";
+           << std::hex << image.address << std::dec << "\
+";
     const std::string value = report.str();
     return env->NewStringUTF(value.c_str());
 }
@@ -1028,7 +1091,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     out << std::hex << std::setfill('0');
     const auto append = [&](const char* name, std::uint32_t address) {
         std::uint32_t value = 0;
-        out << "\n" << name << "[0x" << std::setw(8) << address << "]=0x";
+        out << "
+" << name << "[0x" << std::setw(8) << address << "]=0x";
         if (bus.read32(address, value)) out << std::setw(8) << value;
         else out << "UNMAPPED";
     };
@@ -1039,7 +1103,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         << " | SP_PC count=" << std::dec << bus.spPcWriteCount()
         << " | MEM_ADDR count=" << bus.spMemAddrWriteCount()
         << " | READ_LENGTH count=" << bus.spReadLengthWriteCount()
-        << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "\n";
+        << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "
+";
     std::size_t spStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
@@ -1051,7 +1116,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (!isSpRegister) continue;
         if (spStoreCount == 0) out << "CPU SP store history:";
         ++spStoreCount;
-        out << "\n  #" << std::dec << spStoreCount
+        out << "
+  #" << std::dec << spStoreCount
             << " PC=0x" << std::hex << std::setw(16) << write.pc
             << " instr=0x" << std::setw(8) << write.instruction
             << " vaddr=0x" << std::setw(8) << write.virtualAddress
@@ -1066,27 +1132,33 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (!cpu.readInstruction(i, instruction)) break;
         recentInstructions.push_back(instruction);
     }
-    out << "\\nCPU recent instruction trace (oldest to newest):";
+    out << "\
+CPU recent instruction trace (oldest to newest):";
     const std::size_t firstRecent = recentInstructions.size() > 16U
             ? recentInstructions.size() - 16U : 0U;
     if (recentInstructions.empty()) out << " none captured";
     for (std::size_t i = firstRecent; i < recentInstructions.size(); ++i) {
         const auto& instruction = recentInstructions[i];
-        out << "\\n  PC=0x" << std::hex << std::setw(16) << instruction.pc
+        out << "\
+  PC=0x" << std::hex << std::setw(16) << instruction.pc
             << " instr=0x" << std::setw(8) << instruction.instruction
             << " t0=0x" << std::setw(16) << instruction.t0
             << " t1=0x" << std::setw(16) << instruction.t1
             << " a0=0x" << std::setw(16) << instruction.a0
             << " ra=0x" << std::setw(16) << instruction.ra;
     }
-    out << "\\nEstado MMIO no momento da parada:"
-        << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
+    out << "\
+Estado MMIO no momento da parada:"
+        << "
+MI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
-        << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
+        << "
+RSP pc=0x" << std::setw(8) << rsp.pc()
         << " halted=" << (rsp.halted() ? 1 : 0)
         << " faulted=" << (rsp.faulted() ? 1 : 0)
         << " instructions=" << std::dec << rsp.instructionsExecuted() << std::hex
-        << "\nCPU CP0 Status=0x" << std::setw(16) << cpu.cp0().read(12U)
+        << "
+CPU CP0 Status=0x" << std::setw(16) << cpu.cp0().read(12U)
         << " Cause=0x" << std::setw(16) << cpu.cp0().read(13U)
         << " Count=0x" << std::setw(16) << cpu.cp0().read(9U);
     append("SP_PC", Bus::kSpPc);
