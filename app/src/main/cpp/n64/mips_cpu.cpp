@@ -1040,8 +1040,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 }
                 std::int32_t converted = static_cast<std::int32_t>(0x80000000U);
                 if (std::isfinite(rounded) &&
-                    rounded >= static_cast<float>(INT32_MIN) &&
-                    rounded <= static_cast<float>(INT32_MAX))
+                    static_cast<double>(rounded) >= static_cast<double>(INT32_MIN) &&
+                    static_cast<double>(rounded) <= static_cast<double>(INT32_MAX))
                     converted = static_cast<std::int32_t>(rounded);
                 fpr_[fd] = (fpr_[fd] & 0xFFFFFFFF00000000ULL) |
                            static_cast<std::uint32_t>(converted);
