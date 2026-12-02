@@ -963,7 +963,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
             branchTarget = take ? branchRelative() : sequentialPc + 4U;
             annulDelaySlot = likely && !take;
             scheduleBranch = !annulDelaySlot;
-        } else if (rs == 0x10U || rs == 0x11U) { // Single/double arithmetic.
+        } else if (rs == 0x10U || rs == 0x11U || rs == 0x14U) { // S/D/W arithmetic and conversions.
+            const bool isWord = rs == 0x14U;
             const bool isDouble = rs == 0x11U;
             const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
             const unsigned ft = rt;
@@ -972,7 +973,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const unsigned fpFunction = function;
             if ((isDouble && !fr && ((fs & 1U) != 0U || (ft & 1U) != 0U ||
                                      (fd & 1U) != 0U)) ||
-                (!isDouble && fpFunction == 0x21U && !fr && (fd & 1U) != 0U))
+                ((isWord || !isDouble) && fpFunction == 0x21U && !fr && (fd & 1U) != 0U))
                 return takeException(ExceptionCode::ReservedInstruction);
             const auto readSingle = [&](unsigned index) {
                 std::uint32_t bits = static_cast<std::uint32_t>(fpr_[index]);
@@ -1010,7 +1011,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
-            if (isDouble && fpFunction == 0x20U) {
+            if (isWord && (fpFunction == 0x20U || fpFunction == 0x21U)) {
+                // CVT.S.W / CVT.D.W: signed 32-bit integer in the source FPR.
+                const auto source = static_cast<std::int32_t>(
+                    static_cast<std::uint32_t>(fpr_[fs]));
+                if (fpFunction == 0x20U)
+                    writeSingle(fd, static_cast<float>(source));
+                else
+                    writeDouble(fd, static_cast<double>(source));
+            } else if (isDouble && fpFunction == 0x20U) {
                 // CVT.S.D: convert the source double to a single-precision FPR.
                 writeSingle(fd, static_cast<float>(readDouble(fs)));
             } else if (!isDouble && fpFunction == 0x21U) {
