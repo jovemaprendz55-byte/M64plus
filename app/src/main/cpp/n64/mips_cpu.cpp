@@ -1062,8 +1062,34 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const auto source = static_cast<std::int32_t>(
                     static_cast<std::uint32_t>(fpr_[fs]));
                 if (fpFunction == 0x20U) {
-                    const float converted = static_cast<float>(source);
-                    if (static_cast<double>(converted) != static_cast<double>(source)) {
+                    float converted = static_cast<float>(source);
+                    const double exactSource = static_cast<double>(source);
+                    const double nearestValue = static_cast<double>(converted);
+                    const unsigned roundingMode =
+                        static_cast<unsigned>(fcr31_ & 0x3U);
+                    // CVT.S.W obeys FCR31.RM. The host cast supplies the
+                    // nearest-even candidate; move by one representable
+                    // single when a directed rounding mode requires it.
+                    if (nearestValue != exactSource) {
+                        const bool roundDown =
+                            (roundingMode == 1U &&
+                             ((source > 0 && nearestValue > exactSource) ||
+                              (source < 0 && nearestValue < exactSource))) ||
+                            (roundingMode == 3U && nearestValue > exactSource);
+                        const bool roundUp =
+                            (roundingMode == 2U && nearestValue < exactSource) ||
+                            (roundingMode == 1U &&
+                             ((source > 0 && nearestValue < exactSource) ||
+                              (source < 0 && nearestValue > exactSource)));
+                        if (roundDown) {
+                            converted = std::nextafter(
+                                converted, -std::numeric_limits<float>::infinity());
+                        } else if (roundUp) {
+                            converted = std::nextafter(
+                                converted, std::numeric_limits<float>::infinity());
+                        }
+                    }
+                    if (static_cast<double>(converted) != exactSource) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
                         if ((fcr31_ & (1U << 7U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
