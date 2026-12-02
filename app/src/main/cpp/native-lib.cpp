@@ -875,6 +875,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " TargetIndex=0x" << tlbOperation.targetIndex
                    << " Random=0x" << tlbOperation.random
                    << " PageMask=0x" << tlbOperation.pageMask
+                   << " A0=0x" << tlbOperation.a0
+                   << " RA=0x" << tlbOperation.ra
                    << " Entry3Occupied=" << std::dec << tlbOperation.entry3Occupied
                    << " Entry3VPN2=0x" << std::hex << tlbOperation.entry3Vpn2
                    << " Entry3PageMask=0x" << tlbOperation.entry3PageMask
