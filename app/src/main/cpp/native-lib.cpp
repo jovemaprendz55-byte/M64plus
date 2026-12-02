@@ -1217,6 +1217,20 @@ CPU recent instruction trace (oldest to newest):";
             << " ra=0x" << std::setw(16) << instruction.ra;
     }
     out << "\
+CPU instructions at first entry into wait loop 0x70005064:";
+    if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
+    for (std::size_t i = 0; i < cpu.waitLoopInstructionCount(); ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readWaitLoopInstruction(i, instruction)) continue;
+        out << "\
+  PC=0x" << std::hex << std::setw(16) << instruction.pc
+            << " instr=0x" << std::setw(8) << instruction.instruction
+            << " t0=0x" << std::setw(16) << instruction.t0
+            << " t1=0x" << std::setw(16) << instruction.t1
+            << " a0=0x" << std::setw(16) << instruction.a0
+            << " ra=0x" << std::setw(16) << instruction.ra;
+    }
+    out << "\
 Estado MMIO no momento da parada:"
         << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
