@@ -78,6 +78,17 @@ struct TlbOperationSnapshot {
     bool entry3OddValid = false;
 };
 
+struct ExceptionEventSnapshot {
+    std::uint8_t code = 0;
+    std::uint64_t pc = 0;
+    std::uint64_t badAddress = 0;
+    std::uint64_t cause = 0;
+    std::uint64_t epc = 0;
+    std::uint64_t status = 0;
+    std::uint64_t vector = 0;
+    bool tlbRefill = false;
+};
+
 struct ExceptionReturnSnapshot {
     bool valid = false;
     std::uint64_t instructionPc = 0;
@@ -102,6 +113,8 @@ public:
     static constexpr std::size_t kRefillTraceCount = 128;
     static constexpr std::size_t kMemoryReadHistoryCount = 128;
     static constexpr std::size_t kFirstFaultTraceCount = 16;
+    static constexpr std::size_t kExceptionHistoryCount = 16;
+    static constexpr std::size_t kExceptionReturnHistoryCount = 16;
     MipsCpu();
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
@@ -145,6 +158,8 @@ public:
     bool readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     const Cp0& cp0() const noexcept;
     const ExceptionReturnSnapshot& lastExceptionReturn() const noexcept;
+    bool readExceptionEvent(std::size_t chronologicalIndex, ExceptionEventSnapshot& output) const noexcept;
+    bool readExceptionReturn(std::size_t chronologicalIndex, ExceptionReturnSnapshot& output) const noexcept;
     bool readTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
     bool readTlbOperation(std::size_t chronologicalIndex,
                           TlbOperationSnapshot& output) const noexcept;
@@ -174,6 +189,12 @@ private:
     std::uint64_t pendingBranchTarget_ = 0;
     Cp0 cp0_{};
     ExceptionReturnSnapshot exceptionReturnSnapshot_{};
+    std::array<ExceptionEventSnapshot, kExceptionHistoryCount> exceptionHistory_{};
+    std::size_t exceptionHistoryNext_ = 0;
+    std::size_t exceptionHistorySize_ = 0;
+    std::array<ExceptionReturnSnapshot, kExceptionReturnHistoryCount> exceptionReturnHistory_{};
+    std::size_t exceptionReturnHistoryNext_ = 0;
+    std::size_t exceptionReturnHistorySize_ = 0;
     Tlb tlb_{};
     std::array<TlbOperationSnapshot, kTlbHistoryCount> tlbHistory_{};
     std::size_t tlbHistoryNext_ = 0;
