@@ -25,11 +25,11 @@ Tlb::Tlb() noexcept { reset(); }
 
 void Tlb::reset() noexcept { entries_ = {}; }
 
-bool Tlb::writeEntry(std::size_t index, std::uint32_t virtualPairBase,
+bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
                      std::uint8_t asid, std::uint32_t evenPfn,
                      std::uint32_t oddPfn, bool evenValid, bool oddValid,
                      bool evenDirty, bool oddDirty, bool global,
-                     std::uint32_t pageMask) noexcept {
+                     std::uint32_t pageMask, bool address64Bit) noexcept {
     if (index >= entries_.size() || !supportedPageMask(pageMask))
         return false;
 
@@ -95,7 +95,7 @@ TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
         physicalAddress = address & 0x1FFFFFFFU;
         return TlbResult::Success;
     }
-    const int index = probe(virtualAddress, asid);
+    const int index = probe(virtualAddress, asid, address64Bit);
     if (index < 0) return TlbResult::Miss;
     const Entry& entry = entries_[static_cast<std::size_t>(index)];
     const std::uint32_t offsetMask = pageOffsetMask(entry.pageMask);
