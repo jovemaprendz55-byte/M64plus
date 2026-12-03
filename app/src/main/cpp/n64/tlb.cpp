@@ -131,7 +131,7 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
 
 TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
                          bool store, std::uint32_t& physicalAddress,
-                         bool address64Bit) const noexcept {
+                         bool address64Bit, bool* multipleMatches) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
 
     // xkphys is the VR4300's 64-bit Kernel unmapped physical window. Its
@@ -163,7 +163,7 @@ TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
         return TlbResult::Success;
     }
 
-    const int index = probe(virtualAddress, asid, address64Bit);
+    const int index = probe(virtualAddress, asid, address64Bit, multipleMatches);
     if (index < 0) return TlbResult::Miss;
     const Entry& entry = entries_[static_cast<std::size_t>(index)];
     const std::uint32_t offsetMask = pageOffsetMask(entry.pageMask);
