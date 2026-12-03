@@ -309,3 +309,13 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Implementation commits: `08cd269b4f0de73f4dfd2010e35898669afebfc6` (CP0 state/API), `8b263ea1156465e06d5de686490db8d8e0676d43` (CP0 write gating), and `72129848949d0b62e2669090ed690bf1cd411e46` (CPU store integration).
 - Source: NEC VR4300 User's Manual, Config register, p.152: https://hack64.net/docs/VR43XX.pdf#page=152. The manual limits EP/BE changes to uncached initialization immediately after cold reset and before a store instruction.
 - No tests, builds, APKs, or device runs were performed.
+
+
+## Entrega de NMI pela camada da máquina
+
+- `N64Machine::requestNmi()` agora expõe o ponto de entrada de evento de sistema e encaminha a solicitação para `MipsCpu::requestNmi()`.
+- A CPU continua responsável por aceitar a NMI no limite arquitetural de instrução, inclusive preservando o comportamento de aguardar a conclusão de um delay slot pendente.
+- Isso conecta a API de máquina ao mecanismo NMI da CPU, mas não simula uma borda elétrica do pino NMI nem inventa uma fonte de evento interna. O dispositivo/sistema que detectar a condição externa deve chamar essa API.
+- Commits: `22b25338bf702880cfb747253022b5314dbe836d` (interface) e `9a15eeb875926d067ec51f21331d37236283c50a` (encaminhamento).
+- Fonte: NEC VR4300 User's Manual, §6.4.6, p.185: NMI é acionada pela borda de descida do pino NMI ou pelo mecanismo de interrupção interno escrito via SysAD6; o processador não distingue NMI de soft reset sem indicação em nível de sistema. https://hack64.net/docs/VR43XX.pdf#page=185.
+- Nenhum teste, build, APK ou teste em dispositivo foi executado.
