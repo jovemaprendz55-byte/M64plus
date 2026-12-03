@@ -597,6 +597,49 @@ void testTlbLargeFourMiBPagesRespectPageMask() {
 }
 
 
+void testTlbEverySupportedPairedPageSizeAndBoundary() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+    constexpr std::uint32_t masks[] = {
+        0x00000000U, 0x00006000U, 0x0001E000U, 0x0007E000U,
+        0x001FE000U, 0x007FE000U, 0x01FFE000U
+    };
+    Tlb tlb;
+    std::uint32_t physical = 0;
+    constexpr std::uint32_t virtualPairBase = 0x10000000U;
+    constexpr std::uint32_t evenPfn = 0x10000U;
+    constexpr std::uint32_t oddPfn = 0x20000U;
+
+    for (std::size_t i = 0; i < sizeof(masks) / sizeof(masks[0]); ++i) {
+        const std::uint32_t mask = masks[i];
+        const std::uint32_t offsetMask = (mask >> 1U) | 0xFFFU;
+        const std::uint32_t pageBytes = offsetMask + 1U;
+        const std::uint32_t pairBytes = pageBytes * 2U;
+        const std::uint32_t probeOffset = pageBytes > 0x1000U
+            ? pageBytes - 0x1000U : 0x321U;
+        const std::uint32_t evenAddress =
+            virtualPairBase + probeOffset;
+        const std::uint32_t oddAddress =
+            virtualPairBase + pageBytes + probeOffset;
+        const std::uint32_t expectedEven =
+            ((evenPfn << 12U) & ~offsetMask) | (probeOffset & offsetMask);
+        const std::uint32_t expectedOdd =
+            ((oddPfn << 12U) & ~offsetMask) | (probeOffset & offsetMask);
+
+        require(tlb.writeEntry(i, virtualPairBase, 0x2AU, evenPfn, oddPfn,
+                               true, true, true, true, false, mask),
+                "install each architecturally supported paired-page size");
+        require(tlb.translate(evenAddress, 0x2AU, false, physical) ==
+                    TlbResult::Success && physical == expectedEven,
+                "even page translates correctly for every supported PageMask");
+        require(tlb.translate(oddAddress, 0x2AU, false, physical) ==
+                    TlbResult::Success && physical == expectedOdd,
+                "odd page translates correctly for every supported PageMask");
+        require(tlb.probe(virtualPairBase + pairBytes, 0x2AU) == -1,
+                "address immediately after each paired-page boundary misses");
+    }
+}
+
 void testTlbFourMiBPagesNormalizeEntryHiAndCoverFaultAddresses() {
     using m64plus::n64::Tlb;
     using m64plus::n64::TlbResult;
@@ -7858,6 +7901,7 @@ int main() {
     testMachineResetClearsCpuAndMiInterruptState();
     testTlbPairedPagesAsidGlobalAndPermissions();
     testTlbLargeFourMiBPagesRespectPageMask();
+    testTlbEverySupportedPairedPageSizeAndBoundary();
     testTlbFourMiBPagesNormalizeEntryHiAndCoverFaultAddresses();
     testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
     testTlb64BitRegionBitsRemainDistinctAcrossMappedSegments();
