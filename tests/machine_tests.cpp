@@ -138,6 +138,47 @@ void testCp0TlbRefillVectorsRespectBevAndExceptionLevel() {
 }
 
 
+void testCp0ExtendedTlbRefillVectorsPreserveRegionAndFaultContext() {
+    using m64plus::n64::Cp0;
+    using m64plus::n64::ExceptionCode;
+
+    Cp0 cp0;
+    constexpr std::uint64_t faultAddress = 0xC000001234567000ULL;
+    constexpr std::uint64_t exceptionPc = 0xFFFFFFFF80001234ULL;
+    constexpr std::uint64_t initialAsid = 0x5AULL;
+
+    require(cp0.write(Cp0::kEntryHi, initialAsid),
+            "seed ASID before extended TLB refill");
+    const auto normalVector = cp0.raiseException(
+        ExceptionCode::TlbLoad, exceptionPc, false, faultAddress, true, true);
+    require(normalVector == 0xFFFFFFFF80000080ULL,
+            "64-bit XTLB refill uses the normal refill vector plus 0x80");
+    require(cp0.read(Cp0::kBadVAddr) == faultAddress,
+            "XTLB refill records the complete 64-bit BadVAddr");
+    require(cp0.read(Cp0::kEntryHi) ==
+                ((faultAddress & 0xC00000FFFFFFE000ULL) | initialAsid),
+            "XTLB refill copies region and full VPN2 into EntryHi while preserving ASID");
+    require((cp0.read(Cp0::kXContext) & 0x180000000ULL) ==
+                (faultAddress & 0xC000000000000000ULL) >> 31U,
+            "XTLB refill copies the virtual region into XContext.R");
+
+    cp0.reset();
+    require(cp0.write(Cp0::kStatus, Cp0::kStatusBev),
+            "enable BEV before bootstrap XTLB refill");
+    const auto bootstrapVector = cp0.raiseException(
+        ExceptionCode::TlbStore, exceptionPc, false, faultAddress, true, true);
+    require(bootstrapVector == 0xFFFFFFFFBFC00280ULL,
+            "64-bit XTLB refill uses the bootstrap refill vector plus 0x80");
+
+    cp0.reset();
+    require(cp0.write(Cp0::kStatus, Cp0::kStatusExl),
+            "enter EXL before nested XTLB refill");
+    const auto nestedVector = cp0.raiseException(
+        ExceptionCode::TlbLoad, exceptionPc, false, faultAddress, true, true);
+    require(nestedVector == 0xFFFFFFFF80000180ULL,
+            "nested XTLB miss uses the general exception vector without refill offset");
+}
+
 void testCp0TlbExceptionEntryHiPreservesVpn2Bits16To13() {
     using m64plus::n64::Cp0;
     using m64plus::n64::ExceptionCode;
@@ -7789,6 +7830,7 @@ void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
+    testCp0ExtendedTlbRefillVectorsPreserveRegionAndFaultContext();
     testCp0TlbExceptionEntryHiPreservesVpn2Bits16To13();
     testCp0ConfigLocksEarlyFieldsAfterFirstStore();
     testCp0WatchLoReadWriteMatchingAndExlDeferral();
