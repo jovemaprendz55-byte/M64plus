@@ -1125,6 +1125,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                  (isWord && fpFunction != 0x20U && fpFunction != 0x21U) ||
                  (isLong && fpFunction != 0x20U && fpFunction != 0x21U)))
                 return takeException(ExceptionCode::ReservedInstruction);
+            if (isLong && fpFunction != 0x20U && fpFunction != 0x21U)
+                return takeException(ExceptionCode::ReservedInstruction);
             // Cause describes only the current COP1 operation; sticky Flags
             // are intentionally retained until software clears them via CTC1.
             fcr31_ &= ~(0x3FU << 12U);
@@ -1150,7 +1152,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     }
                     writeDouble(fd, converted);
                 }
-            } else if ((isDouble || !isLong) &&
+            } else if ((isDouble || (!isWord && !isLong)) &&
                        (fpFunction >= 0x08U && fpFunction <= 0x0BU)) {
                 // ROUND.L / TRUNC.L / CEIL.L / FLOOR.L convert S or D to signed 64-bit.
                 const double source = isDouble ? readDouble(fs) : readSingle(fs);
@@ -1170,7 +1172,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     fcr31_ |= (1U << 16U) | (1U << 6U);
                     if ((fcr31_ & (1U << 11U)) != 0U)
                         return takeException(ExceptionCode::FloatingPoint);
-                    writeLong(fd, static_cast<std::int64_t>(0x8000000000000000ULL));
+                    writeLong(fd, std::numeric_limits<std::int64_t>::min());
                 } else {
                     if (rounded != source) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
@@ -1179,7 +1181,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     }
                     writeLong(fd, static_cast<std::int64_t>(rounded));
                 }
-            } else if ((isDouble || !isLong) && fpFunction == 0x25U) {
+            } else if ((isDouble || (!isWord && !isLong)) && fpFunction == 0x25U) {
                 // CVT.L.S / CVT.L.D obeys FCR31.RM.
                 const double source = isDouble ? readDouble(fs) : readSingle(fs);
                 double rounded = source;
