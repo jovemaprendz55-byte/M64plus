@@ -2084,7 +2084,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         case 0x08U: case 0x09U: // Index store tag I / D
         case 0x10U: case 0x11U: // Hit invalidate I / D
         case 0x14U: case 0x15U: // Hit writeback-invalidate D / hit writeback D
-        case 0x18U: case 0x19U: // Instruction-cache fill / secondary-cache operation
+        case 0x19U: // Hit writeback D
             break;
         default:
             return takeException(ExceptionCode::ReservedInstruction);
