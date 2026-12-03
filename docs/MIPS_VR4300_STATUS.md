@@ -98,3 +98,12 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - Current `TlbEntryData::virtualPairBase` and internal `Entry::vpn2` are only `uint32_t`; `Tlb::probe()`/`translate()` reject addresses other than zero-extended or sign-extended 32-bit values. The COP0 TLBWI path also truncates EntryHi to 32 bits, and TLBR reconstructs EntryHi from that truncated value.
 - This is a concrete missing VR4300 64-bit addressing capability, not a speculative timing adjustment. A correct fix must preserve and compare the 64-bit EntryHi region/VPN2 fields, retain the 32-bit compatibility format, and integrate 64-bit address-segment validation and exception register updates. It is intentionally not patched as a narrow cast change because that would still leave virtual-segment checks and CP0 fault updates inconsistent.
 - Next implementation target: complete the TLB/EntryHi 64-bit address path end-to-end, including TLBP/TLBR/TLBWI/TLBWR and fetch/load/store translation. No tests, builds, APKs, or device runs were performed.
+
+
+## TLB tag representation groundwork (2026-12-03)
+
+- Expanded the stored TLB virtual tag to 64 bits and made each entry retain whether it was written using the VR4300 64-bit EntryHi format.
+- The 64-bit tag path now compares EntryHi region `R` (VA[63:62]) and VPN2 (VA[39:13]); the 32-bit path retains its legacy canonical-address check and matching behavior.
+- TLBP, TLBWI/TLBWR, TLBR, fetch/load/store translation calls, and exception-return diagnostics now pass the active CP0 64-bit-mode state rather than truncating EntryHi at the CPU call site.
+- CP0 EntryHi writes now retain the architecturally defined 64-bit `R` and VPN2 fields while continuing to clear reserved fill/low bits.
+- This is a first implementation slice, not completion of 64-bit virtual addressing: privilege-region validation, full 64-bit instruction/data address acceptance, and exception-path consistency still require implementation. No tests, builds, APKs, or device runs were performed.
