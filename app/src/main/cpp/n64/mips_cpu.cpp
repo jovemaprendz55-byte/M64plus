@@ -1857,8 +1857,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
         break;
     // COP0: MFC0, MTC0 and ERET (register select 0 only).
     case 0x10:
-        if (inDelaySlot)
-            return takeException(ExceptionCode::ReservedInstruction);
+        // CP0 register transfers and TLB maintenance are ordinary instructions
+        // and may occupy a branch delay slot. ERET is handled separately below
+        // because it changes control flow.
         if (!cp0_.kernelMode())
             return takeException(ExceptionCode::CoprocessorUnusable);
         if (rs == 0x00) { // MFC0, select 0 only
@@ -1892,6 +1893,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if ((instruction & 0x001FFFC0U) != 0U)
                 return takeException(ExceptionCode::ReservedInstruction);
             if (function == 0x18) { // ERET
+                if (inDelaySlot)
+                    return takeException(ExceptionCode::ReservedInstruction);
                 // ERET clears the architectural LLbit on either ERL or EXL return.
                 reservationValid_ = false;
                 doExceptionReturn = true;
