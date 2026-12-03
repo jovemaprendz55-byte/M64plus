@@ -1107,6 +1107,55 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
+            const auto convertLongToIeee = [&](std::int64_t source,
+                                                  unsigned precision,
+                                                  unsigned exponentBits,
+                                                  unsigned bias) {
+                const bool negative = source < 0;
+                const std::uint64_t magnitude = negative
+                    ? static_cast<std::uint64_t>(-(source + 1)) + 1ULL
+                    : static_cast<std::uint64_t>(source);
+                if (magnitude == 0U)
+                    return std::pair<std::uint64_t, bool>{0U, false};
+                unsigned exponent = 63U -
+                    static_cast<unsigned>(__builtin_clzll(magnitude));
+                const unsigned shift = exponent + 1U > precision
+                    ? exponent + 1U - precision : 0U;
+                std::uint64_t significand = magnitude >> shift;
+                const std::uint64_t remainder = shift == 0U ? 0U :
+                    magnitude & ((1ULL << shift) - 1ULL);
+                const bool inexact = remainder != 0U;
+                bool increment = false;
+                if (inexact) {
+                    switch (fcr31_ & 0x03U) {
+                    case 0U: {
+                        const std::uint64_t halfway = 1ULL << (shift - 1U);
+                        increment = remainder > halfway ||
+                            (remainder == halfway && (significand & 1ULL) != 0U);
+                        break;
+                    }
+                    case 1U: increment = false; break;
+                    case 2U: increment = !negative; break;
+                    case 3U: increment = negative; break;
+                    }
+                }
+                if (increment) {
+                    ++significand;
+                    if (significand == (1ULL << precision)) {
+                        significand >>= 1U;
+                        ++exponent;
+                    }
+                }
+                const unsigned fractionBits = precision - 1U;
+                const std::uint64_t sign = negative
+                    ? (1ULL << (fractionBits + exponentBits)) : 0U;
+                const std::uint64_t exponentField =
+                    static_cast<std::uint64_t>(exponent + bias);
+                const std::uint64_t fraction =
+                    significand & ((1ULL << fractionBits) - 1ULL);
+                return std::pair<std::uint64_t, bool>{
+                    sign | (exponentField << fractionBits) | fraction, inexact};
+            };
             const auto writeDouble = [&](unsigned index, double value) {
                 std::uint64_t bits = 0;
                 std::memcpy(&bits, &value, sizeof(bits));
@@ -1142,23 +1191,28 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 // CVT.S.L / CVT.D.L: signed 64-bit integer in the source FPR.
                 const std::int64_t source = readLong(fs);
                 if (fpFunction == 0x20U) {
-                    const float converted = static_cast<float>(source);
-                    if (static_cast<long double>(converted) !=
-                        static_cast<long double>(source)) {
+                    const auto converted = convertLongToIeee(source, 24U, 8U, 127U);
+                    if (converted.second) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
                         if ((fcr31_ & (1U << 7U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
                     }
-                    writeSingle(fd, converted);
+                    const std::uint32_t bits =
+                        static_cast<std::uint32_t>(converted.first);
+                    float value = 0.0F;
+                    std::memcpy(&value, &bits, sizeof(value));
+                    writeSingle(fd, value);
                 } else {
-                    const double converted = static_cast<double>(source);
-                    if (static_cast<long double>(converted) !=
-                        static_cast<long double>(source)) {
+                    const auto converted = convertLongToIeee(source, 53U, 11U, 1023U);
+                    if (converted.second) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
                         if ((fcr31_ & (1U << 7U)) != 0U)
                             return takeException(ExceptionCode::FloatingPoint);
                     }
-                    writeDouble(fd, converted);
+                    double value = 0.0;
+                    const std::uint64_t bits = converted.first;
+                    std::memcpy(&value, &bits, sizeof(value));
+                    writeDouble(fd, value);
                 }
             } else if ((isDouble || (!isWord && !isLong)) &&
                        (fpFunction >= 0x08U && fpFunction <= 0x0BU)) {
