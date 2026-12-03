@@ -2950,6 +2950,16 @@ void testCpuCop1InexactConversionUpdatesFcr31() {
     require(machine.runCpuInstructions(3U) == 3U,
             "execute MTC1, inexact CVT.S.W and CFC1");
     constexpr std::uint64_t kInexactCauseAndFlag = (1U << 12U) | (1U << 2U);
+    if (cpu.hasLastException() ||
+        cpu.reg(2U) != (0xFFFFFFFF00000000ULL | kInexactCauseAndFlag)) {
+        std::cerr << "CVT.S.W inexact diagnostic: GPR2=0x" << std::hex
+                  << cpu.reg(2U) << " FPR1=0x" << cpu.fpr(1U)
+                  << " FPR3=0x" << cpu.fpr(3U)
+                  << " PC=0x" << cpu.pc()
+                  << " Exception=" << std::dec << cpu.hasLastException()
+                  << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
+                  << '\n';
+    }
     require(!cpu.hasLastException() &&
                 cpu.reg(2U) == (0xFFFFFFFF00000000ULL | kInexactCauseAndFlag),
             "inexact conversion sets FCR31 Cause and sticky Inexact Flag");
