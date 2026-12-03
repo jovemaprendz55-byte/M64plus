@@ -26,6 +26,7 @@ Cp0::Cp0() { reset(); }
 void Cp0::reset() noexcept {
     registers_.fill(0);
     registers_[kRandom] = 31;
+    registers_[kPrId] = 0x00000B00ULL; // VR4300 implementation ID; revision 0 is unspecified.
 }
 
 std::uint64_t Cp0::read(unsigned index) const noexcept {
