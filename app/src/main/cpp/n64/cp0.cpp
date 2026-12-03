@@ -230,6 +230,10 @@ std::uint64_t Cp0::exceptionReturn() noexcept {
     return target;
 }
 
+void Cp0::setTlbShutdown() noexcept {
+    registers_[kStatus] |= kStatusTs;
+}
+
 bool Cp0::exceptionLevel() const noexcept {
     return (registers_[kStatus] & kStatusExl) != 0;
 }
