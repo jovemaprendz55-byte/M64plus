@@ -24,6 +24,24 @@ void require(bool condition, const char* message) {
 }
 
 
+void testTlbPreservesEveryEntryLoCacheAttribute() {
+    using m64plus::n64::Tlb;
+    Tlb tlb;
+    for (std::uint8_t evenCache = 0; evenCache < 8U; ++evenCache) {
+        const std::uint8_t oddCache = static_cast<std::uint8_t>(7U - evenCache);
+        require(tlb.writeEntryWithGlobalBits(
+                    0U, 0x00400000U, 0x12U, 0x123U, 0x124U,
+                    true, true, true, true, false, false, 0U, false,
+                    evenCache, oddCache),
+                "write TLB entry with independent cache attributes");
+        m64plus::n64::TlbEntryData entry{};
+        require(tlb.readEntry(0U, entry),
+                "read TLB entry with independent cache attributes");
+        require(entry.evenCache == evenCache && entry.oddCache == oddCache,
+                "TLB preserves all three C bits independently for even and odd pages");
+    }
+}
+
 void testCp0ExceptionWhileErrorLevelSetPreservesErrorEpc() {
     using m64plus::n64::Cp0;
     using m64plus::n64::ExceptionCode;
@@ -8218,6 +8236,7 @@ int main() {
     testCpuMtc0RequiresKernelPrivilege();
     testCpuNestedTlbExceptionUpdatesFaultAddressRegisters();
     testCpuXContextWritesOnlyPteBaseField();
+    testTlbPreservesEveryEntryLoCacheAttribute();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
     testCpuCop0TlbRoundTripsIndependentGlobalBits();
     testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag();
