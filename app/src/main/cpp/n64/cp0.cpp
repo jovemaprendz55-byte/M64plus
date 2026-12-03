@@ -231,7 +231,7 @@ std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionP
         registers_[kXContext] =
             (registers_[kXContext] & ~xContextFaultMask) | xContextFaultFields;
         registers_[kEntryHi] = (registers_[kEntryHi] & 0xFFULL) |
-            (badAddress & (0xC000000000000000ULL | 0x000000FFFFFE0000ULL));
+            (badAddress & (0xC000000000000000ULL | 0x000000FFFFFFE000ULL));
     }
     if (code == ExceptionCode::CoprocessorUnusable) {
         registers_[kCause] = (registers_[kCause] & ~kCauseCoprocessorMask) |
