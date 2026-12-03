@@ -3011,7 +3011,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
                       << " PC=0x" << cpu.pc()
                       << " Exception=" << std::dec << cpu.hasLastException()
                       << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
-                      << '\\n';
+                      << '\n';
         }
         require(!cpu.hasLastException() &&
                     cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFlags),
