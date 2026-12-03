@@ -1700,21 +1700,43 @@ bool MipsCpu::stepMemory(Memory& memory) {
     case 0x0D: destination = rt; result = a | immediate; writeRegister = true; break;
     case 0x0E: destination = rt; result = a ^ immediate; writeRegister = true; break;
     case 0x0F: destination = rt; result = signExtend32(static_cast<std::uint32_t>(immediate) << 16U); writeRegister = true; break;
-    // R4300 CACHE operations supported by the current coherent-memory model:
-    // 0x00 Index_Invalidate_I, 0x01 Index_Writeback_Inv_D, 0x08 Index_Store_Tag_I, 0x10 Hit_Invalidate_I, and 0x19 Hit_Writeback_D. There is no separate
-    // instruction/data cache yet, so these cache-maintenance operations have
-    // no backing cache line to invalidate or write back. Unknown operations
-    // remain explicit Reserved Instruction faults.
+    // R4300 CACHE operations supported by the current coherent-memory model.
+    // CACHE still performs architectural privilege checks and virtual-address
+    // translation even though this HLE core has no separately modeled cache.
     case 0x2F: {
         const std::uint64_t effective = a + signExtend16(immediate);
         if (rt != 0x00U && rt != 0x01U && rt != 0x08U && rt != 0x10U && rt != 0x19U)
             return takeException(ExceptionCode::ReservedInstruction);
+        // VR4300 requires CU0 in User/Supervisor mode for CACHE.
+        if (!cp0_.kernelMode() &&
+            (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu0) == 0U)
+            return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 0, false, 0U);
         if (effective > 0xFFFFFFFFULL &&
             effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
                 static_cast<std::int32_t>(static_cast<std::uint32_t>(effective)))))
             return takeException(ExceptionCode::AddressLoad, effective);
-        if ((effective & 3U) != 0U)
+        const std::uint32_t virtualAddress = static_cast<std::uint32_t>(effective);
+        const bool inDirectSegment =
+            virtualAddress >= 0x80000000U && virtualAddress < 0xC0000000U;
+        const bool inSupervisorSegment =
+            virtualAddress >= 0xC0000000U && virtualAddress < 0xE0000000U;
+        const bool inKernelSegment3 = virtualAddress >= 0xE0000000U;
+        if ((inDirectSegment || inKernelSegment3) && !cp0_.kernelMode())
             return takeException(ExceptionCode::AddressLoad, effective);
+        if (inSupervisorSegment && !cp0_.supervisorMode())
+            return takeException(ExceptionCode::AddressLoad, effective);
+        if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
+            std::uint32_t physicalAddress = 0;
+            const auto translation = tlb_.translate(
+                effective, static_cast<std::uint8_t>(
+                    cp0_.read(Cp0::kEntryHi) & 0xFFU), false, physicalAddress);
+            if (translation == TlbResult::Miss)
+                return takeException(ExceptionCode::TlbLoad, effective, true);
+            if (translation == TlbResult::Invalid)
+                return takeException(ExceptionCode::TlbLoad, effective);
+            if (translation == TlbResult::Modified)
+                return takeException(ExceptionCode::TlbModification, effective);
+        }
         destination = 0;
         writeRegister = false;
         break;
