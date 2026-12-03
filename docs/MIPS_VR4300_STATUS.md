@@ -319,3 +319,12 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Commits: `22b25338bf702880cfb747253022b5314dbe836d` (interface) e `9a15eeb875926d067ec51f21331d37236283c50a` (encaminhamento).
 - Fonte: NEC VR4300 User's Manual, §6.4.6, p.185: NMI é acionada pela borda de descida do pino NMI ou pelo mecanismo de interrupção interno escrito via SysAD6; o processador não distingue NMI de soft reset sem indicação em nível de sistema. https://hack64.net/docs/VR43XX.pdf#page=185.
 - Nenhum teste, build, APK ou teste em dispositivo foi executado.
+
+
+## Correção de alias KSEG no modo de endereço de 64 bits (2026-12-03)
+
+- Corrigido `Tlb::translate()`: no modo de 64 bits, endereços zero-estendidos entre `0x0000000080000000` e `0x00000000BFFFFFFF` pertencem à região XKUSEG e devem passar pela TLB, não pelo mapeamento direto KSEG.
+- O mapeamento direto de KSEG0/KSEG1 em modo de 64 bits agora exige a forma canônica com extensão de sinal (`0xFFFFFFFF80000000` a `0xFFFFFFFFBFFFFFFF`). O caminho de 32 bits permanece inalterado.
+- Referência: NEC VR4300 User's Manual, tabela de segmentos do Kernel de 64 bits, que separa XKUSEG mapeado por TLB dos segmentos CKSEG0/CKSEG1 sem mapeamento direto: https://hack64.net/docs/VR43XX.pdf#page=138.
+- Commit de implementação: `18514f9b946da46acb370c750ddd6ef4749bd7e6`.
+- Validação pendente: compilação Android e revisão estática complementar; nenhum resultado de build foi presumido.
