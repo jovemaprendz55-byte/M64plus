@@ -65,3 +65,8 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - COP0 register transfers and TLB maintenance instructions are no longer incorrectly rejected solely because they appear in a branch delay slot. ERET remains rejected in a delay slot because it changes control flow.
 - Implementation commit: `6092bc22c8e6ad9ce5eab5aa44c4071357221192`.
 - No tests or builds were run, as requested.
+
+## LL/SC exception-path source review
+
+- Confirmed in `MipsCpu::stepMemory()` that the shared `takeException()` path clears `reservationValid_` before entering the exception handler. This covers synchronous exceptions and interrupts, so an SC after exception handling cannot reuse the pre-exception reservation.
+- This behavior was already present; no implementation change was needed. No tests or builds were run.
