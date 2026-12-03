@@ -24,6 +24,39 @@ void require(bool condition, const char* message) {
 }
 
 
+void testTlbFaultsPreservePhysicalOutputAndRejectUnsupportedMasks() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+    Tlb tlb;
+    constexpr std::uint32_t sentinel = 0xDEADBEEFU;
+    std::uint32_t physical = sentinel;
+
+    require(!tlb.writeEntry(0U, 0x00400000U, 0x12U, 0x100U, 0x101U,
+                            true, true, true, true, false, 0x00002000U),
+            "reject unsupported non-architectural PageMask values");
+    require(tlb.writeEntry(0U, 0x00400000U, 0x12U, 0x100U, 0x101U,
+                           true, false, true, false, false),
+            "install valid-even and invalid-odd TLB pair");
+
+    require(tlb.translate(0x00800000U, 0x12U, false, physical) ==
+                TlbResult::Miss && physical == sentinel,
+            "TLB miss leaves caller physical-address output unchanged");
+    require(tlb.translate(0x00401000U, 0x12U, false, physical) ==
+                TlbResult::Invalid && physical == sentinel,
+            "invalid TLB page leaves caller physical-address output unchanged");
+
+    require(tlb.writeEntry(1U, 0x00600000U, 0x12U, 0x110U, 0x111U,
+                           true, true, true, false, false),
+            "install clean odd page for store-permission check");
+    require(tlb.translate(0x00601000U, 0x12U, true, physical) ==
+                TlbResult::Modified && physical == sentinel,
+            "modified TLB fault leaves caller physical-address output unchanged");
+
+    require(tlb.translate(0x00400000U, 0x13U, false, physical) ==
+                TlbResult::Miss && physical == sentinel,
+            "ASID mismatch leaves caller physical-address output unchanged");
+}
+
 void testTlbPreservesEveryEntryLoCacheAttribute() {
     using m64plus::n64::Tlb;
     Tlb tlb;
@@ -8236,6 +8269,7 @@ int main() {
     testCpuMtc0RequiresKernelPrivilege();
     testCpuNestedTlbExceptionUpdatesFaultAddressRegisters();
     testCpuXContextWritesOnlyPteBaseField();
+    testTlbFaultsPreservePhysicalOutputAndRejectUnsupportedMasks();
     testTlbPreservesEveryEntryLoCacheAttribute();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
     testCpuCop0TlbRoundTripsIndependentGlobalBits();
