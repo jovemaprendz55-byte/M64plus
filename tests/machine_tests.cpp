@@ -3226,16 +3226,16 @@ void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
                 "execute comparison operands and FCR31 readback");
         const std::uint64_t actualFcr31 = cpu.reg(2U);
         if (cpu.hasLastException() ||
-            actualFcr31 != (0xFFFFFFFF00000000ULL | expectedFcr31)) {
+            actualFcr31 != static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expectedFcr31)))) {
             std::cerr << "COP1 comparison diagnostic: expected=0x" << std::hex
-                      << (0xFFFFFFFF00000000ULL | expectedFcr31)
+                      << static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expectedFcr31)))
                       << " actual=0x" << actualFcr31
                       << " pc=0x" << cpu.pc()
                       << " exception=" << std::dec << cpu.lastExceptionCode()
                       << '\n';
         }
         require(!cpu.hasLastException() &&
-                    actualFcr31 == (0xFFFFFFFF00000000ULL | expectedFcr31),
+                    actualFcr31 == static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expectedFcr31))),
                 description);
     };
 
@@ -3281,7 +3281,7 @@ void testCpuCop1NaNComparisonInvalidAndEnabledTrap() {
         require(machine.runCpuInstructions(4U) == 4U,
                 "execute NaN comparison and read FCR31");
         require(!cpu.hasLastException() &&
-                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expected),
+                    cpu.reg(2U) == static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expected))),
                 description);
     };
 
@@ -3357,7 +3357,7 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
         require(machine.runCpuInstructions(6U) == 6U,
                 "execute FR=0 double operand loads, comparison and FCR31 read");
         require(!cpu.hasLastException() &&
-                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expected),
+                    cpu.reg(2U) == static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expected))),
                 description);
     };
 
