@@ -245,6 +245,16 @@ std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionP
         : 0xFFFFFFFF80000180ULL;
 }
 
+std::uint64_t Cp0::raiseNmi(std::uint64_t restartPc) noexcept {
+    // NMI is independent of EXL, ERL and IE. Preserve the ordinary exception
+    // state and save the restart point in the separate ErrorEPC register.
+    registers_[kErrorEpc] = restartPc;
+    constexpr std::uint64_t kStatusSr = 1ULL << 20U;
+    registers_[kStatus] &= ~(1ULL << 21U); // Hardware clears TLB shutdown.
+    registers_[kStatus] |= kStatusErl | kStatusBev | kStatusSr;
+    return 0xFFFFFFFFBFC00000ULL;
+}
+
 std::uint64_t Cp0::exceptionReturn() noexcept {
     if ((registers_[kStatus] & kStatusErl) != 0) {
         const std::uint64_t target = registers_[kErrorEpc];
