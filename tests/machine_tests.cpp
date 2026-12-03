@@ -3777,6 +3777,8 @@ void testCpuCop1LongIntegerConversions() {
             "encode kernel-mode 64-bit CVT.L source load");
     require(user64Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
             "encode 64-bit User CVT.L");
+    require(user64Bus.write32(8U, transfer(0U, 10U, 2U)),
+            "read 64-bit User CVT.L result");
     require(user64Machine.runCpuInstructions(1U) == 1U,
             "load CVT.L source while still in kernel mode");
     require(user64Cpu.setCp0Register(
@@ -3787,6 +3789,8 @@ void testCpuCop1LongIntegerConversions() {
             "enter 64-bit User mode before CVT.L");
     require(user64Machine.stepCpu(),
             "execute 64-bit User CVT.L");
+    require(user64Machine.stepCpu(),
+            "read 64-bit User CVT.L result");
     require(!user64Cpu.hasLastException() && user64Cpu.reg(10U) == 1U,
             "64-bit User CVT.L succeeds when UX is enabled");
 }
