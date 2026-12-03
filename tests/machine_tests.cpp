@@ -4278,9 +4278,12 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(bus.write32(16U, transfer(1U, 11U, 4U)), "read CVT.D.W result");
     require(machine.runCpuInstructions(6U) == 6U,
             "execute signed word conversions and transfers");
-    require(!cpu.hasLastException() && cpu.reg(10U) == 0xC2280000U &&
-                cpu.reg(11U) == 0xC045000000000000ULL,
-            "CVT.S.W and CVT.D.W convert -42 correctly");
+    require(!cpu.hasLastException(),
+            "CVT.S.W and CVT.D.W raise no unexpected exception");
+    require(cpu.reg(10U) == 0xC2280000U,
+            "CVT.S.W converts signed word -42 correctly");
+    require(cpu.reg(11U) == 0xC045000000000000ULL,
+            "CVT.D.W converts signed word -42 correctly");
 }
 
 void testCpuCop1MovePreservesFcr31CauseAndFlags() {
