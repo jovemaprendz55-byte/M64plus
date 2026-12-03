@@ -657,6 +657,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
         case 0x10:
             // DMFC0 / DMTC0 transfer a full 64-bit CP0 value to/from a GPR.
             return rs == 0x01U || rs == 0x05U;
+        case 0x11:
+            // DMFC1 / DMTC1 transfer a full 64-bit FPR value to/from a GPR.
+            return rs == 0x01U || rs == 0x05U;
         default:
             return false;
         }
