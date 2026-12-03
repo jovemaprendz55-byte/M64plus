@@ -60,6 +60,7 @@ public:
                                  bool inDelaySlot = false,
                                  std::uint64_t badAddress = 0,
                                  bool tlbRefill = false,
+                                 bool extendedTlbRefill = false,
                                  unsigned coprocessorNumber = 0) noexcept;
     std::uint64_t exceptionReturn() noexcept;
     bool exceptionLevel() const noexcept;
