@@ -50,6 +50,27 @@ bool isSignalingNaN64(std::uint64_t bits) noexcept {
     return exponent == 0x7FF0000000000000ULL && fraction != 0ULL && !quietBit;
 }
 
+bool isQuietNaN32(std::uint32_t bits) noexcept {
+    return (bits & 0x7F800000U) == 0x7F800000U &&
+           (bits & 0x007FFFFFU) != 0U &&
+           (bits & 0x00400000U) != 0U;
+}
+
+bool isQuietNaN64(std::uint64_t bits) noexcept {
+    return (bits & 0x7FF0000000000000ULL) == 0x7FF0000000000000ULL &&
+           (bits & 0x000FFFFFFFFFFFFFULL) != 0ULL &&
+           (bits & 0x0008000000000000ULL) != 0ULL;
+}
+
+bool isDenormal32(std::uint32_t bits) noexcept {
+    return (bits & 0x7F800000U) == 0U && (bits & 0x007FFFFFU) != 0U;
+}
+
+bool isDenormal64(std::uint64_t bits) noexcept {
+    return (bits & 0x7FF0000000000000ULL) == 0ULL &&
+           (bits & 0x000FFFFFFFFFFFFFULL) != 0ULL;
+}
+
 bool isExactProduct(double left, double right, double target) noexcept {
     // Compare the exact binary product with target without rounding an
     // intermediate residual (which can itself underflow to zero).
@@ -1495,6 +1516,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 if (isDouble) {
                     const double left = readDouble(fs);
                     const double right = readDouble(ft);
+                    // The VR4300 raises Unimplemented Operation (E) for QNaN
+                    // or denormal operands in computational instructions.
+                    // This exception is unconditional and leaves fd unchanged.
+                    if (fpFunction <= 0x04U &&
+                        (isQuietNaN64(readDoubleBits(fs)) ||
+                         (fpFunction <= 0x03U && isQuietNaN64(readDoubleBits(ft))) ||
+                         isDenormal64(readDoubleBits(fs)) ||
+                         (fpFunction <= 0x03U && isDenormal64(readDoubleBits(ft))))) {
+                        fcr31_ |= (1U << 17U);
+                        return takeException(ExceptionCode::FloatingPoint);
+                    }
                     // Detect IEEE Invalid arithmetic before committing the result.
                     // This covers indeterminate infinities and zero/infinity forms.
                     const bool invalidAdd = fpFunction == 0x00U &&
@@ -1647,6 +1679,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 } else {
                     const float left = readSingle(fs);
                     const float right = readSingle(ft);
+                    // Match the VR4300's unconditional Unimplemented Operation
+                    // for QNaN and denormal computational operands.
+                    const std::uint32_t leftBits = static_cast<std::uint32_t>(fpr_[fs]);
+                    const std::uint32_t rightBits = static_cast<std::uint32_t>(fpr_[ft]);
+                    if (fpFunction <= 0x04U &&
+                        (isQuietNaN32(leftBits) ||
+                         (fpFunction <= 0x03U && isQuietNaN32(rightBits)) ||
+                         isDenormal32(leftBits) ||
+                         (fpFunction <= 0x03U && isDenormal32(rightBits)))) {
+                        fcr31_ |= (1U << 17U);
+                        return takeException(ExceptionCode::FloatingPoint);
+                    }
                     // Match the double path for all Invalid arithmetic forms.
                     const bool invalidAdd = fpFunction == 0x00U &&
                         std::isinf(left) && std::isinf(right) &&
