@@ -4038,7 +4038,7 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
         require(bus.write32(8U, transfer(6U, 10U, 31U)),
                 "write FCR31 rounding mode with CTC1");
         require(bus.write32(12U, arithmetic(2U, 1U, 3U, function)),
-                "execute directed ADD.D or SUB.D");
+                "execute directed double arithmetic");
         require(bus.write32(16U, transfer(1U, 11U, 3U)),
                 "read directed double result");
         require(bus.write32(20U, cfc1Fcr31),
@@ -4066,9 +4066,12 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
     runDirectedCase(0x3FF0000000000000ULL, 0x3C90000000000000ULL,
                     1U, 2U, 0x3FF0000000000000ULL, 0x00001006U,
                     "SUB.D rounds a negative residual toward positive infinity");
-    runDirectedCase(0x0010000000000000ULL, 0x0000000000000001ULL,
-                    1U, 0U, 0x000FFFFFFFFFFFFFULL, 0x00000000U,
-                    "SUB.D reaches the largest subnormal exactly without Underflow");
+    // Produce the largest subnormal as an exact product of two normal
+    // operands. SUB.D with a subnormal input is an Unimplemented Operation
+    // on the VR4300 and therefore cannot test gradual underflow.
+    runDirectedCase(0x1FFFFFFFFFFFFFFEULL, 0x2000000000000000ULL,
+                    2U, 0U, 0x000FFFFFFFFFFFFFULL, 0x00000000U,
+                    "MUL.D reaches the largest subnormal exactly without Underflow");
     runDirectedCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
                     1U, 3U, 0x8000000000000000ULL, 0x00000003U,
                     "SUB.D exact cancellation produces negative zero toward negative infinity");
