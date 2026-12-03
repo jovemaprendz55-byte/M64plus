@@ -81,3 +81,12 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - Compared the LDL/LDR/SDL/SDR and LWL/LWR/SWL/SWR paths against the NEC VR4300 manual. The implementation translates the original effective virtual address, uses the aligned physical word/doubleword for the memory transaction, and retains the original effective address for architectural address/TLB exceptions. The manual confirms these merge instructions are specifically intended for misaligned data and do not use the ordinary alignment exception rules. No code change was justified by this review.
 - Confirmed the CPU currently advances CP0 Count and Random once at the normal instruction completion point and once on exception entry. This is instruction-step accounting, not a cycle-accurate model of variable instruction latency; cycle/retirement integration remains an open completion item and must be reconciled with the system scheduler before declaring VR4300 timing complete.
 - No tests or builds were run.
+
+
+## CPU/system clock integration checkpoint (2026-12-03)
+
+- Rechecked the current `N64Machine::stepCpu()` integration and `EventScheduler` implementation while continuing the open CP0 timing item.
+- `stepCpu()` executes one CPU step and advances VI count by exactly one tick per host call; it does not advance `eventScheduler_`.
+- `EventScheduler` has a monotonic abstract time base and deterministic event dispatch, but the machine currently provides no researched conversion from VR4300 CPU cycles to scheduler ticks and does not connect CPU retirement, VI, or device interrupt deadlines to it.
+- Therefore no timing patch is safe yet: substituting a guessed cycle cost would make Count/Compare, VI timing, and interrupt delivery inconsistent. This is an integration gap, not a completed CPU feature.
+- No MIPS execution code changed in this checkpoint. No tests, builds, APKs, or device runs were performed.
