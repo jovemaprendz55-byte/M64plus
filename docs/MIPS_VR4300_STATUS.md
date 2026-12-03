@@ -242,3 +242,14 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commits: `292b7117988cb579fd46613a88a90328298da172`, `dbd95afa89e481409d1ab2e4b7d91aa55147ba31`, `d09e5696e07493ee1bd3b8386b10094dd79d2ae5`, `ee68af989066617479f98bed85e1e95b3018bc9b`, `d23075aeb1d0c4fece3541ded670077a816eb480`, `4cdc7b5d216227f682a30d645cdccb620c385d6b`, `977f2e4d0c5a166304ebd47f6c5c2225f0e2d716`.
 - Source: NEC VR4300 User's Manual, TLB multiple-match discussion and Status.TS description: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=167.
 - No tests, builds, APKs, or device runs were performed.
+
+
+## CP0 LLAddr register (17) integration (2026-12-03)
+
+- Added the CP0 LLAddr register with the documented 32-bit format: bits 27:0 contain physical address PA[31:4], zero-extended into bits 31:28.
+- Successful LL and LLD loads now update LLAddr from the translated physical address, alongside the existing LLbit/reservation state.
+- MTC0 writes to LLAddr are accepted and masked to the implemented 28-bit field, matching its documented read/write diagnostic role.
+- This register is diagnostic; the emulator's reservation validity and write-epoch checks remain the authority for SC/SCD success.
+- Implementation commits: `578b36db3f8b017450f45cfcbfcc538a359996d4`, `0bb323ceb3fcf40df01260b0f9268c05954a623e`, `4a62785c3d219a2619c967385bca08522a5270fb`.
+- Source: NEC VR4300 User's Manual, section 5.4.7, p. 154: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=154.
+- No tests, builds, APKs, or device runs were performed.
