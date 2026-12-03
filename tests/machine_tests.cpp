@@ -4106,8 +4106,9 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
         require(!cpu.hasLastException(), description);
         require(cpu.reg(11U) == expectedBits,
                 "SQRT.D directed rounding produces expected result bits");
-        require(static_cast<std::uint32_t>(cpu.reg(2U)) == 0x00001004U,
-                "SQRT.D directed rounding sets only the Inexact flag");
+        require(static_cast<std::uint32_t>(cpu.reg(2U)) ==
+                    (0x00001004U | roundingMode),
+                "SQRT.D directed rounding preserves RM and sets only Inexact");
     };
     runSqrtDirected(2U, 0x3FF6A09E667F3BCDU,
                     "SQRT.D toward positive infinity keeps the upper rounded sqrt(2)");
