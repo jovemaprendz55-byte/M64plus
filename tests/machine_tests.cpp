@@ -2244,6 +2244,8 @@ void testCpuUnalignedMergeOperationsRespectTlbFaults() {
         require(cpu.hasLastException() &&
                     cpu.lastExceptionCode() == test.expectedException,
                 test.name);
+        std::cerr << "TLB merge " << test.name << " BadVAddr=0x" << std::hex
+                  << cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) << std::dec << "\\n";
         require(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400001U,
                 "unaligned merge TLB fault records the original effective virtual address");
     }
