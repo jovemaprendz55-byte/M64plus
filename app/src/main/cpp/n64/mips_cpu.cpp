@@ -1236,7 +1236,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     fcr31_ |= (1U << 16U) | (1U << 6U);
                     if ((fcr31_ & (1U << 11U)) != 0U)
                         return takeException(ExceptionCode::FloatingPoint);
-                    writeLong(fd, std::numeric_limits<std::int64_t>::min());
+                    writeLong(fd, std::numeric_limits<std::int64_t>::max());
                 } else {
                     if (rounded != source) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
@@ -1263,7 +1263,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     fcr31_ |= (1U << 16U) | (1U << 6U);
                     if ((fcr31_ & (1U << 11U)) != 0U)
                         return takeException(ExceptionCode::FloatingPoint);
-                    writeLong(fd, std::numeric_limits<std::int64_t>::min());
+                    writeLong(fd, std::numeric_limits<std::int64_t>::max());
                 } else {
                     if (rounded != source) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
