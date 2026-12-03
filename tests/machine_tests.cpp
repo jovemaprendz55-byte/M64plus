@@ -5954,6 +5954,40 @@ void testCp0RandomCyclesWithinWiredBoundary() {
 }
 
 
+void testCp0RandomWiredBoundaryEdgeValuesAndSoftwareBit() {
+    using m64plus::n64::Cp0;
+    Cp0 cp0;
+    const struct Case { std::uint64_t wired; std::uint64_t first; std::uint64_t second; } cases[] = {
+        {0U, 30U, 29U},
+        {1U, 30U, 29U},
+        {30U, 30U, 31U},
+        {31U, 31U, 31U},
+    };
+    for (const auto& item : cases) {
+        require(cp0.write(Cp0::kWired, item.wired), "set Wired boundary edge value");
+        require(cp0.read(Cp0::kRandom) == 31U,
+                "every Wired write resets Random low bits to 31");
+        cp0.tickRandom();
+        require((cp0.read(Cp0::kRandom) & 0x1FULL) == item.first,
+                "Random first transition respects each Wired boundary");
+        cp0.tickRandom();
+        require((cp0.read(Cp0::kRandom) & 0x1FULL) == item.second,
+                "Random second transition respects each Wired boundary");
+    }
+
+    require(cp0.write(Cp0::kWired, 0x21U),
+            "Wired accepts software-visible bit 5 independently of low boundary");
+    require(cp0.read(Cp0::kWired) == 0x21U,
+            "Wired reads back bit 5 and low boundary");
+    require(cp0.read(Cp0::kRandom) == 31U,
+            "writing Wired bit 5 still resets Random");
+    require(cp0.write(Cp0::kRandom, 0x20U),
+            "set Random software-visible bit 5");
+    cp0.tickRandom();
+    require(cp0.read(Cp0::kRandom) == 0x3EU,
+            "Random bit 5 is preserved while low bits obey Wired[4:0]");
+}
+
 void testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction() {
     N64Machine machine;
     require(machine.bus().write32(0U, 0x7000003FU),
@@ -8100,6 +8134,7 @@ int main() {
     testTlb64BitXkphysAndMappedAddressValidation();
     testTlbEntriesRemainModeIndependentAcrossAddressWidths();
     testCp0RandomCyclesWithinWiredBoundary();
+    testCp0RandomWiredBoundaryEdgeValuesAndSoftwareBit();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
     testCp0ErrorLevelMasksInterrupts();
