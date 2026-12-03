@@ -3683,6 +3683,67 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
 }
 
 
+void testCpuCop1SingleArithmeticDirectedRounding() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto arithmetic = [](unsigned ft, unsigned fs, unsigned fd,
+                               unsigned function) {
+        return (0x11U << 26U) | (16U << 21U) | (ft << 16U) |
+               (fs << 11U) | (fd << 6U) | function;
+    };
+    constexpr std::uint32_t cfc1Fcr31 =
+        (0x11U << 26U) | (0x02U << 21U) | (2U << 16U) | (31U << 11U);
+
+    const auto runCase = [&](std::uint32_t leftBits, std::uint32_t rightBits,
+                             unsigned function, unsigned roundingMode,
+                             std::uint32_t expectedBits,
+                             std::uint32_t expectedFlags,
+                             const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for directed single rounding test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        cpu.setRegister(10U, roundingMode);
+        require(bus.write32(0U, transfer(4U, 8U, 1U)),
+                "load first single directed-rounding operand");
+        require(bus.write32(4U, transfer(4U, 9U, 2U)),
+                "load second single directed-rounding operand");
+        require(bus.write32(8U, transfer(6U, 10U, 31U)),
+                "write FCR31 single rounding mode");
+        require(bus.write32(12U, arithmetic(2U, 1U, 3U, function)),
+                "execute directed ADD.S or SUB.S");
+        require(bus.write32(16U, transfer(0U, 11U, 3U)),
+                "read directed single result");
+        require(bus.write32(20U, cfc1Fcr31),
+                "read directed single FCR31 flags");
+        require(machine.runCpuInstructions(6U) == 6U,
+                "execute single directed rounding case");
+        require(!cpu.hasLastException() &&
+                    static_cast<std::uint32_t>(cpu.reg(11U)) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
+                description);
+    };
+
+    runCase(0x3F800000U, 0x33800000U, 0U, 2U,
+            0x3F800001U, 0x00001006U,
+            "ADD.S rounds positive halfway toward positive infinity");
+    runCase(0x3F800000U, 0x33800000U, 0U, 3U,
+            0x3F800000U, 0x00001007U,
+            "ADD.S rounds positive halfway toward negative infinity");
+    runCase(0x3F800000U, 0x33000000U, 1U, 3U,
+            0x3F7FFFFFU, 0x00001007U,
+            "SUB.S rounds negative residual toward negative infinity");
+    runCase(0x3F800000U, 0x33000000U, 1U, 2U,
+            0x3F800000U, 0x00001006U,
+            "SUB.S rounds negative residual toward positive infinity");
+}
+
 void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -6429,6 +6490,7 @@ int main() {
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticInexactFlags();
+    testCpuCop1SingleArithmeticDirectedRounding();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
