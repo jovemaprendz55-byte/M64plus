@@ -2250,6 +2250,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
         const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
         if (cop1DoubleStore && !fr && (rt & 1U) != 0U)
             return takeException(ExceptionCode::ReservedInstruction);
+        // The VR4300 permits Config.EP/BE changes only before any store
+        // instruction is executed during uncached post-reset initialization.
+        cp0_.markStoreExecuted();
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
         // Address errors have priority over TLB faults for data accesses.
