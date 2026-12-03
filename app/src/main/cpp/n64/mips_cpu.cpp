@@ -408,7 +408,8 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
     return true;
 }
 void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept {
-    const bool captureWaitLoop = !hasWaitLoopTrace_ && pc == 0x70005064ULL;
+    const bool captureWaitLoop = !hasWaitLoopTrace_ &&
+        (pc == 0x7000071CULL || pc == 0x70005064ULL);
     std::size_t waitLoopPreviousCount = 0;
     if (captureWaitLoop) {
         waitLoopPreviousCount = std::min<std::size_t>(
