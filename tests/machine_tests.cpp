@@ -5735,14 +5735,23 @@ void testCpuNmiInvalidatesLoadLinkedReservation() {
     require(cpu.pc() == 0xFFFFFFFFBFC00000ULL,
             "NMI transfers control to bootstrap vector");
 
-    // This test machine has no boot ROM image installed. Fetching the NMI
-    // vector therefore raises a bus-instruction exception, whose handler
-    // executes SC to prove the NMI already discarded the LL reservation.
+    // This test machine has no boot ROM image installed. Keep ERL active,
+    // but clear BEV through the test harness so the subsequent bus exception
+    // is routed to the writable RDRAM-backed general vector.
+    const std::uint64_t statusAfterNmi =
+        cpu.cp0().read(m64plus::n64::Cp0::kStatus);
+    require((statusAfterNmi & m64plus::n64::Cp0::kStatusErl) != 0U,
+            "NMI leaves Error Level active");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               statusAfterNmi & ~m64plus::n64::Cp0::kStatusBev),
+            "clear BEV in test harness to expose writable exception vector");
+    // Fetching the NMI vector now raises a bus-instruction exception; the
+    // general handler executes SC to prove NMI discarded the LL reservation.
     require(machine.stepCpu(), "unmapped bootstrap fetch raises bus instruction exception");
     require(cpu.hasLastException() && cpu.lastExceptionCode() == 6U,
             "missing bootstrap ROM reports Bus Instruction exception");
     require(cpu.pc() == 0xFFFFFFFF80000180ULL,
-            "bus instruction exception enters general exception vector");
+            "bus instruction exception enters the non-BEV general vector");
     require(machine.stepCpu(), "SC executes after NMI and vector fetch exception");
 
     std::uint32_t value = 0;
