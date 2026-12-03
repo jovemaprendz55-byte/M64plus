@@ -1175,6 +1175,14 @@ bool MipsCpu::stepMemory(Memory& memory) {
                  (isWord && fpFunction != 0x20U && fpFunction != 0x21U) ||
                  (isLong && fpFunction != 0x20U && fpFunction != 0x21U)))
                 return takeException(ExceptionCode::ReservedInstruction);
+            // Unary arithmetic and conversion encodings reserve ft as zero.
+            // Do not silently execute malformed words as valid COP1 operations.
+            const bool unaryOrConversion =
+                (fpFunction >= 0x04U && fpFunction <= 0x0FU) ||
+                fpFunction == 0x20U || fpFunction == 0x21U ||
+                fpFunction == 0x24U || fpFunction == 0x25U;
+            if (!isWord && !isLong && unaryOrConversion && ft != 0U)
+                return takeException(ExceptionCode::ReservedInstruction);
             if (isLong && fpFunction != 0x20U && fpFunction != 0x21U)
                 return takeException(ExceptionCode::ReservedInstruction);
             // VR4300 MIPS III long-format COP1 operations are available in
