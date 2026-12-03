@@ -1503,8 +1503,35 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         }
                         const bool overflow = std::isinf(value) &&
                             !(fpFunction == 0x03U && right == 0.0F);
-                        const bool inexact = overflow ||
-                            static_cast<double>(value) != exact;
+                        const double residual = exact - static_cast<double>(value);
+                        const bool inexact = overflow || residual != 0.0;
+                        if (!overflow && (fpFunction == 0x00U || fpFunction == 0x01U)) {
+                            const unsigned roundingMode = fcr31_ & 0x03U;
+                            if (value == 0.0F && left != 0.0F &&
+                                static_cast<double>(left) ==
+                                    -(fpFunction == 0x00U
+                                        ? static_cast<double>(right)
+                                        : -static_cast<double>(right))) {
+                                value = roundingMode == 3U ? -0.0F : 0.0F;
+                            }
+                            bool stepAway = false;
+                            float direction = 0.0F;
+                            if (roundingMode == 1U) {
+                                stepAway = (value > 0.0F && residual < 0.0) ||
+                                           (value < 0.0F && residual > 0.0);
+                                direction = value > 0.0F
+                                    ? -std::numeric_limits<float>::infinity()
+                                    : std::numeric_limits<float>::infinity();
+                            } else if (roundingMode == 2U && residual > 0.0) {
+                                stepAway = true;
+                                direction = std::numeric_limits<float>::infinity();
+                            } else if (roundingMode == 3U && residual < 0.0) {
+                                stepAway = true;
+                                direction = -std::numeric_limits<float>::infinity();
+                            }
+                            if (stepAway)
+                                value = std::nextafter(value, direction);
+                        }
                         const bool underflow = inexact &&
                             (value == 0.0F ||
                              std::fabs(value) < std::numeric_limits<float>::min());
