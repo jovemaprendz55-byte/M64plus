@@ -3232,7 +3232,7 @@ void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
                       << " actual=0x" << actualFcr31
                       << " pc=0x" << cpu.pc()
                       << " exception=" << std::dec << cpu.lastExceptionCode()
-                      << '\\n';
+                      << '\n';
         }
         require(!cpu.hasLastException() &&
                     actualFcr31 == (0xFFFFFFFF00000000ULL | expectedFcr31),
