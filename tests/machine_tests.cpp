@@ -3014,7 +3014,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
                       << '\n';
         }
         require(!cpu.hasLastException() &&
-                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFlags),
+                    cpu.reg(2U) == static_cast<std::uint64_t>(expectedFlags),
                 description);
     };
 
