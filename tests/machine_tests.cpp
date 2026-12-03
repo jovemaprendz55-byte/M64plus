@@ -5933,10 +5933,19 @@ void testCpuR4300CachePrivilegeAndTlbTranslation() {
     }
     {
         N64Machine machine;
-        require(machine.bus().write32(0U, 0xBD000000U),
-                "write CACHE instruction for TLB-miss check");
+        require(machine.bus().write32(0U, 0x42000002U),
+                "write TLBWI setup instruction for CACHE TLB-miss check");
+        require(machine.bus().write32(4U, 0xBD000000U),
+                "write CACHE instruction after mapped TLB setup");
         auto& cpu = machine.cpu();
         cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0U),
+                "select virtual page zero for instruction-fetch mapping");
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo0, 6U) &&
+                    cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1, 6U),
+                "configure valid dirty even and odd instruction pages");
+        require(machine.stepCpu(), "install valid TLB mapping for CACHE instruction fetch");
+        require(!cpu.hasLastException(), "TLBWI setup completes without exception");
         require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
                     (2ULL << 3U) | m64plus::n64::Cp0::kStatusCu0),
                 "enter User mode with CU0 enabled");
