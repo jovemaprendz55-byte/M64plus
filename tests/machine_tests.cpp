@@ -3575,7 +3575,7 @@ void testCpuCop1UnaryReservedFtField() {
         (2U << 11U) | (3U << 6U) | 0x05U;
     require(bus.write32(0U, malformedAbs),
             "write malformed ABS.S with nonzero ft");
-    require(machine.runCpuInstructions(1U) == 1U,
+    require(machine.stepCpu(),
             "execute malformed ABS.S encoding");
     require(cpu.hasLastException(),
             "malformed unary COP1 ft field raises ReservedInstruction");
