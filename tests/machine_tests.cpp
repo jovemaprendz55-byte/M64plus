@@ -2743,7 +2743,8 @@ void testCpuCop1WordToSingleHonorsRoundingMode() {
                 "execute CVT.S.W and inspect rounding result");
         require(!cpu.hasLastException() &&
                     static_cast<std::uint32_t>(cpu.reg(10U)) == expectedBits &&
-                    static_cast<std::uint32_t>(cpu.reg(2U)) == 0x00001004U,
+                    static_cast<std::uint32_t>(cpu.reg(2U)) ==
+                        (0x00001004U | roundingMode),
                 description);
     };
 
