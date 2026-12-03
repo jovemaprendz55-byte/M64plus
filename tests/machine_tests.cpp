@@ -6454,6 +6454,107 @@ void testViScanlineCounterAndInterruptAcknowledge() {
             "VI continues advancing after interrupt acknowledgement");
 }
 
+
+void testCpuCop1MemoryTransfers() {
+    const auto memoryInstruction = [](unsigned opcode, unsigned base,
+                                      unsigned ft, unsigned offset) {
+        return (opcode << 26U) | (base << 21U) | (ft << 16U) | (offset & 0xFFFFU);
+    };
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+
+    // LWC1 and SWC1 use the same translated, big-endian memory path as integer accesses.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for word COP1 memory transfers");
+        cpu.setRegister(8U, 0x100U);
+        cpu.setRegister(10U, 0x11223344U);
+        require(bus.write32(0x100U, 0xAABBCCDDU), "seed LWC1 source word");
+        require(bus.write32(0U, transfer(4U, 10U, 2U)), "write MTC1 source for SWC1");
+        require(bus.write32(4U, memoryInstruction(0x31U, 8U, 3U, 0U)),
+                "write LWC1 instruction");
+        require(bus.write32(8U, transfer(0U, 11U, 3U)), "write MFC1 readback");
+        require(bus.write32(12U, memoryInstruction(0x39U, 8U, 2U, 4U)),
+                "write SWC1 instruction");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute MTC1, LWC1, MFC1 and SWC1");
+        std::uint32_t stored = 0;
+        require(cpu.reg(11U) == 0xFFFFFFFFAABBCCDDULL,
+                "LWC1 loads the memory word into the selected FPR");
+        require(bus.read32(0x104U, stored) && stored == 0x11223344U,
+                "SWC1 stores the low FPR word in big-endian memory");
+        require(!cpu.hasLastException(), "word COP1 memory transfers complete without exception");
+    }
+
+    // LDC1 and SDC1 use a full FPR in FR=1 mode.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for double COP1 memory transfers");
+        cpu.setRegister(8U, 0x100U);
+        constexpr std::uint64_t value = 0x0123456789ABCDEFULL;
+        require(bus.write64(0x100U, value), "seed LDC1 source doubleword");
+        require(bus.write32(0U, memoryInstruction(0x35U, 8U, 4U, 0U)),
+                "write LDC1 instruction");
+        require(bus.write32(4U, memoryInstruction(0x3DU, 8U, 4U, 8U)),
+                "write SDC1 instruction");
+        require(machine.runCpuInstructions(2U) == 2U, "execute LDC1 and SDC1");
+        std::uint64_t stored = 0;
+        require(bus.read64(0x108U, stored) && stored == value,
+                "LDC1 and SDC1 preserve the 64-bit FPR value in FR=1 mode");
+        require(!cpu.hasLastException(), "double COP1 transfers complete without exception");
+    }
+
+    // FR=0 doubleword transfers require an even register pair.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 with FR=0 for LDC1 pair validation");
+        cpu.setRegister(8U, 0x100U);
+        require(bus.write32(0U, memoryInstruction(0x35U, 8U, 3U, 0U)),
+                "write odd-register LDC1 instruction in FR=0 mode");
+        require(machine.stepCpu(), "execute invalid FR=0 LDC1");
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 10U,
+                "LDC1 to an odd FPR raises Reserved Instruction in FR=0 mode");
+    }
+
+    // CU1 is checked before attempting the memory access.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        cpu.setRegister(8U, 0x100U);
+        require(bus.write32(0U, memoryInstruction(0x31U, 8U, 2U, 0U)),
+                "write LWC1 instruction with CU1 disabled");
+        require(machine.stepCpu(), "execute LWC1 with CU1 disabled");
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 11U,
+                "LWC1 with CU1 disabled raises Coprocessor Unusable");
+        const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+        require(((cause >> 28U) & 3ULL) == 1ULL,
+                "LWC1 unusable exception records coprocessor number 1");
+    }
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EffectivePrivilegeControls64BitMode();
@@ -6531,6 +6632,7 @@ int main() {
     testCpuCop1WordToSingleEnabledInexactTrap();
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
+    testCpuCop1MemoryTransfers();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
     testCpuUserModeCannotFetchFromKseg0OrKseg1();
