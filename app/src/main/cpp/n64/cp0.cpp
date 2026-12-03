@@ -15,7 +15,8 @@ constexpr std::uint64_t kCauseInterruptPendingMask = 0xFFULL << 8U;
 constexpr std::uint64_t kStatusTs = 1ULL << 21U;
 constexpr std::uint64_t kStatusWritableMask = 0xFF54FFFFULL;
 constexpr std::uint64_t kEntryLoMask = 0x03FFFFFFULL;
-constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFE00FFULL;
+// EntryHi stores region R[63:62], the full VPN2[39:13], and ASID[7:0].
+constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFFE0FFULL;
 constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
