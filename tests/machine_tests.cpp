@@ -5675,10 +5675,19 @@ void testCpuNmiBypassesInterruptMaskAndUsesErrorEpc() {
     constexpr std::uint64_t statusBeforeNmi =
         Cp0::kStatusIe | Cp0::kStatusExl;
 
+    // Exercise the hardware-owned TS transition directly: the CPU exposes
+    // CP0 as const, and software must not be able to write Status.TS.
+    Cp0 shutdownCp0;
+    shutdownCp0.setTlbShutdown();
+    require((shutdownCp0.read(Cp0::kStatus) & (1ULL << 21U)) != 0U,
+            "hardware TLB shutdown sets the read-only TS bit");
+    shutdownCp0.raiseNmi(restartPc);
+    require((shutdownCp0.read(Cp0::kStatus) & (1ULL << 21U)) == 0U,
+            "NMI clears the hardware TLB shutdown state");
+
     cpu.reset(restartPc);
     require(cpu.setCp0Register(Cp0::kStatus, statusBeforeNmi),
             "seed EXL and IE before NMI");
-    cpu.cp0().setTlbShutdown();
     require(cpu.setCp0Register(Cp0::kEpc, savedEpc),
             "seed ordinary EPC before NMI");
     require(cpu.setCp0Register(Cp0::kCause, softwarePending),
@@ -5702,8 +5711,6 @@ void testCpuNmiBypassesInterruptMaskAndUsesErrorEpc() {
             "NMI sets the Status SR bit");
     require((status & Cp0::kStatusExl) != 0U,
             "NMI preserves an already-set EXL bit");
-    require((status & (1ULL << 21U)) == 0U,
-            "NMI clears the hardware TLB shutdown state");
 }
 
 void testCp0CountCompareTimerInterrupt() {
