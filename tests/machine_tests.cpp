@@ -7572,6 +7572,33 @@ void testCpuCop1BranchConditionAndLikelyDelaySlot() {
     }
 }
 
+
+void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0;
+    constexpr std::uint64_t mappedPair = 0x0000000000010000ULL;
+
+    require(tlb.writeEntry(0U, mappedPair, 0x2AU, 0x100U, 0x101U,
+                           true, true, true, true, false, 0U, true),
+            "install 64-bit 4 KiB TLB pair");
+
+    require(tlb.probe(mappedPair + 0x1FFFU, 0x2AU, true) == 0,
+            "64-bit TLB matches the final byte of the same 8 KiB pair");
+    require(tlb.translate(mappedPair + 0x1FFFU, 0x2AU, false, physical,
+                          true) == TlbResult::Success &&
+                physical == 0x00101FFFU,
+            "64-bit TLB translates the odd 4 KiB page and preserves its offset");
+
+    require(tlb.probe(mappedPair + 0x2000U, 0x2AU, true) == -1,
+            "64-bit TLB distinguishes the next 8 KiB pair");
+    require(tlb.translate(mappedPair + 0x2000U, 0x2AU, false, physical,
+                          true) == TlbResult::Miss,
+            "64-bit TLB does not alias adjacent VPN2 values");
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0ConfigLocksEarlyFieldsAfterFirstStore();
@@ -7594,6 +7621,7 @@ int main() {
     testTlbPairedPagesAsidGlobalAndPermissions();
     testTlbLargeFourMiBPagesRespectPageMask();
     testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
+    testTlb64BitVpn2RetainsBitsAbovePairedPageOffset();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
