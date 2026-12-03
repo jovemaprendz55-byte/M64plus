@@ -3770,15 +3770,22 @@ void testCpuCop1LongIntegerConversions() {
     require(user64Cpu.setCp0Register(
                 m64plus::n64::Cp0::kStatus,
                 m64plus::n64::Cp0::kStatusCu1 |
-                    m64plus::n64::Cp0::kStatusFr |
-                    (2ULL << 3U) | (1ULL << 5U)),
-            "configure 64-bit User mode for CVT.L");
+                    m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 in kernel mode before entering 64-bit User mode");
     user64Cpu.setRegister(8U, 0x3FF0000000000000ULL); // 1.0
     require(user64Bus.write32(0U, transfer(5U, 8U, 1U)),
-            "load 64-bit User CVT.L source");
+            "encode kernel-mode 64-bit CVT.L source load");
     require(user64Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
             "encode 64-bit User CVT.L");
-    require(user64Machine.runCpuInstructions(2U) == 2U,
+    require(user64Machine.runCpuInstructions(1U) == 1U,
+            "load CVT.L source while still in kernel mode");
+    require(user64Cpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1 |
+                    m64plus::n64::Cp0::kStatusFr |
+                    (2ULL << 3U) | m64plus::n64::Cp0::kStatusUx),
+            "enter 64-bit User mode before CVT.L");
+    require(user64Machine.stepCpu(),
             "execute 64-bit User CVT.L");
     require(!user64Cpu.hasLastException() && user64Cpu.reg(10U) == 1U,
             "64-bit User CVT.L succeeds when UX is enabled");
