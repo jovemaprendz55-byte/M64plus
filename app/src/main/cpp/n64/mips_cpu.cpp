@@ -2011,9 +2011,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationValid_ = false;
                 doExceptionReturn = true;
             } else if (function == 0x08) { // TLBP
+                bool multipleMatches = false;
                 const int found = tlb_.probe(cp0_.read(Cp0::kEntryHi),
                     static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU),
-                    cp0_.supports64BitMode());
+                    cp0_.supports64BitMode(), &multipleMatches);
+                // The VR4300 raises the hardware-owned TLB shutdown flag when
+                // a probe detects more than one matching translation.
+                if (multipleMatches) cp0_.setTlbShutdown();
                 cp0_.write(Cp0::kIndex, found < 0 ? 0x80000000ULL : static_cast<std::uint64_t>(found));
                 recordTlbOperation(1U, found < 0 ? 0xFFFFFFFFULL : static_cast<std::uint64_t>(found));
             } else if (function == 0x01) { // TLBR
