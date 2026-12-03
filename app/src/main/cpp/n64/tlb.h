@@ -48,7 +48,6 @@ public:
 private:
     struct Entry {
         std::uint64_t vpn2 = 0;
-        bool address64Bit = false;
         std::uint32_t pageMask = 0;
         std::uint8_t asid = 0;
         std::uint32_t pfn[2]{};
