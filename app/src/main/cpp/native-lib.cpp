@@ -980,6 +980,40 @@ CPU TLB refill memory-read trace (oldest to newest):";
         }
         report << std::dec << "\
 CPU CP0 write history (oldest to newest):";
+        report << std::dec << "\\nCPU refill page-table stores to physical 0x0005DBF0-0x0005DBF7:";
+        std::size_t refillPteStoreCount = 0;
+        m64plus::n64::MemoryWriteSnapshot refillPteStore{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+            if (!cpu.readMemoryWrite(i, refillPteStore)) break;
+            if (refillPteStore.physicalAddress < 0x0005DBF0U ||
+                refillPteStore.physicalAddress >= 0x0005DBF8U) continue;
+            ++refillPteStoreCount;
+            report << "\\n  STORE#" << std::dec << refillPteStoreCount
+                   << " PC=0x" << std::hex << refillPteStore.pc
+                   << " instr=0x" << refillPteStore.instruction
+                   << " vaddr=0x" << refillPteStore.virtualAddress
+                   << " paddr=0x" << refillPteStore.physicalAddress
+                   << " readback=0x" << refillPteStore.observedWord
+                   << " base=r" << std::dec << refillPteStore.baseRegister
+                   << " baseValue=0x" << std::hex << refillPteStore.baseValue
+                   << " source=r" << std::dec << refillPteStore.sourceRegister
+                   << " sourceValue=0x" << std::hex << refillPteStore.sourceValue;
+            for (std::size_t k = 0; k < refillPteStore.instructionContextCount; ++k) {
+                const std::size_t base = k * 14U;
+                report << "\\n    CTX PC=0x" << std::hex
+                       << refillPteStore.instructionContext[base]
+                       << " instr=0x" << refillPteStore.instructionContext[base + 1U]
+                       << " t0=0x" << refillPteStore.instructionContext[base + 2U]
+                       << " t1=0x" << refillPteStore.instructionContext[base + 3U]
+                       << " v0=0x" << refillPteStore.instructionContext[base + 4U]
+                       << " v1=0x" << refillPteStore.instructionContext[base + 5U]
+                       << " a0=0x" << refillPteStore.instructionContext[base + 6U]
+                       << " a1=0x" << refillPteStore.instructionContext[base + 13U]
+                       << " sp=0x" << refillPteStore.instructionContext[base + 11U]
+                       << " ra=0x" << refillPteStore.instructionContext[base + 12U];
+            }
+        }
+        if (refillPteStoreCount == 0U) report << " none captured";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kCp0WriteHistoryCount; ++i) {
             if (!cpu.readCp0Write(i, cp0Write)) break;
