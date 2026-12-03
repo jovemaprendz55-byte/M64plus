@@ -1251,7 +1251,7 @@ CPU recent instruction trace (oldest to newest):";
             << " ra=0x" << std::setw(16) << instruction.ra;
     }
     out << "\
-CPU instructions at first entry into wait loop 0x70005064:";
+CPU instructions captured at first idle-loop entry:";
     if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
     for (std::size_t i = 0; i < cpu.waitLoopInstructionCount(); ++i) {
         m64plus::n64::InstructionSnapshot instruction{};
