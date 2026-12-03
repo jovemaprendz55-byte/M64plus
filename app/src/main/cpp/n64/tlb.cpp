@@ -110,6 +110,21 @@ TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
                          bool store, std::uint32_t& physicalAddress,
                          bool address64Bit) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
+
+    // xkphys is the VR4300's 64-bit Kernel unmapped physical window. Its
+    // cache attribute occupies VA[61:59], VA[58:32] must be zero, and
+    // VA[31:0] are used directly as the 32-bit physical address.
+    constexpr std::uint64_t kXkphysRegion = 0x8000000000000000ULL;
+    constexpr std::uint64_t kRegionMask = 0xC000000000000000ULL;
+    constexpr std::uint64_t kXkphysReservedMask = 0x07FFFFFF00000000ULL;
+    if (address64Bit &&
+        (virtualAddress & kRegionMask) == kXkphysRegion) {
+        if ((virtualAddress & kXkphysReservedMask) != 0ULL)
+            return TlbResult::Miss;
+        physicalAddress = address;
+        return TlbResult::Success;
+    }
+
     if (!address64Bit) {
         const std::uint64_t canonical = static_cast<std::uint64_t>(
             static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
