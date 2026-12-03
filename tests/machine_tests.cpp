@@ -4199,11 +4199,13 @@ void testCpuCop1MovePreservesFcr31CauseAndFlags() {
     require(bus.write32(8U, moveSingle(1U, 2U)), "write MOV.S");
     require(bus.write32(12U, transfer(2U, 10U, 31U)),
             "write CFC1 to read FCR31 after MOV.S");
-    require(machine.runCpuInstructions(4U) == 4U,
-            "execute CTC1, MTC1, MOV.S and CFC1");
+    require(bus.write32(16U, transfer(0U, 11U, 2U)),
+            "write MFC1 to read the MOV.S destination");
+    require(machine.runCpuInstructions(5U) == 5U,
+            "execute CTC1, MTC1, MOV.S, CFC1 and MFC1");
     require(!cpu.hasLastException() && cpu.reg(10U) == 0x1004U,
             "MOV.S preserves the prior FCR31 Cause and Flag fields");
-    require(static_cast<std::uint32_t>(cpu.fpr(2U)) == 0x3FC00000U,
+    require(cpu.reg(11U) == 0x3FC00000U,
             "MOV.S copies the source bits to the destination FPR");
 }
 
