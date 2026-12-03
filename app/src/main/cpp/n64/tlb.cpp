@@ -61,7 +61,8 @@ bool Tlb::writeEntryWithGlobalBits(std::size_t index, std::uint64_t entryHi,
                      std::uint32_t oddPfn, bool evenValid, bool oddValid,
                      bool evenDirty, bool oddDirty, bool evenGlobal,
                      bool oddGlobal, std::uint32_t pageMask,
-                     bool address64Bit) noexcept {
+                     bool address64Bit, std::uint8_t evenCache,
+                     std::uint8_t oddCache) noexcept {
     if (index >= entries_.size() || !supportedPageMask(pageMask))
         return false;
 
@@ -81,6 +82,8 @@ bool Tlb::writeEntryWithGlobalBits(std::size_t index, std::uint64_t entryHi,
     entry.asid = asid;
     entry.pfn[0] = evenPfn & 0xFFFFFU;
     entry.pfn[1] = oddPfn & 0xFFFFFU;
+    entry.cache[0] = evenCache & 0x07U;
+    entry.cache[1] = oddCache & 0x07U;
     entry.valid[0] = evenValid;
     entry.valid[1] = oddValid;
     entry.dirty[0] = evenDirty;
@@ -101,6 +104,8 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
     output.asid = entry.asid;
     output.evenPfn = entry.pfn[0];
     output.oddPfn = entry.pfn[1];
+    output.evenCache = entry.cache[0];
+    output.oddCache = entry.cache[1];
     output.evenValid = entry.valid[0];
     output.oddValid = entry.valid[1];
     output.evenDirty = entry.dirty[0];
