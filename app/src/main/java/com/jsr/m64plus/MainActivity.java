@@ -6,13 +6,16 @@ import android.content.ClipboardManager;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
-import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,6 +27,18 @@ public final class MainActivity extends Activity {
     static { System.loadLibrary("m64plus_native"); }
     private GLSurfaceView glSurfaceView;
     private TextView cpuStatusView;
+    private TextView cpuRuntimeView;
+    private TextView rspRuntimeView;
+    private TextView rdpRuntimeView;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private long rspInstructionsTotal;
+    private long rdpCommandsTotal;
+    private final Runnable statusRefresh = new Runnable() {
+        @Override public void run() {
+            refreshRuntimeStatus();
+            if (!isFinishing()) uiHandler.postDelayed(this, 700L);
+        }
+    };
     private long nativeMachineHandle;
     private final Object nativeMachineLock = new Object();
     private volatile boolean cpuExecutionRequested;
@@ -55,56 +70,132 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     private static native String nativeGetDiagnosticLog(long handle);
+    private static native String nativeGetFramebufferDiagnostic(long handle);
     private static native String nativeMachineBusDiagnostics(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
         glSurfaceView = new GLSurfaceView(this);
         glSurfaceView.setEGLContextClientVersion(2);
         glSurfaceView.setPreserveEGLContextOnPause(true);
         glSurfaceView.setRenderer(new BootRenderer(nativeMachineHandle, nativeMachineLock));
         glSurfaceView.setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
-        glSurfaceView.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+
         FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(android.graphics.Color.BLACK);
         root.addView(glSurfaceView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        Button openRomButton = new Button(this);
-        openRomButton.setText("ABRIR ROM (.z64)");
+
+        int margin = dp(12);
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        topBar.setPadding(dp(8), dp(5), dp(8), dp(5));
+        topBar.setBackground(panelBackground(0xDD101820, dp(12)));
+        Button openRomButton = makeButton("ABRIR ROM");
         openRomButton.setOnClickListener(view -> openRomPicker());
-        FrameLayout.LayoutParams buttonParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP | android.view.Gravity.START);
-        int margin = (int) (16 * getResources().getDisplayMetrics().density);
-        buttonParams.setMargins(margin, margin, margin, margin);
-        root.addView(openRomButton, buttonParams);
-        Button copyLogsButton = new Button(this);
-        copyLogsButton.setText("COPIAR LOGS");
-        FrameLayout.LayoutParams logsParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                android.view.Gravity.TOP | android.view.Gravity.END);
-        logsParams.setMargins(margin, margin, margin, margin);
-        root.addView(copyLogsButton, logsParams);
+        Button copyLogsButton = makeButton("COPIAR LOGS");
         copyLogsButton.setOnClickListener(view -> copyDiagnosticLogs());
-        cpuStatusView = new TextView(this);
-        cpuStatusView.setText("M64plus pronto. Selecione uma ROM para iniciar o teste.");
-        cpuStatusView.setTextColor(android.graphics.Color.WHITE);
-        cpuStatusView.setTextSize(12);
-        cpuStatusView.setPadding(margin, margin / 2, margin, margin / 2);
-        cpuStatusView.setBackgroundColor(0x99000000);
-        FrameLayout.LayoutParams statusParams = new FrameLayout.LayoutParams(
+        topBar.addView(openRomButton, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        topBar.addView(copyLogsButton, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        FrameLayout.LayoutParams topParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP);
+        topParams.setMargins(margin, margin, margin, 0);
+        root.addView(topBar, topParams);
+
+        LinearLayout runtimePanel = new LinearLayout(this);
+        runtimePanel.setOrientation(LinearLayout.VERTICAL);
+        runtimePanel.setPadding(dp(14), dp(10), dp(14), dp(10));
+        runtimePanel.setBackground(panelBackground(0xE6101820, dp(14)));
+        cpuStatusView = statusText("M64PLUS • AGUARDANDO ROM", 14, true);
+        cpuRuntimeView = statusText("CPU MIPS: aguardando", 12, false);
+        rspRuntimeView = statusText("RSP: aguardando", 12, false);
+        rdpRuntimeView = statusText("RDP / VI: aguardando framebuffer", 12, false);
+        runtimePanel.addView(cpuStatusView);
+        runtimePanel.addView(cpuRuntimeView);
+        runtimePanel.addView(rspRuntimeView);
+        runtimePanel.addView(rdpRuntimeView);
+        FrameLayout.LayoutParams bottomParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM);
-        statusParams.setMargins(margin, 0, margin, margin + (int) (64 * getResources().getDisplayMetrics().density));
-        root.addView(cpuStatusView, statusParams);
+        bottomParams.setMargins(margin, 0, margin, margin);
+        root.addView(runtimePanel, bottomParams);
+
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         setContentView(root);
+        uiHandler.post(statusRefresh);
     }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable panelBackground(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(radius);
+        shape.setStroke(dp(1), 0x553B82A0);
+        return shape;
+    }
+
+    private Button makeButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextSize(12);
+        button.setTextColor(android.graphics.Color.WHITE);
+        button.setAllCaps(false);
+        button.setBackground(panelBackground(0xFF183447, dp(9)));
+        return button;
+    }
+
+    private TextView statusText(String value, int size, boolean strong) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(android.graphics.Color.WHITE);
+        text.setTextSize(size);
+        text.setPadding(0, dp(2), 0, dp(2));
+        if (strong) text.setTypeface(null, android.graphics.Typeface.BOLD);
+        return text;
+    }
+
+    private String diagnosticLine(String diagnostic, String prefix, String fallback) {
+        if (diagnostic == null) return fallback;
+        for (String line : diagnostic.split("\\r?\\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith(prefix)) return trimmed;
+        }
+        return fallback;
+    }
+
+    private void refreshRuntimeStatus() {
+        if (nativeMachineHandle == 0L) return;
+        final String diagnostic;
+        final String framebuffer;
+        synchronized (nativeMachineLock) {
+            if (nativeMachineHandle == 0L) return;
+            diagnostic = nativeGetDiagnosticLog(nativeMachineHandle);
+            framebuffer = nativeGetFramebufferDiagnostic(nativeMachineHandle);
+        }
+        if (cpuStatusView == null) return;
+        cpuStatusView.setText(cartridgeBooted
+                ? "M64PLUS • CPU / RSP / RDP ATIVOS"
+                : "M64PLUS • AGUARDANDO ROM");
+        cpuRuntimeView.setText(diagnosticLine(diagnostic, "CPU PC=", "CPU: sem dados"));
+        rspRuntimeView.setText(diagnosticLine(diagnostic, "RSP halted=", "RSP: sem dados")
+                + " • total da sessão=" + rspInstructionsTotal);
+        String frameLine = diagnosticLine(diagnostic, "Framebuffer:", "Framebuffer: sem imagem selecionada");
+        String frameState = framebuffer == null ? "" : framebuffer.replace('\\n', ' ').trim();
+        rdpRuntimeView.setText("RDP / VI • comandos=" + rdpCommandsTotal + "\\n"
+                + frameLine + (frameState.isEmpty() ? "" : "\\n" + frameState));
+    }
+
     private void copyDiagnosticLogs() {
         final String diagnostic;
         synchronized (nativeMachineLock) {
@@ -194,7 +285,7 @@ public final class MainActivity extends Activity {
     private void startCpuExecution() {
         if (!cartridgeBooted || nativeMachineHandle == 0L || cpuExecutionRequested) return;
         cpuExecutionRequested = true;
-        if (cpuStatusView != null) cpuStatusView.setText("Emulação em execução.");
+        if (cpuStatusView != null) cpuStatusView.setText("M64PLUS • CPU / RSP / RDP ATIVOS");
         cpuExecutionThread = new Thread(() -> {
             while (cpuExecutionRequested) {
                 final int executed;
@@ -202,14 +293,14 @@ public final class MainActivity extends Activity {
                     if (!cpuExecutionRequested || nativeMachineHandle == 0L) break;
                     executed = nativeRunCpuSlice(nativeMachineHandle, CPU_INSTRUCTIONS_PER_SLICE);
                     if (executed > 0) {
-                        nativeRunRspSlice(nativeMachineHandle, 1024);
-                        nativeRunRdpSlice(nativeMachineHandle, 256);
+                        rspInstructionsTotal += nativeRunRspSlice(nativeMachineHandle, 1024);
+                        rdpCommandsTotal += nativeRunRdpSlice(nativeMachineHandle, 256);
                     }
                 }
                 if (executed <= 0) {
                     cpuExecutionRequested = false;
                     runOnUiThread(() -> {
-                        if (cpuStatusView != null) cpuStatusView.setText("Emulação pausada.");
+                        if (cpuStatusView != null) cpuStatusView.setText("M64PLUS • CPU PAROU — VER LOGS");
                     });
                     break;
                 }
@@ -239,6 +330,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        uiHandler.removeCallbacks(statusRefresh);
         stopCpuExecution();
         if (glSurfaceView != null) glSurfaceView.onPause();
         synchronized (nativeMachineLock) {
@@ -249,6 +341,6 @@ public final class MainActivity extends Activity {
         }
         super.onDestroy();
     }
-    @Override protected void onPause() { stopCpuExecution(); if (glSurfaceView != null) glSurfaceView.onPause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (glSurfaceView != null) glSurfaceView.onResume(); if (cartridgeBooted) startCpuExecution(); }
+    @Override protected void onPause() { uiHandler.removeCallbacks(statusRefresh); stopCpuExecution(); if (glSurfaceView != null) glSurfaceView.onPause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (glSurfaceView != null) glSurfaceView.onResume(); uiHandler.post(statusRefresh); if (cartridgeBooted) startCpuExecution(); }
 }
