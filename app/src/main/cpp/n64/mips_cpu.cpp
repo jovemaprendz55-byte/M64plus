@@ -1969,7 +1969,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
     case 0x0C: destination = rt; result = a & immediate; writeRegister = true; break;
     case 0x0D: destination = rt; result = a | immediate; writeRegister = true; break;
     case 0x0E: destination = rt; result = a ^ immediate; writeRegister = true; break;
-    case 0x0F: destination = rt; result = signExtend32(static_cast<std::uint32_t>(immediate) << 16U); writeRegister = true; break;
+    case 0x0F: // LUI has a reserved-zero rs field.
+        if (rs != 0U) return takeException(ExceptionCode::ReservedInstruction);
+        destination = rt;
+        result = signExtend32(static_cast<std::uint32_t>(immediate) << 16U);
+        writeRegister = true;
+        break;
     // R4300 CACHE operations supported by the current coherent-memory model.
     // CACHE still performs architectural privilege checks and virtual-address
     // translation even though this HLE core has no separately modeled cache.
