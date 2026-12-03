@@ -3186,7 +3186,7 @@ void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
     runCase(0xBF800000U, 0x00000000U, 0x04U, 0x00010040U,
             "negative SQRT.S sets Invalid Cause and sticky Flag");
     // sqrt(2) is irrational in binary32 and must set Inexact Cause and Flag.
-    runCase(0x40000000U, 0x00000000U, 0x04U, 0x0000100CU,
+    runCase(0x40000000U, 0x00000000U, 0x04U, 0x00001004U,
             "inexact SQRT.S sets Inexact Cause and sticky Flag");
 }
 
