@@ -2198,6 +2198,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationValid_ = true;
                 reservationAddress_ = address;
                 reservationWriteEpoch_ = memoryWriteEpoch(memory, address);
+                cp0_.write(Cp0::kLlAddr, address >> 4U);
             }
         } else if (opcode == 0x31) { // LWC1
             std::uint32_t value = 0;
@@ -2217,6 +2218,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationValid_ = true;
                 reservationAddress_ = address;
                 reservationWriteEpoch_ = memoryWriteEpoch(memory, address);
+                cp0_.write(Cp0::kLlAddr, address >> 4U);
             }
         }
         if (opcode != 0x31 && opcode != 0x35) {
