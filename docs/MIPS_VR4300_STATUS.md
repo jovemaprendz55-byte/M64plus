@@ -270,3 +270,12 @@ Implementado no núcleo CP0/CPU:
 Referência: NEC VR4300 User's Manual, §6.3.8 (WatchLo/WatchHi, p.175) e §6.4.17 (Watch exception, p.198): https://hack64.net/docs/VR43XX.pdf#page=175 e https://hack64.net/docs/VR43XX.pdf#page=198.
 
 **Validação:** alteração registrada no código; nenhum teste, build, APK ou execução em dispositivo foi realizado, conforme solicitado.
+
+
+## LLbit: preservar reserva em stores não relacionados
+
+A CPU não limpa mais a reserva LL/SC simplesmente porque executou qualquer store comum. A reserva permanece válida diante de escritas em endereços não relacionados; a invalidação de granularidade de cache é feita pelo contador de reserva de RDRAM (16 bytes), compartilhado também com escritas DMA. Stores que alteram a mesma granularidade invalidam a reserva. Exceções e ERET continuam limpando LLbit, e SC/SCD continuam consumindo a reserva ao executar.
+
+Base arquitetural: a descrição NEC de LL/LLD estabelece LLbit e LLAddr e condiciona a reserva a alterações do endereço por outro processador/dispositivo; a descrição de SC/SCD define a operação condicional e seus resultados. Referências: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=452, https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=455, https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=487 e https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=489.
+
+**Validação:** alteração registrada; não foram executados testes, builds, APKs ou testes em dispositivo.
