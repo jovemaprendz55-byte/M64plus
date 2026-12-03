@@ -1503,15 +1503,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         }
                         const bool overflow = std::isinf(value) &&
                             !(fpFunction == 0x03U && right == 0.0F);
-                        if (overflow &&
-                            (fpFunction == 0x00U || fpFunction == 0x01U)) {
-                            // Directed rounding must not always keep the host's
-                            // nearest-mode infinity on overflow. Toward zero,
-                            // or toward the finite side of the number line,
-                            // returns the largest finite single while retaining
-                            // the Overflow and Inexact flags.
-                            const unsigned roundingMode = fcr31_ & 0x03U;
-                            const bool positive = exact > 0.0;
+                        const unsigned roundingMode = fcr31_ & 0x03U;
+                        const bool positive = exact > 0.0;
+                        if (overflow) {
+                            // Directed rounding returns the largest finite value
+                            // when the requested direction points into the range.
                             const bool roundToFinite =
                                 roundingMode == 1U ||
                                 (positive && roundingMode == 3U) ||
@@ -1522,11 +1518,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                     positive ? 1.0F : -1.0F);
                             }
                         }
-                        const double residual = exact - static_cast<double>(value);
+                        double residual = exact - static_cast<double>(value);
+                        if (fpFunction == 0x03U && right != 0.0F &&
+                            std::isfinite(value)) {
+                            // fma avoids intermediate rounding in dividend -
+                            // roundedQuotient * divisor; correct for divisor sign.
+                            residual = std::fma(-static_cast<double>(value),
+                                                static_cast<double>(right),
+                                                static_cast<double>(left));
+                            if (std::signbit(right))
+                                residual = -residual;
+                        }
                         const bool inexact = overflow || residual != 0.0;
-                        if (!overflow && (fpFunction == 0x00U || fpFunction == 0x01U)) {
-                            const unsigned roundingMode = fcr31_ & 0x03U;
-                            if (value == 0.0F && left != 0.0F &&
+                        if (!overflow && residual != 0.0) {
+                            if ((fpFunction == 0x00U || fpFunction == 0x01U) &&
+                                value == 0.0F && left != 0.0F &&
                                 static_cast<double>(left) ==
                                     -(fpFunction == 0x00U
                                         ? static_cast<double>(right)
