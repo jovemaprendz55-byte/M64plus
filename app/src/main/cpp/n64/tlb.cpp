@@ -56,14 +56,12 @@ bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
 
     const std::uint32_t pairMask = pairAddressMask(pageMask);
     Entry entry{};
-    entry.address64Bit = address64Bit;
-    if (address64Bit) {
-        const std::uint64_t tagMask = kRegionMask64 | kVpn2Mask64;
-        entry.vpn2 = (entryHi & tagMask) &
-                     ~static_cast<std::uint64_t>(pairMask);
-    } else {
-        entry.vpn2 = static_cast<std::uint32_t>(entryHi) & ~pairMask;
-    }
+    // TLB entries are architectural address tags, not mode-tagged cache
+    // entries. Preserve Region and the complete VPN2 in both 32- and 64-bit
+    // execution modes so a mapping remains usable when KX/SX/UX changes.
+    const std::uint64_t tagMask = kRegionMask64 | kVpn2Mask64;
+    entry.vpn2 = (entryHi & tagMask) &
+                 ~static_cast<std::uint64_t>(pairMask);
     entry.pageMask = pageMask;
     entry.asid = asid;
     entry.pfn[0] = evenPfn & 0xFFFFFU;
@@ -110,7 +108,7 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& entry = entries_[i];
         const std::uint32_t pairMask = pairAddressMask(entry.pageMask);
-        if (!entry.occupied || entry.address64Bit != address64Bit ||
+        if (!entry.occupied ||
             (!entry.global && entry.asid != asid))
             continue;
 
