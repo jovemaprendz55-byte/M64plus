@@ -530,6 +530,47 @@ void testTlbLargeFourMiBPagesRespectPageMask() {
 }
 
 
+void testTlbFourMiBPagesNormalizeEntryHiAndCoverFaultAddresses() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0;
+    constexpr std::uint32_t pageMask = 0x007FE000U;
+
+    require(tlb.writeEntry(7U, 0x7F0A0000U, 0U, 0x400U, 0x800U,
+                           true, true, true, true, true, pageMask),
+            "install 4 MiB paired pages from an unaligned EntryHi");
+
+    m64plus::n64::TlbEntryData entry{};
+    require(tlb.readEntry(7U, entry) &&
+                entry.virtualPairBase == 0x7F000000U,
+            "4 MiB PageMask normalizes EntryHi 0x7F0A0000 to pair base 0x7F000000");
+
+    require(tlb.probe(0x7F000BD0U, 0U) == 7,
+            "large-page mapping matches the first reported GoldenEye fault address");
+    require(tlb.translate(0x7F000BD0U, 0U, false, physical) ==
+                TlbResult::Success && physical == 0x00400BD0U,
+            "large-page mapping translates the first reported GoldenEye fault");
+
+    require(tlb.probe(0x7F0B37C0U, 0U) == 7,
+            "large-page mapping matches the repeated GoldenEye ERET target");
+    require(tlb.translate(0x7F0B37C0U, 0U, false, physical) ==
+                TlbResult::Success && physical == 0x004B37C0U,
+            "large-page mapping translates the repeated GoldenEye ERET target");
+
+    require(tlb.probe(0x7F4B37C0U, 0U) == 7 &&
+                tlb.translate(0x7F4B37C0U, 0U, false, physical) ==
+                    TlbResult::Success && physical == 0x008B37C0U,
+            "large-page odd half selects its PFN and preserves the 4 MiB offset");
+
+    require(tlb.probe(0x7F800000U, 0U) == -1 &&
+                tlb.translate(0x7F800000U, 0U, false, physical) ==
+                    TlbResult::Miss,
+            "address immediately after the 8 MiB pair remains a TLB miss");
+}
+
+
 void testTlbSupportsSixteenMiBPagesAndNormalizesVpn() {
     using m64plus::n64::Tlb;
     using m64plus::n64::TlbResult;
@@ -7620,6 +7661,7 @@ int main() {
     testMachineResetClearsCpuAndMiInterruptState();
     testTlbPairedPagesAsidGlobalAndPermissions();
     testTlbLargeFourMiBPagesRespectPageMask();
+    testTlbFourMiBPagesNormalizeEntryHiAndCoverFaultAddresses();
     testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
     testTlb64BitVpn2RetainsBitsAbovePairedPageOffset();
     testCp0RandomCyclesWithinWiredBoundary();
