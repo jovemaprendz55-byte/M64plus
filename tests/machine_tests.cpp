@@ -3470,7 +3470,7 @@ void testCpuCop1WordConversionInvalidRangeAndSpecialValues() {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
     };
     const auto convertWord = [](unsigned fs, unsigned fd) {
-        return (0x10U << 26U) | (16U << 21U) | (fs << 11U) |
+        return (0x11U << 26U) | (16U << 21U) | (fs << 11U) |
                (fd << 6U) | 0x24U;
     };
     constexpr std::uint32_t cfc1Fcr31 =
