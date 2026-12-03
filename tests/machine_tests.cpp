@@ -4282,10 +4282,6 @@ void testCpuCop1SingleAndDoubleArithmetic() {
             "CVT.S.W and CVT.D.W raise no unexpected exception");
     require(cpu.reg(10U) == 0xFFFFFFFFC2280000ULL,
             "CVT.S.W result is read through sign-extending MFC1");
-    if (cpu.reg(11U) != 0xC045000000000000ULL) {
-        std::cerr << "CVT.D.W actual DMFC1 value: 0x" << std::hex
-                  << cpu.reg(11U) << std::dec << '\n';
-    }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
             "CVT.D.W converts signed word -42 correctly");
 }
