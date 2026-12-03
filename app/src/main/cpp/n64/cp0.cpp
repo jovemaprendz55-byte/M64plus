@@ -12,6 +12,7 @@ constexpr std::uint64_t kCauseInterruptPendingMask = 0xFFULL << 8U;
 // VR4300 Status writable fields: CU/RP/FR/RE/ITS, BEV, SR, CH,
 // interrupt mask, KX/SX/UX, KSU, ERL/EXL and IE. Reserved bits and
 // the unused CE/DE fields read as zero; TS is hardware-owned and preserved.
+constexpr std::uint64_t kStatusTs = 1ULL << 21U;
 constexpr std::uint64_t kStatusWritableMask = 0xFF54FFFFULL;
 constexpr std::uint64_t kEntryLoMask = 0x03FFFFFFULL;
 constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFE00FFULL;
@@ -72,7 +73,10 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[kCause] &= ~kCauseTimerInterrupt;
         return true;
     case kStatus:
-        registers_[index] = value & kStatusWritableMask;
+        // TS is read-only and reflects TLB shutdown state. Preserve the
+        // hardware-owned value while accepting only architecturally writable bits.
+        registers_[index] = (registers_[index] & kStatusTs) |
+                            (value & kStatusWritableMask);
         return true;
     case kCause:
         registers_[index] = (registers_[index] & ~kCauseSoftwareInterruptMask) |
