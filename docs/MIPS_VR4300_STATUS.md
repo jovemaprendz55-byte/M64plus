@@ -211,3 +211,12 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commit: `2b3be13d26ed7759774a0a2f023eac6768b38287`.
 - The NEC VR4300 manual states that all Diagnostic Status fields except TS are software-readable/writable, and TS is read-only: https://hack64.net/docs/VR43XX.pdf#page=167.
 - No tests, builds, APKs or device runs were performed.
+
+
+## CP0 PRId implementation identity (2026-12-03)
+
+- Added the architectural CP0 register index `PRId` (15) and initialized its read-only value to `0x00000B00`: implementation identifier `0x0B` for VR4300, with revision left at zero because the target silicon revision is not selected by this emulator.
+- CP0 writes to PRId remain rejected by the existing default read-only register behavior.
+- Implementation commits: header `73534ba1b5938c02b446900ae57baafc65842297` (register index) and implementation `5c755b5303f99423ee72e706234eb78463be91a3`.
+- NEC VR4300 User's Manual identifies Imp=`0x0B`, while Rev is silicon-revision dependent: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=151. N64 boot initialization references PRId `0x00000B00`: https://n64readthedocs.io/.
+- No tests, builds, APKs or device runs were performed.
