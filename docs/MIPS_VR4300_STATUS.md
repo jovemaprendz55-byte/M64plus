@@ -336,3 +336,12 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Antes, um endereço 64-bit estruturalmente inválido, uma tradução direta KSEG ou uma tradução direta xkphys podia retornar sem atualizar esse parâmetro opcional, deixando um valor antigo do chamador aparentar uma colisão TLB.
 - Commit: `7ee48e85bbfcadccaf670f6891d0d86afd59894e`.
 - Validação pendente: compilação; nenhuma execução de teste foi presumida.
+
+
+## Revisão de precisão da entrada de exceções (2026-12-03)
+
+- Revisado o fluxo atual em `Cp0::raiseException()` e `MipsCpu::stepMemory()`, sem repetir as correções TLB anteriores.
+- Confirmado no código: EPC e Cause.BD só são atualizados quando EXL estava limpo; exceções em delay slot gravam o endereço da instrução de branch em EPC; BadVAddr é atualizado para AdEL/AdES e exceções TLB; Context, XContext e EntryHi recebem os campos do endereço em exceções TLB; refill vector é usado somente para miss TLB de load/store quando EXL estava limpo; faults de invalid/modified e faults aninhados seguem o vetor geral.
+- Não foi aplicada alteração de código nesta etapa porque esses comportamentos já estão presentes; não seria correto criar uma correção artificial.
+- Próximo foco de implementação: temporização arquitetural de CP0 Count/Random e integração com ciclos da CPU. Hoje `Cp0::tick()` avança Count e Random uma vez por passo de instrução; o próprio cabeçalho chama isso de tick legado, e ainda falta uma fonte de ciclos de CPU por instrução para representar a frequência real do VR4300. A mudança deve introduzir contagem de ciclos sem presumir que toda instrução custa um ciclo.
+- Nenhum teste, build, APK ou execução em dispositivo foi realizado.
