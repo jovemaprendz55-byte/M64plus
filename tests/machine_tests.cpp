@@ -3378,9 +3378,12 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
             "enable CU1 for odd FR0 double comparison test");
     require(oddRightBus.write32(0U, compare(5U, 2U, 0x32U)),
             "encode C.EQ.D with odd ft register");
-    require(oddRightMachine.runCpuInstructions(1U) == 1U,
-            "execute C.EQ.D with odd FR0 right operand");
-    require(oddRightCpu.hasLastException(),
+    require(oddRightMachine.runCpuInstructions(1U) == 0U,
+            "reject C.EQ.D with odd FR0 right operand");
+    require(oddRightCpu.hasLastException() &&
+                oddRightCpu.lastExceptionCode() ==
+                    static_cast<std::uint8_t>(
+                        m64plus::n64::ExceptionCode::ReservedInstruction),
             "C.EQ.D with odd ft in FR0 mode raises ReservedInstruction");
 }
 
