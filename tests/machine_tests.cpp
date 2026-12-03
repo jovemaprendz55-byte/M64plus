@@ -3693,12 +3693,16 @@ void testCpuCop1LongIntegerConversions() {
     require(pairBus.write32(0U, transfer(4U, 8U, 0U)), "write high FPR word");
     require(pairBus.write32(4U, transfer(4U, 9U, 1U)), "write low FPR word");
     require(pairBus.write32(8U, fp(21U, 0U, 2U, 0x21U)), "encode FR=0 CVT.D.L");
-    require(pairBus.write32(12U, transfer(1U, 10U, 2U)), "read FR=0 conversion result");
-    require(pairMachine.runCpuInstructions(4U) == 4U,
+    require(pairBus.write32(12U, transfer(0U, 10U, 2U)),
+            "read FR=0 CVT.D.L result high word");
+    require(pairBus.write32(16U, transfer(0U, 11U, 3U)),
+            "read FR=0 CVT.D.L result low word");
+    require(pairMachine.runCpuInstructions(5U) == 5U,
             "execute FR=0 CVT.D.L pair conversion");
     require(!pairCpu.hasLastException() &&
-                pairCpu.reg(10U) == 0xBFF0000000000000ULL,
-            "FR=0 CVT.D.L reads the even/odd pair as signed -1");
+                static_cast<std::uint32_t>(pairCpu.reg(10U)) == 0xBFF00000U &&
+                static_cast<std::uint32_t>(pairCpu.reg(11U)) == 0U,
+            "FR=0 CVT.D.L writes the even/odd pair as signed -1");
 
     // CVT.L writes a 64-bit integer destination and requires an even FPR
     // destination in FR=0 mode, just like ROUND.L/TRUNC.L/CEIL.L/FLOOR.L.
