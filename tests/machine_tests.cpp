@@ -5665,6 +5665,46 @@ void testCp0ErrorLevelMasksInterrupts() {
             "pending external interrupt is accepted after ERL is cleared");
 }
 
+void testCpuNmiBypassesInterruptMaskAndUsesErrorEpc() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    auto& cpu = machine.cpu();
+    constexpr std::uint64_t restartPc = 0xFFFFFFFF80001234ULL;
+    constexpr std::uint64_t savedEpc = 0xFFFFFFFF80005678ULL;
+    constexpr std::uint64_t softwarePending = 1ULL << 8U;
+    constexpr std::uint64_t statusBeforeNmi =
+        Cp0::kStatusIe | Cp0::kStatusExl | (1ULL << 21U);
+
+    cpu.reset(restartPc);
+    require(cpu.setCp0Register(Cp0::kStatus, statusBeforeNmi),
+            "seed EXL, IE and TLB shutdown before NMI");
+    require(cpu.setCp0Register(Cp0::kEpc, savedEpc),
+            "seed ordinary EPC before NMI");
+    require(cpu.setCp0Register(Cp0::kCause, softwarePending),
+            "seed software interrupt pending before NMI");
+    cpu.requestNmi();
+
+    require(machine.stepCpu(), "CPU accepts NMI while EXL and interrupt masking are active");
+    require(cpu.pc() == 0xFFFFFFFFBFC00000ULL,
+            "NMI enters the bootstrap exception vector");
+    require(cpu.cp0().read(Cp0::kErrorEpc) == restartPc,
+            "NMI stores the restart address in ErrorEPC");
+    require(cpu.cp0().read(Cp0::kEpc) == savedEpc,
+            "NMI preserves the ordinary EPC register");
+    require(cpu.cp0().read(Cp0::kCause) == softwarePending,
+            "NMI preserves the ordinary Cause register");
+    const std::uint64_t status = cpu.cp0().read(Cp0::kStatus);
+    require((status & (Cp0::kStatusErl | Cp0::kStatusBev)) ==
+                (Cp0::kStatusErl | Cp0::kStatusBev),
+            "NMI sets ERL and BEV");
+    require((status & (1ULL << 20U)) != 0U,
+            "NMI sets the Status SR bit");
+    require((status & Cp0::kStatusExl) != 0U,
+            "NMI preserves an already-set EXL bit");
+    require((status & (1ULL << 21U)) == 0U,
+            "NMI clears the hardware TLB shutdown state");
+}
+
 void testCp0CountCompareTimerInterrupt() {
     using m64plus::n64::Cp0;
     Cp0 cp0;
@@ -7447,6 +7487,7 @@ int main() {
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
     testCp0ErrorLevelMasksInterrupts();
+    testCpuNmiBypassesInterruptMaskAndUsesErrorEpc();
     testCp0CountCompareTimerInterrupt();
     testMiExternalInterruptReachesMainCpu();
     testMiExternalInterruptDeassertionClearsCpuPendingBit();
