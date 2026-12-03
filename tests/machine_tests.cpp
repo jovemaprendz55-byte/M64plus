@@ -2421,6 +2421,19 @@ void testCpuCop1DoubleToWordConversionBoundsAndRounding() {
                 "read CVT.W.D integer result");
         require(machine.runCpuInstructions(5U) == 5U,
                 "execute CVT.W.D and inspect result/flags");
+        if (cpu.hasLastException() ||
+            static_cast<std::uint32_t>(cpu.reg(10U)) != expectedResult ||
+            static_cast<std::uint32_t>(cpu.reg(2U)) != expectedFlags) {
+            std::cerr << "CVT.W.D diagnostic: source=0x" << std::hex
+                      << sourceBits << " rounding=0x" << roundingMode
+                      << " result=0x" << static_cast<std::uint32_t>(cpu.reg(10U))
+                      << " expectedResult=0x" << expectedResult
+                      << " fcr31=0x" << static_cast<std::uint32_t>(cpu.reg(2U))
+                      << " expectedFcr31=0x" << expectedFlags
+                      << " exception=" << cpu.hasLastException()
+                      << " code=0x" << static_cast<unsigned>(cpu.lastExceptionCode())
+                      << std::dec << std::endl;
+        }
         require(!cpu.hasLastException() &&
                     static_cast<std::uint32_t>(cpu.reg(10U)) == expectedResult &&
                     static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
