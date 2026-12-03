@@ -125,3 +125,12 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - This prevents TLBP from silently selecting the 32-bit tag interpretation while the active CP0 mode enables 64-bit addressing.
 - The CPU still rejects non-canonical 32-bit addresses before fetch/load/store; this is a separate, larger segment-validation task and remains open. NEC VR4300 documentation distinguishes xuseg/xsseg/xkuseg/xksseg/xkphys/xkseg and legacy compatibility segments, so the implementation must classify those exact ranges and permissions rather than merely remove the 32-bit guard.
 - No tests, builds, APKs, or device runs were performed.
+
+
+### VR4300 xkphys direct-translation slice (2026-12-03)
+
+- `Tlb::translate()` now recognizes the 64-bit Kernel xkphys region (VA[63:62] = 10) as an unmapped physical window when the caller selects 64-bit address interpretation.
+- The cache attribute bits VA[61:59] are preserved as address metadata; VA[58:32] must be zero, and VA[31:0] become the 32-bit physical address. A malformed xkphys address is rejected instead of being silently truncated.
+- This change is deliberately limited to the translation layer. The CPU fetch/load/store paths still reject non-canonical 32-bit effective addresses before reaching the translator, and the CP0 privilege/segment classifier is not yet integrated. Therefore xkphys is not yet reachable from guest execution and 64-bit virtual addressing is not complete.
+- Based on the NEC VR4300 manual's xkphys description: [VR4300 manual, 64-bit Kernel physical spaces](https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=139).
+- No tests, builds, APKs, or device runs were performed.
