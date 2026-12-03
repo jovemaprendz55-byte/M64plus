@@ -20,6 +20,8 @@ constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
 constexpr unsigned kConfig = 16;
+constexpr std::uint64_t kWatchLoMask = 0xFFFFFFFBULL; // PAddr[31:3], R, W; bit 2 is reserved.
+constexpr std::uint64_t kWatchHiMask = 0xFULL; // Compatibility PAddr[35:32] field.
 constexpr std::uint64_t kConfigEc = 0x7ULL << 28U;
 constexpr std::uint64_t kConfigFixedFields = (0x06ULL << 16U) | (0x646ULL << 4U);
 constexpr std::uint64_t kConfigWritableMask =
@@ -70,6 +72,13 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
     case kLlAddr:
         // Diagnostic physical address from the most recent LL/LLD.
         registers_[index] = value & 0x0FFFFFFFULL;
+        return true;
+    case kWatchLo:
+        registers_[index] = value & kWatchLoMask;
+        return true;
+    case kWatchHi:
+        // VR4300 physical addresses are 32-bit; retain the four compatibility bits.
+        registers_[index] = value & kWatchHiMask;
         return true;
     case kBadVAddr:
         // BadVAddr is hardware-written by address/TLB exceptions and is
@@ -142,6 +151,17 @@ bool Cp0::supports64BitMode() const noexcept {
         return (status & kStatusUx) != 0;
     // KSU=3 is reserved and must not enable 64-bit execution.
     return false;
+}
+
+bool Cp0::watchMatches(std::uint32_t physicalAddress, bool isStore) const noexcept {
+    // Watch is deferred while EXL=1. WatchHi.PAddr1 is retained for software
+    // compatibility, but the VR4300 exposes only 32-bit physical addresses.
+    if ((registers_[kStatus] & kStatusExl) != 0ULL) return false;
+    const std::uint64_t watch = registers_[kWatchLo];
+    const std::uint64_t enable = isStore ? 1ULL : 2ULL;
+    if ((watch & enable) == 0ULL) return false;
+    return (static_cast<std::uint64_t>(physicalAddress) & 0xFFFFFFF8ULL) ==
+           (watch & 0xFFFFFFF8ULL);
 }
 
 bool Cp0::interruptRequested() const noexcept {
