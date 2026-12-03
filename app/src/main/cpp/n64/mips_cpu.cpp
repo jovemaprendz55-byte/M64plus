@@ -1539,6 +1539,26 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     case 0x07: value = -left; break;
                     default: return takeException(ExceptionCode::ReservedInstruction);
                     }
+                    // SQRT.D can be inexact even for a finite, nonnegative
+                    // operand. Correct the nearest host result for directed RM
+                    // and update the architectural Inexact Cause/Flag.
+                    if (fpFunction == 0x04U && std::isfinite(left) && left >= 0.0) {
+                        const double residual = std::fma(value, value, -left);
+                        if (residual != 0.0) {
+                            const unsigned roundingMode = fcr31_ & 0x03U;
+                            if ((roundingMode == 2U && residual > 0.0) ||
+                                ((roundingMode == 1U || roundingMode == 3U) &&
+                                 residual < 0.0)) {
+                                value = std::nextafter(
+                                    value, residual > 0.0
+                                        ? std::numeric_limits<double>::infinity()
+                                        : -std::numeric_limits<double>::infinity());
+                            }
+                            fcr31_ |= (1U << 12U) | (1U << 2U);
+                            if ((fcr31_ & (1U << 7U)) != 0U)
+                                return takeException(ExceptionCode::FloatingPoint);
+                        }
+                    }
                     // A finite-input arithmetic operation that produces infinity
                     // has overflowed the destination format. Record the IEEE
                     // Cause/Flag bits and trap before committing the FPR result
@@ -1667,6 +1687,27 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     case 0x06: value = left; break;
                     case 0x07: value = -left; break;
                     default: return takeException(ExceptionCode::ReservedInstruction);
+                    }
+                    // SQRT.S also signals Inexact for irrational results.
+                    // The product of two single values is exact in double.
+                    if (fpFunction == 0x04U && std::isfinite(left) && left >= 0.0F) {
+                        const double residual =
+                            static_cast<double>(left) -
+                            static_cast<double>(value) * static_cast<double>(value);
+                        if (residual != 0.0) {
+                            const unsigned roundingMode = fcr31_ & 0x03U;
+                            if ((roundingMode == 2U && residual > 0.0) ||
+                                ((roundingMode == 1U || roundingMode == 3U) &&
+                                 residual < 0.0)) {
+                                value = std::nextafter(
+                                    value, residual > 0.0
+                                        ? std::numeric_limits<float>::infinity()
+                                        : -std::numeric_limits<float>::infinity());
+                            }
+                            fcr31_ |= (1U << 12U) | (1U << 2U);
+                            if ((fcr31_ & (1U << 7U)) != 0U)
+                                return takeException(ExceptionCode::FloatingPoint);
+                        }
                     }
                     // Match the double path: finite operands producing an
                     // infinite arithmetic result signal destination overflow.
