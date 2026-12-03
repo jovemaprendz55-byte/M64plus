@@ -3022,7 +3022,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
     runCase(0x00000000U, 0x7F800000U, 0x00010040U,
             "invalid MUL.S sets Invalid Cause and sticky Flag");
     // Largest finite single multiplied by two overflows to infinity.
-    runCase(0x7F7FFFFFU, 0x40000000U, 0x00004010U,
+    runCase(0x7F7FFFFFU, 0x40000000U, 0x00005014U,
             "overflowing MUL.S sets Overflow Cause and sticky Flag");
     // The smallest subnormal multiplied by 0.5 rounds to zero inexactly.
     runCase(0x00000001U, 0x3F000000U, 0x0000300CU,
