@@ -4949,7 +4949,7 @@ void testCpuNestedTlbExceptionUpdatesFaultAddressRegisters() {
     require(cp0.read(m64plus::n64::Cp0::kXContext) == expectedXContext,
             "nested TLB exception updates XContext despite EXL already being set");
     require(cp0.read(m64plus::n64::Cp0::kEntryHi) ==
-                ((badAddress & 0xFFFFE000ULL) | initialAsid),
+                ((badAddress & 0xC00000FFFFFE0000ULL) | initialAsid),
             "nested TLB exception updates EntryHi and preserves ASID");
     require(cp0.read(m64plus::n64::Cp0::kBadVAddr) == badAddress,
             "nested TLB exception updates BadVAddr");
