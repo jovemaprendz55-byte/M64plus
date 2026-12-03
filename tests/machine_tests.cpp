@@ -5416,16 +5416,14 @@ void testCpuR4300DataCacheHitWritebackInstruction() {
     {
         N64Machine machine;
         require(machine.bus().write32(0U, 0xBD190001U),
-                "write misaligned CACHE Hit_Writeback D instruction");
+                "write CACHE Hit_Writeback D instruction with byte offset");
         machine.cpu().reset(0xFFFFFFFF80000000ULL);
         machine.cpu().setRegister(8U, 0xFFFFFFFF80000000ULL);
         require(machine.stepCpu(),
-                "raise address error for misaligned CACHE address");
-        require(machine.cpu().hasLastException() &&
-                    machine.cpu().lastExceptionCode() == 4U &&
-                    machine.cpu().cp0().read(m64plus::n64::Cp0::kBadVAddr) ==
-                        0xFFFFFFFF80000001ULL,
-                "misaligned CACHE raises Address Error Load with BadVAddr");
+                "execute CACHE with a non-word-aligned effective address");
+        require(!machine.cpu().hasLastException() &&
+                    machine.cpu().pc() == 0xFFFFFFFF80000004ULL,
+                "CACHE accepts byte offsets; its address is used for cache-line selection");
     }
     {
         N64Machine machine;
