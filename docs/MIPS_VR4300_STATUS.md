@@ -70,3 +70,8 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 
 - Confirmed in `MipsCpu::stepMemory()` that the shared `takeException()` path clears `reservationValid_` before entering the exception handler. This covers synchronous exceptions and interrupts, so an SC after exception handling cannot reuse the pre-exception reservation.
 - This behavior was already present; no implementation change was needed. No tests or builds were run.
+
+## LL/SC RDRAM write-invalidation review
+
+- Confirmed the reservation epoch is tracked per 16-byte RDRAM line. Successful RDRAM byte/halfword/word writes update every touched line; 64-bit writes route through the word-write path. Bus DMA writes (including SP and PI transfers) also use RDRAM write methods, so they update the same epochs observed by LL/SC.
+- No implementation change was justified by this review. No tests or builds were run.
