@@ -2143,6 +2143,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if (translation == TlbResult::Modified)                return takeException(ExceptionCode::TlbModification, effective);
             address = translated;
         }
+        if (cp0_.watchMatches(address, false))
+            return takeException(ExceptionCode::Watch);
         physicalReadAddress = address;
         if (opcode == 0x20 || opcode == 0x24) {
             std::uint8_t value = 0;
@@ -2266,6 +2268,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 return takeException(ExceptionCode::TlbModification, effective);
             address = translated;
         }
+        if (cp0_.watchMatches(address, true))
+            return takeException(ExceptionCode::Watch);
         const std::uint32_t storeAddress = address;
         const unsigned storeWidth = (opcode == 0x28 ? 1U : opcode == 0x29 ? 2U :
                 opcode == 0x38 || opcode == 0x2B || opcode == 0x2A || opcode == 0x2E || opcode == 0x39 ? 4U : 8U);
