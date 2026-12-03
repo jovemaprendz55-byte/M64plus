@@ -123,6 +123,8 @@ public:
     void reset(std::uint64_t pc = 0);
     bool step(Rdram& memory);
     bool step(Bus& memory);
+    // Queue a hardware NMI; it is accepted at the next instruction boundary.
+    void requestNmi() noexcept;
     void setTlbEnabled(bool enabled) noexcept;
     void setHaltOnException(bool enabled) noexcept;
     // Resume one latched exception vector; the next exception can halt again.
@@ -188,6 +190,7 @@ private:
     std::uint64_t hi_ = 0;
     std::uint64_t lo_ = 0;
     bool reservationValid_ = false;
+    bool pendingNmi_ = false;
     std::uint32_t reservationAddress_ = 0;
     std::uint64_t reservationWriteEpoch_ = 0;
     std::uint64_t pc_ = 0;
