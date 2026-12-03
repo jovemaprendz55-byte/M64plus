@@ -1,7 +1,5 @@
 name: Android build
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   native-host-tests:
