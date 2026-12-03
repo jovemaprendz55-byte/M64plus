@@ -3530,6 +3530,94 @@ void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
     runCase(0xC0200000U, 3U, 0xFFFFFFFDU, "CVT.W.S toward-negative rounds -2.5 to -3");
 }
 
+void testCpuCop1LongIntegerConversions() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto fp = [](unsigned format, unsigned fs, unsigned fd,
+                       unsigned function) {
+        return (0x11U << 26U) | (format << 21U) | (fs << 11U) |
+               (fd << 6U) | function;
+    };
+
+    // ROUND.L.D uses nearest-even and stores the signed 64-bit result in an FPR.
+    N64Machine roundMachine;
+    Bus& roundBus = roundMachine.bus();
+    auto& roundCpu = roundMachine.cpu();
+    roundCpu.reset(0U);
+    require(roundCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                    m64plus::n64::Cp0::kStatusCu1 |
+                                    m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR=1 for ROUND.L.D");
+    roundCpu.setRegister(8U, 0x4004000000000000ULL); // 2.5
+    require(roundBus.write32(0U, transfer(5U, 8U, 1U)), "load ROUND.L.D source");
+    require(roundBus.write32(4U, fp(17U, 1U, 2U, 0x08U)), "encode ROUND.L.D");
+    require(roundBus.write32(8U, transfer(1U, 10U, 2U)), "read ROUND.L.D result");
+    require(roundMachine.runCpuInstructions(3U) == 3U,
+            "execute ROUND.L.D and read 64-bit result");
+    require(!roundCpu.hasLastException() && roundCpu.reg(10U) == 2U,
+            "ROUND.L.D rounds 2.5 to signed 64-bit integer 2");
+
+    // CVT.L.D obeys FCR31.RM (toward +infinity here).
+    N64Machine cvtMachine;
+    Bus& cvtBus = cvtMachine.bus();
+    auto& cvtCpu = cvtMachine.cpu();
+    cvtCpu.reset(0U);
+    require(cvtCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                  m64plus::n64::Cp0::kStatusCu1 |
+                                  m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR=1 for CVT.L.D");
+    cvtCpu.setRegister(8U, 0x4004000000000000ULL); // 2.5
+    cvtCpu.setRegister(9U, 2U); // round toward +infinity
+    require(cvtBus.write32(0U, transfer(5U, 8U, 1U)), "load CVT.L.D source");
+    require(cvtBus.write32(4U, transfer(6U, 9U, 31U)), "set CVT.L.D rounding mode");
+    require(cvtBus.write32(8U, fp(17U, 1U, 2U, 0x25U)), "encode CVT.L.D");
+    require(cvtBus.write32(12U, transfer(1U, 10U, 2U)), "read CVT.L.D result");
+    require(cvtMachine.runCpuInstructions(4U) == 4U,
+            "execute CVT.L.D and read 64-bit result");
+    require(!cvtCpu.hasLastException() && cvtCpu.reg(10U) == 3U,
+            "CVT.L.D follows FCR31 rounding mode and returns 3");
+
+    // CVT.D.L reads a signed 64-bit integer from the FPR file.
+    N64Machine toDoubleMachine;
+    Bus& toDoubleBus = toDoubleMachine.bus();
+    auto& toDoubleCpu = toDoubleMachine.cpu();
+    toDoubleCpu.reset(0U);
+    require(toDoubleCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                       m64plus::n64::Cp0::kStatusCu1 |
+                                       m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR=1 for CVT.D.L");
+    toDoubleCpu.setRegister(8U, static_cast<std::uint64_t>(-9LL));
+    require(toDoubleBus.write32(0U, transfer(5U, 8U, 1U)), "load CVT.D.L integer source");
+    require(toDoubleBus.write32(4U, fp(21U, 1U, 2U, 0x21U)), "encode CVT.D.L");
+    require(toDoubleBus.write32(8U, transfer(1U, 10U, 2U)), "read CVT.D.L result bits");
+    require(toDoubleMachine.runCpuInstructions(3U) == 3U,
+            "execute CVT.D.L and read result");
+    require(!toDoubleCpu.hasLastException() &&
+                toDoubleCpu.reg(10U) == 0xC022000000000000ULL,
+            "CVT.D.L converts signed -9 to IEEE-754 double");
+
+    // In FR=0, the 64-bit integer source occupies an even/odd FPR pair.
+    N64Machine pairMachine;
+    Bus& pairBus = pairMachine.bus();
+    auto& pairCpu = pairMachine.cpu();
+    pairCpu.reset(0U);
+    require(pairCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                    m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 with FR=0 for CVT.D.L pair");
+    pairCpu.setRegister(8U, 0xFFFFFFFFU); // high word of -1
+    pairCpu.setRegister(9U, 0xFFFFFFFFU); // low word of -1
+    require(pairBus.write32(0U, transfer(4U, 8U, 0U)), "write high FPR word");
+    require(pairBus.write32(4U, transfer(4U, 9U, 1U)), "write low FPR word");
+    require(pairBus.write32(8U, fp(21U, 0U, 2U, 0x21U)), "encode FR=0 CVT.D.L");
+    require(pairBus.write32(12U, transfer(1U, 10U, 2U)), "read FR=0 conversion result");
+    require(pairMachine.runCpuInstructions(4U) == 4U,
+            "execute FR=0 CVT.D.L pair conversion");
+    require(!pairCpu.hasLastException() &&
+                pairCpu.reg(10U) == 0xBFF0000000000000ULL,
+            "FR=0 CVT.D.L reads the even/odd pair as signed -1");
+}
+
 void testCpuCop1DoubleArithmeticUnderflowOverflowFlags() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -7015,6 +7103,7 @@ int main() {
     testCpuRejectsInvalidCop0ReservedFields();
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
     testCpuCop1ReservedFormatRaisesReservedInstruction();
+    testCpuCop1LongIntegerConversions();
     testCpuCop1DoubleArithmeticUnderflowOverflowFlags();
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite();
