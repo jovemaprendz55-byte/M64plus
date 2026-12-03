@@ -4276,7 +4276,7 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(bus.write32(12U, arithmetic(20U, 0U, 1U, 4U, 0x21U)),
             "encode CVT.D.W");
     require(bus.write32(16U, transfer(1U, 11U, 4U)), "read CVT.D.W result");
-    std::array<std::uint64_t, 6> dmfc1StepValues{};
+    std::array<std::uint64_t, 5> dmfc1StepValues{};
     for (std::size_t step = 0; step < dmfc1StepValues.size(); ++step) {
         require(machine.stepCpu(), "execute one signed word conversion instruction");
         dmfc1StepValues[step] = cpu.reg(11U);
