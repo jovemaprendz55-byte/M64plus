@@ -11,7 +11,7 @@ constexpr std::uint64_t kCauseMiInterrupt = 1ULL << 10U;
 constexpr std::uint64_t kCauseInterruptPendingMask = 0xFFULL << 8U;
 constexpr std::uint64_t kStatusWritableMask = 0xFFFFFFFFULL;
 constexpr std::uint64_t kEntryLoMask = 0x03FFFFFFULL;
-constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFE00FFULL;
+constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFFE0FFULL;
 constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
@@ -166,7 +166,7 @@ std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionP
         registers_[kXContext] =
             (registers_[kXContext] & ~xContextFaultMask) | xContextFaultFields;
         registers_[kEntryHi] = (registers_[kEntryHi] & 0xFFULL) |
-            (badAddress & 0xFFFFE000ULL);
+            (badAddress & (0xC000000000000000ULL | 0x000000FFFFFE0000ULL));
     }
     if (code == ExceptionCode::CoprocessorUnusable) {
         registers_[kCause] = (registers_[kCause] & ~kCauseCoprocessorMask) |
