@@ -50,3 +50,5 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - LUI now rejects a nonzero reserved `rs` field with Reserved Instruction instead of silently executing the instruction.
 - Commit: `bfa827916f8df21e3c545fbd9fb3ece3b958075d`.
 - No tests or builds were run.
+
+- COP0 64-bit transfers: DMFC0 and DMTC0 are now included in the MIPS III 64-bit execution-mode gate; they are rejected with Reserved Instruction when the active privilege mode has its 64-bit mode enable clear. MFC0/MTC0 remain unaffected.
