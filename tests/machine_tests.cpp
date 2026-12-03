@@ -7982,6 +7982,7 @@ void testCpuCop0TlbRoundTripsIndependentGlobalBits() {
     Bus& bus = machine.bus();
     require(bus.write32(0U, 0x42000002U), "write TLBWI for independent Global bits");
     require(bus.write32(4U, 0x42000001U), "write TLBR for independent Global bits");
+    require(bus.write32(8U, 0x42000008U), "write TLBP for independent Global bits");
 
     auto& cpu = machine.cpu();
     cpu.reset(0xFFFFFFFF80000000ULL);
