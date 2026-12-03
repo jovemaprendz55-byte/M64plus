@@ -3742,6 +3742,15 @@ void testCpuCop1SingleArithmeticDirectedRounding() {
     runCase(0x3F800000U, 0x33000000U, 1U, 2U,
             0x3F800000U, 0x00001006U,
             "SUB.S rounds negative residual toward positive infinity");
+    runCase(0x7F7FFFFFU, 0x7F7FFFFFU, 0U, 1U,
+            0x7F7FFFFFU, 0x00005015U,
+            "ADD.S positive overflow rounds to largest finite toward zero");
+    runCase(0x7F7FFFFFU, 0x7F7FFFFFU, 0U, 3U,
+            0x7F7FFFFFU, 0x00005017U,
+            "ADD.S positive overflow rounds to largest finite toward negative infinity");
+    runCase(0xFF7FFFFFU, 0xFF7FFFFFU, 0U, 2U,
+            0xFF7FFFFFU, 0x00005016U,
+            "ADD.S negative overflow rounds to largest finite toward positive infinity");
 }
 
 void testCpuCop1SingleAndDoubleArithmetic() {
