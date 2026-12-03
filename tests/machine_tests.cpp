@@ -3539,6 +3539,29 @@ void testCpuCop1CvtWRoundModesPositiveAndNegativeTies() {
     runCase(0xC0200000U, 3U, 0xFFFFFFFDU, "CVT.W.S toward-negative rounds -2.5 to -3");
 }
 
+void testCpuCop1UnaryReservedFtField() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 for malformed unary COP1 test");
+
+    // ABS.S is unary: the ft field (bits 20..16) must be zero.
+    // A nonzero ft encoding is ReservedInstruction, not ABS.S.
+    const std::uint32_t malformedAbs =
+        (0x11U << 26U) | (16U << 21U) | (1U << 16U) |
+        (2U << 11U) | (3U << 6U) | 0x05U;
+    require(bus.write32(0U, malformedAbs),
+            "write malformed ABS.S with nonzero ft");
+    require(machine.runCpuInstructions(1U) == 1U,
+            "execute malformed ABS.S encoding");
+    require(cpu.hasLastException(),
+            "malformed unary COP1 ft field raises ReservedInstruction");
+}
+
 void testCpuCop1LongIntegerConversions() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -7249,6 +7272,7 @@ int main() {
     testCpuRejectsInvalidCop0ReservedFields();
     testCpuCop1UnusableExceptionSetsCauseCoprocessorNumber();
     testCpuCop1ReservedFormatRaisesReservedInstruction();
+    testCpuCop1UnaryReservedFtField();
     testCpuCop1LongIntegerConversions();
     testCpuCop1DoubleArithmeticUnderflowOverflowFlags();
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
