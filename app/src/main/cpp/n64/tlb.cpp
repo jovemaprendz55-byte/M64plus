@@ -7,6 +7,9 @@ constexpr std::uint32_t kSupportedPageMasks[] = {
     0x00000000U, 0x00006000U, 0x0001E000U, 0x0007E000U,
     0x001FE000U, 0x007FE000U, 0x01FFE000U
 };
+constexpr std::uint64_t kRegionMask64 = 0xC000000000000000ULL;
+constexpr std::uint64_t kVpn2Mask64 = 0x000000FFFFFE0000ULL;
+
 bool supportedPageMask(std::uint32_t mask) noexcept {
     for (const auto supported : kSupportedPageMasks) {
         if (mask == supported) return true;
@@ -33,11 +36,16 @@ bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
     if (index >= entries_.size() || !supportedPageMask(pageMask))
         return false;
 
-    // VPN bits masked by PageMask are not significant in a hardware TLB
-    // entry. Normalize them instead of rejecting otherwise valid writes.
     const std::uint32_t pairMask = pairAddressMask(pageMask);
     Entry entry{};
-    entry.vpn2 = virtualPairBase & ~pairMask;
+    entry.address64Bit = address64Bit;
+    if (address64Bit) {
+        const std::uint64_t tagMask = kRegionMask64 | kVpn2Mask64;
+        entry.vpn2 = (entryHi & tagMask) &
+                     ~static_cast<std::uint64_t>(pairMask);
+    } else {
+        entry.vpn2 = static_cast<std::uint32_t>(entryHi) & ~pairMask;
+    }
     entry.pageMask = pageMask;
     entry.asid = asid;
     entry.pfn[0] = evenPfn & 0xFFFFFU;
@@ -69,32 +77,54 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
     return true;
 }
 
-int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid) const noexcept {
+int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
+               bool address64Bit) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
-    const std::uint64_t canonical = static_cast<std::uint64_t>(
-        static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
-    if (virtualAddress != address && virtualAddress != canonical) return -1;
+    if (!address64Bit) {
+        const std::uint64_t canonical = static_cast<std::uint64_t>(
+            static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
+        if (virtualAddress != address && virtualAddress != canonical) return -1;
+    }
+
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& entry = entries_[i];
         const std::uint32_t pairMask = pairAddressMask(entry.pageMask);
-        if (entry.occupied &&
-            (address & ~pairMask) == (entry.vpn2 & ~pairMask) &&
-            (entry.global || entry.asid == asid))
+        if (!entry.occupied || entry.address64Bit != address64Bit ||
+            (!entry.global && entry.asid != asid))
+            continue;
+
+        if (address64Bit) {
+            const std::uint64_t addressTag =
+                (virtualAddress & (kRegionMask64 | kVpn2Mask64)) &
+                ~static_cast<std::uint64_t>(pairMask);
+            if (addressTag == entry.vpn2) return static_cast<int>(i);
+        } else if ((address & ~pairMask) ==
+                   static_cast<std::uint32_t>(entry.vpn2)) {
             return static_cast<int>(i);
+        }
     }
     return -1;
 }
 
 TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
-                         bool store, std::uint32_t& physicalAddress) const noexcept {
+                         bool store, std::uint32_t& physicalAddress,
+                         bool address64Bit) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
-    const std::uint64_t canonical = static_cast<std::uint64_t>(
+    if (!address64Bit) {
+        const std::uint64_t canonical = static_cast<std::uint64_t>(
+            static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
+        if (virtualAddress != address && virtualAddress != canonical)
+            return TlbResult::Miss;
+    }
+
+    const std::uint64_t canonical32 = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
-    if (virtualAddress != address && virtualAddress != canonical) return TlbResult::Miss;
-    if (address >= 0x80000000U && address < 0xC0000000U) {
+    if ((!address64Bit || virtualAddress == address || virtualAddress == canonical32) &&
+        address >= 0x80000000U && address < 0xC0000000U) {
         physicalAddress = address & 0x1FFFFFFFU;
         return TlbResult::Success;
     }
+
     const int index = probe(virtualAddress, asid, address64Bit);
     if (index < 0) return TlbResult::Miss;
     const Entry& entry = entries_[static_cast<std::size_t>(index)];
