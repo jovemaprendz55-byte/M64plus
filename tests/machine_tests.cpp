@@ -3567,6 +3567,38 @@ void testCpuCop1LongIntegerConversions() {
     require(!roundCpu.hasLastException() && roundCpu.reg(10U) == 2U,
             "ROUND.L.D rounds 2.5 to signed 64-bit integer 2");
 
+    // VR4300 returns INT64_MAX for an invalid long conversion when Invalid
+    // is not enabled, and records Invalid in both Cause and Flag.
+    N64Machine invalidLongMachine;
+    Bus& invalidLongBus = invalidLongMachine.bus();
+    auto& invalidLongCpu = invalidLongMachine.cpu();
+    invalidLongCpu.reset(0U);
+    require(invalidLongCpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1 |
+                    m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 and FR=1 for invalid ROUND.L test");
+    invalidLongCpu.setRegister(8U, 0x7FF8000000000000ULL); // quiet NaN
+    require(invalidLongBus.write32(0U, transfer(5U, 8U, 1U)),
+            "load invalid ROUND.L source");
+    require(invalidLongBus.write32(4U, fp(17U, 1U, 2U, 0x08U)),
+            "encode invalid ROUND.L");
+    require(invalidLongBus.write32(8U, transfer(1U, 10U, 2U)),
+            "read invalid ROUND.L result");
+    require(invalidLongBus.write32(12U, transfer(2U, 11U, 31U)),
+            "read invalid ROUND.L FCR31");
+    require(invalidLongMachine.runCpuInstructions(4U) == 4U,
+            "execute invalid ROUND.L and inspect FCR31");
+    require(!invalidLongCpu.hasLastException() &&
+                invalidLongCpu.reg(10U) ==
+                    static_cast<std::uint64_t>(
+                        std::numeric_limits<std::int64_t>::max()),
+            "invalid ROUND.L returns INT64_MAX when Invalid is disabled");
+    require((static_cast<std::uint32_t>(invalidLongCpu.reg(11U)) &
+                ((1U << 16U) | (1U << 6U))) ==
+                ((1U << 16U) | (1U << 6U)),
+            "invalid ROUND.L sets Invalid Cause and Flag");
+
     // CVT.L.D obeys FCR31.RM (toward +infinity here).
     N64Machine cvtMachine;
     Bus& cvtBus = cvtMachine.bus();
