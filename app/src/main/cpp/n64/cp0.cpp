@@ -67,6 +67,10 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = value & 0x1FULL;
         registers_[kRandom] = 31;
         return true;
+    case kLlAddr:
+        // Diagnostic physical address from the most recent LL/LLD.
+        registers_[index] = value & 0x0FFFFFFFULL;
+        return true;
     case kBadVAddr:
         // BadVAddr is hardware-written by address/TLB exceptions and is
         // architecturally read-only to software.
