@@ -656,7 +656,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
         faultTlbChecked = true;
         faultTlbAsid = static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU);
         faultTlbProbeIndex = tlb_.probe(pc_, faultTlbAsid, cp0_.supports64BitMode());
-        const auto result = tlb_.translate(pc_, faultTlbAsid, false, translated, cp0_.supports64BitMode());
+        bool multipleTlbMatches = false;
+        const auto result = tlb_.translate(pc_, faultTlbAsid, false, translated,
+                                           cp0_.supports64BitMode(), &multipleTlbMatches);
+        if (multipleTlbMatches) cp0_.setTlbShutdown();
         faultTlbResult = static_cast<std::uint8_t>(result);
         if (result == TlbResult::Miss)
             return takeException(ExceptionCode::TlbLoad, pc_, true);
@@ -2083,10 +2086,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (tlbEnabled_ || addressInfo.forceTlb ||
             addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t physicalAddress = 0;
+            bool multipleTlbMatches = false;
             const auto translation = tlb_.translate(
                 effective, static_cast<std::uint8_t>(
                     cp0_.read(Cp0::kEntryHi) & 0xFFU), false, physicalAddress,
-                cp0_.supports64BitMode());
+                cp0_.supports64BitMode(), &multipleTlbMatches);
+            if (multipleTlbMatches) cp0_.setTlbShutdown();
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2126,9 +2131,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (tlbEnabled_ || addressInfo.forceTlb ||
             addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t translated = 0;
+            bool multipleTlbMatches = false;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated,
-                cp0_.supports64BitMode());
+                cp0_.supports64BitMode(), &multipleTlbMatches);
+            if (multipleTlbMatches) cp0_.setTlbShutdown();
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2244,9 +2251,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (tlbEnabled_ || addressInfo.forceTlb ||
             addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t translated = 0;
+            bool multipleTlbMatches = false;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), true, translated,
-                cp0_.supports64BitMode());
+                cp0_.supports64BitMode(), &multipleTlbMatches);
+            if (multipleTlbMatches) cp0_.setTlbShutdown();
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbStore, effective, true);
             if (translation == TlbResult::Invalid)
