@@ -2,7 +2,7 @@
 
 Branch: `main`
 
-Latest implementation checkpoint reviewed: `694bbf590ea464c5bc4ef45aef0490cb7cb96838`
+Latest implementation checkpoint reviewed: `6092bc22c8e6ad9ce5eab5aa44c4071357221192`
 
 ## Implemented instruction groups
 
@@ -58,4 +58,10 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 
 - `MipsCpu::reset()` now clears `haltOnExceptionEnabled_` along with the other execution-control state. A CPU reset can no longer inherit a prior diagnostic halt-on-exception setting from the previous run.
 - Implementation commit: `83182007bfea872c8a14ef850f3ede04236ac6fd`.
+- No tests or builds were run, as requested.
+
+## Latest COP0 delay-slot correction
+
+- COP0 register transfers and TLB maintenance instructions are no longer incorrectly rejected solely because they appear in a branch delay slot. ERET remains rejected in a delay slot because it changes control flow.
+- Implementation commit: `6092bc22c8e6ad9ce5eab5aa44c4071357221192`.
 - No tests or builds were run, as requested.
