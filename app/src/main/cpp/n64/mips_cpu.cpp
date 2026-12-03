@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <type_traits>
+#include <utility>
 namespace m64plus::n64 {
 namespace {
 std::uint64_t memoryWriteEpoch(const Rdram& memory, std::uint32_t address) noexcept {
