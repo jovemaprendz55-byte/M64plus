@@ -267,6 +267,9 @@ void MipsCpu::reset(std::uint64_t pc) {
 std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
     return index < gpr_.size() ? (index == 0 ? 0 : gpr_[index]) : 0;
 }
+std::uint64_t MipsCpu::fpr(unsigned index) const noexcept {
+    return index < fpr_.size() ? fpr_[index] : 0;
+}
 std::uint64_t MipsCpu::pc() const noexcept { return pc_; }
 std::uint64_t MipsCpu::instructionsExecuted() const noexcept { return executed_; }
 bool MipsCpu::hasLastException() const noexcept { return hasLastException_; }
