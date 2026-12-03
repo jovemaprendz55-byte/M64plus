@@ -176,3 +176,10 @@ The next code work should target exception semantics rather than reworking the s
 - instruction-fetch faults in delay slots and the distinction between refill and general exception vectors.
 
 No tests, builds, APKs or device runs were performed in this checkpoint.
+
+## XContext region-field correction (2026-12-03)
+
+- Corrected CP0 exception entry in `cp0.cpp`: XContext.R (bits [32:31]) is now populated from virtual-address region bits VA[63:62], shifted into the destination field.
+- The previous expression incorrectly copied VA[32:31], which could make 64-bit TLB refill software construct the wrong page-table address for regioned virtual addresses. BadVPN2 [39:13] to XContext[30:4] and PTEBase preservation are unchanged.
+- Implementation commit: `2eb83ef14340fc2e76ffd2e6d8e4d1fd4c76d1ae`.
+- No tests, builds, APKs or device runs were performed.
