@@ -5266,6 +5266,46 @@ void testCpuGeneralExceptionUsesBootVectorWhenBevIsSet() {
             "BEV exception sets EXL before entering boot vector");
 }
 
+void testCpuNestedExceptionPreservesEpcAndBranchDelay() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+
+    // The first exception occurs in a branch delay slot, setting EPC and BD.
+    require(bus.write32(0x000U, 0x10000001U),
+            "write initial branch before first delay-slot exception");
+    require(bus.write32(0x004U, 0x0000000CU),
+            "write first SYSCALL in branch delay slot");
+
+    // The handler then causes another exception in its own branch delay slot.
+    require(bus.write32(0x180U, 0x10000001U),
+            "write handler branch before nested delay-slot exception");
+    require(bus.write32(0x184U, 0x0000000CU),
+            "write nested SYSCALL in handler branch delay slot");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    require(machine.stepCpu(), "execute branch before first exception");
+    require(machine.stepCpu(), "take first SYSCALL exception in branch delay slot");
+    constexpr std::uint64_t expectedEpc = 0xFFFFFFFF80000000ULL;
+    constexpr std::uint64_t causeBd = 1ULL << 31U;
+    require(cpu.cp0().read(Cp0::kEpc) == expectedEpc &&
+                (cpu.cp0().read(Cp0::kCause) & causeBd) != 0U,
+            "first delay-slot exception records branch EPC and sets BD");
+
+    require(machine.stepCpu(), "execute handler branch with EXL already set");
+    require(machine.stepCpu(), "take nested SYSCALL in handler delay slot");
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 8U,
+            "nested delay-slot SYSCALL is recorded");
+    require(cpu.cp0().read(Cp0::kEpc) == expectedEpc,
+            "nested exception while EXL is set preserves the original EPC");
+    require((cpu.cp0().read(Cp0::kCause) & causeBd) != 0U,
+            "nested exception while EXL is set preserves the original BD bit");
+    require(cpu.cp0().exceptionLevel(),
+            "nested exception leaves EXL set");
+}
+
+
 void testCpuSyscallAndBreakpointExceptions() {
     const struct ExceptionCase {
         std::uint32_t instruction;
@@ -6861,6 +6901,7 @@ int main() {
     testCpuGeneralExceptionUsesBootVectorWhenBevIsSet();
     testCp0ExceptionWhileErrorLevelSetPreservesErrorEpc();
     testCp0TlbRefillVectorsRespectBevAndExceptionLevel();
+    testCpuNestedExceptionPreservesEpcAndBranchDelay();
     testCpuSyscallAndBreakpointExceptions();
     testCpuSyscallAndBreakpointInBranchDelaySlot();
     testCpuSpecialTrapInstructions();
