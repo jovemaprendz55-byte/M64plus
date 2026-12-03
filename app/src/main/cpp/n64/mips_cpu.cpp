@@ -198,6 +198,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     hi_ = 0;
     lo_ = 0;
     reservationValid_ = false;
+    pendingNmi_ = false;
     reservationAddress_ = 0;
     reservationWriteEpoch_ = 0;
     pendingBranch_ = false;
@@ -306,6 +307,7 @@ bool MipsCpu::readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) co
     output = firstFaultTlbEntries_[index];
     return true;
 }
+void MipsCpu::requestNmi() noexcept { pendingNmi_ = true; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
 void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
@@ -641,6 +643,16 @@ bool MipsCpu::stepMemory(Memory& memory) {
         cp0_.tick();
         return true;
     };
+    // NMI is accepted at an instruction boundary even while EXL/ERL/IE mask normal IRQs.
+    if (!inDelaySlot && pendingNmi_) {
+        pendingNmi_ = false;
+        reservationValid_ = false;
+        pendingBranch_ = false;
+        pendingBranchTarget_ = 0;
+        pc_ = cp0_.raiseNmi(pc_);
+        cp0_.tick();
+        return true;
+    }
     // MIPS accepts an interrupt only between instructions, never in a branch delay slot.
     if (!inDelaySlot && cp0_.interruptRequested())
         return takeException(ExceptionCode::Interrupt);
