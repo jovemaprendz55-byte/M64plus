@@ -4287,6 +4287,10 @@ void testCpuCop1SingleAndDoubleArithmetic() {
                   << cpu.fpr(1U) << " FPR2=0x" << cpu.fpr(2U)
                   << " FPR4=0x" << cpu.fpr(4U)
                   << " DMFC1=0x" << cpu.reg(11U)
+                  << " Status=0x" << cpu.cp0().read(m64plus::n64::Cp0::kStatus)
+                  << " Exception=" << cpu.hasLastException()
+                  << " ExceptionCode=" << static_cast<unsigned>(cpu.lastExceptionCode())
+                  << " ExceptionInstruction=0x" << cpu.lastExceptionInstruction()
                   << " PC=0x" << cpu.pc() << '\n';
     }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
