@@ -1503,6 +1503,25 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         }
                         const bool overflow = std::isinf(value) &&
                             !(fpFunction == 0x03U && right == 0.0F);
+                        if (overflow &&
+                            (fpFunction == 0x00U || fpFunction == 0x01U)) {
+                            // Directed rounding must not always keep the host's
+                            // nearest-mode infinity on overflow. Toward zero,
+                            // or toward the finite side of the number line,
+                            // returns the largest finite single while retaining
+                            // the Overflow and Inexact flags.
+                            const unsigned roundingMode = fcr31_ & 0x03U;
+                            const bool positive = exact > 0.0;
+                            const bool roundToFinite =
+                                roundingMode == 1U ||
+                                (positive && roundingMode == 3U) ||
+                                (!positive && roundingMode == 2U);
+                            if (roundToFinite) {
+                                value = std::copysign(
+                                    std::numeric_limits<float>::max(),
+                                    positive ? 1.0F : -1.0F);
+                            }
+                        }
                         const double residual = exact - static_cast<double>(value);
                         const bool inexact = overflow || residual != 0.0;
                         if (!overflow && (fpFunction == 0x00U || fpFunction == 0x01U)) {
