@@ -7962,6 +7962,15 @@ void testTlbEntriesRemainModeIndependentAcrossAddressWidths() {
                               physical, false) == TlbResult::Success &&
                 physical == 0x00320088U,
             "64-bit-installed xuseg entry remains valid in canonical 32-bit mode");
+
+    // A 64-bit mapping with nonzero VA[39:32] must not alias a 32-bit
+    // address that happens to have the same low 32 bits.
+    constexpr std::uint64_t highXusegPair = 0x0000000100400000ULL;
+    require(tlb.writeEntry(3U, highXusegPair, asid, 0x420U, 0x421U,
+                           true, true, true, true, false, 0U, true),
+            "install high 64-bit xuseg mapping");
+    require(tlb.probe(0x00400000ULL, asid, false) == -1,
+            "32-bit translation does not alias a high 64-bit VPN2 through low 32 bits");
 }
 
 
