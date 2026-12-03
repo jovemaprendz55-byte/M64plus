@@ -574,10 +574,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
         lastExceptionPhysicalAddress_ = instructionAddress;
         lastExceptionInstruction_ = currentInstruction;
         lastExceptionCode_ = static_cast<std::uint8_t>(code);
+        const bool extendedTlbRefill = tlbRefill && cp0_.supports64BitMode();
         pc_ = cp0_.raiseException(code, pc_, inDelaySlot, badAddress, tlbRefill,
-                                   coprocessorNumber);
+                                   extendedTlbRefill, coprocessorNumber);
         capturingTlbRefillHandler_ = tlbRefill &&
-            (pc_ == 0xFFFFFFFF80000000ULL || pc_ == 0xFFFFFFFFBFC00200ULL);
+            (pc_ == 0xFFFFFFFF80000000ULL || pc_ == 0xFFFFFFFF80000080ULL ||
+             pc_ == 0xFFFFFFFFBFC00200ULL || pc_ == 0xFFFFFFFFBFC00280ULL);
         // Preserve CP0 state at the fault boundary. The guest handler may later
         // modify Cause/EPC/Status and return with ERET; diagnostics must not mix
         // those live values with the older exception PC and instruction.
