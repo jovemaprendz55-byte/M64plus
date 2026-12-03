@@ -5673,11 +5673,12 @@ void testCpuNmiBypassesInterruptMaskAndUsesErrorEpc() {
     constexpr std::uint64_t savedEpc = 0xFFFFFFFF80005678ULL;
     constexpr std::uint64_t softwarePending = 1ULL << 8U;
     constexpr std::uint64_t statusBeforeNmi =
-        Cp0::kStatusIe | Cp0::kStatusExl | (1ULL << 21U);
+        Cp0::kStatusIe | Cp0::kStatusExl;
 
     cpu.reset(restartPc);
     require(cpu.setCp0Register(Cp0::kStatus, statusBeforeNmi),
-            "seed EXL, IE and TLB shutdown before NMI");
+            "seed EXL and IE before NMI");
+    cpu.cp0().setTlbShutdown();
     require(cpu.setCp0Register(Cp0::kEpc, savedEpc),
             "seed ordinary EPC before NMI");
     require(cpu.setCp0Register(Cp0::kCause, softwarePending),
