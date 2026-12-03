@@ -5150,6 +5150,45 @@ void testCpuCop0TlbInstructionsWriteProbeAndReadEntry() {
 }
 
 
+void testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    const std::uint32_t program[] = {
+        0x42000002U, // TLBWI entry 2
+        0x42000002U, // TLBWI entry 3
+        0x42000008U  // TLBP: duplicate match must set Status.TS
+    };
+    for (std::uint32_t i = 0; i < 3U; ++i)
+        require(bus.write32(i * 4U, program[i]),
+                "write duplicate-match TLB probe program");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    constexpr std::uint64_t entryHi = 0x00400012ULL;
+    constexpr std::uint64_t entryLo0 = (0x123ULL << 6U) | 7ULL;
+    constexpr std::uint64_t entryLo1 = (0x124ULL << 6U) | 7ULL;
+    require(cpu.setCp0Register(Cp0::kIndex, 2U),
+            "select first duplicate TLB entry");
+    require(cpu.setCp0Register(Cp0::kEntryHi, entryHi),
+            "set duplicate TLB virtual tag");
+    require(cpu.setCp0Register(Cp0::kEntryLo0, entryLo0),
+            "set duplicate TLB even page");
+    require(cpu.setCp0Register(Cp0::kEntryLo1, entryLo1),
+            "set duplicate TLB odd page");
+    require(machine.stepCpu(), "execute first duplicate TLBWI");
+
+    require(cpu.setCp0Register(Cp0::kIndex, 3U),
+            "select second duplicate TLB entry");
+    require(machine.stepCpu(), "execute second duplicate TLBWI");
+    require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) == 0U,
+            "installing duplicate tags alone does not set TLB shutdown");
+
+    require(machine.stepCpu(), "execute TLBP against duplicate tags");
+    require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) != 0U,
+            "TLBP detects multiple matching entries and sets hardware Status.TS");
+}
+
 void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -7761,6 +7800,7 @@ int main() {
     testCpuNestedTlbExceptionUpdatesFaultAddressRegisters();
     testCpuXContextWritesOnlyPteBaseField();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
+    testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag();
     testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask();
     testCpuCop0TlbWriteRandomHonorsWiredBoundary();
     testMachineRdpRunnerHonorsCommandBudget();
