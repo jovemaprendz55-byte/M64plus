@@ -137,6 +137,17 @@ void testCp0TlbRefillVectorsRespectBevAndExceptionLevel() {
             "nested TLB modification updates BadVAddr and the exception code");
 }
 
+void testCp0EntryHiPreservesCompleteVpn2Field() {
+    using m64plus::n64::Cp0;
+    Cp0 cp0;
+    constexpr std::uint64_t input = 0xC00000123456FFFFULL;
+    constexpr std::uint64_t expected = 0xC00000123456E0FFULL;
+    require(cp0.write(Cp0::kEntryHi, input),
+            "write EntryHi with region, all VPN2 bits, reserved bits and ASID");
+    require(cp0.read(Cp0::kEntryHi) == expected,
+            "EntryHi preserves VPN2 bits 16:13 while clearing reserved bits 12:8");
+}
+
 void testCp0ConfigLocksEarlyFieldsAfterFirstStore() {
     using m64plus::n64::Cp0;
     Cp0 cp0;
@@ -7642,6 +7653,7 @@ void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
 
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
+    testCp0EntryHiPreservesCompleteVpn2Field();
     testCp0ConfigLocksEarlyFieldsAfterFirstStore();
     testCp0WatchLoReadWriteMatchingAndExlDeferral();
     testCp0EffectivePrivilegeControls64BitMode();
