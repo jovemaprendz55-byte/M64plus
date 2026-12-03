@@ -328,3 +328,11 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Referência: NEC VR4300 User's Manual, tabela de segmentos do Kernel de 64 bits, que separa XKUSEG mapeado por TLB dos segmentos CKSEG0/CKSEG1 sem mapeamento direto: https://hack64.net/docs/VR43XX.pdf#page=138.
 - Commit de implementação: `18514f9b946da46acb370c750ddd6ef4749bd7e6`.
 - Validação pendente: compilação Android e revisão estática complementar; nenhum resultado de build foi presumido.
+
+
+## Saída de colisão da TLB inicializada em todos os caminhos (2026-12-03)
+
+- `Tlb::probe()` e `Tlb::translate()` agora zeram `multipleMatches` na entrada, antes de qualquer retorno antecipado.
+- Antes, um endereço 64-bit estruturalmente inválido, uma tradução direta KSEG ou uma tradução direta xkphys podia retornar sem atualizar esse parâmetro opcional, deixando um valor antigo do chamador aparentar uma colisão TLB.
+- Commit: `7ee48e85bbfcadccaf670f6891d0d86afd59894e`.
+- Validação pendente: compilação; nenhuma execução de teste foi presumida.
