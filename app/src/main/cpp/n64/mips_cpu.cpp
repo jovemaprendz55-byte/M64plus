@@ -69,7 +69,7 @@ bool isExactProduct(double left, double right, double target) noexcept {
         return exponent == 0 ? -1074 : exponent - 1023 - 52;
     };
 
-    using WideUnsigned = unsigned __int128;
+    __extension__ typedef unsigned __int128 WideUnsigned;
     WideUnsigned product = static_cast<WideUnsigned>(significand(leftBits)) *
                            significand(rightBits);
     std::uint64_t targetSignificand = significand(targetBits);
