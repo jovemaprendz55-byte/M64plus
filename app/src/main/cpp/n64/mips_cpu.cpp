@@ -1975,8 +1975,21 @@ bool MipsCpu::stepMemory(Memory& memory) {
     // translation even though this HLE core has no separately modeled cache.
     case 0x2F: {
         const std::uint64_t effective = a + signExtend16(immediate);
-        if (rt != 0x00U && rt != 0x01U && rt != 0x08U && rt != 0x10U && rt != 0x19U)
+        // R4300 cache-op encodings: index invalidate/writeback, tag
+        // load/store, hit invalidate/writeback, and instruction-cache fill.
+        // Cache state is not separately modeled, so valid operations are
+        // architectural no-ops over this coherent HLE memory system.
+        switch (rt) {
+        case 0x00U: case 0x01U: // Index invalidate I / index writeback-invalidate D
+        case 0x04U: case 0x05U: // Index load tag I / D
+        case 0x08U: case 0x09U: // Index store tag I / D
+        case 0x10U: case 0x11U: // Hit invalidate I / D
+        case 0x14U: case 0x15U: // Hit writeback-invalidate D / hit writeback D
+        case 0x18U: case 0x19U: // Instruction-cache fill / secondary-cache operation
+            break;
+        default:
             return takeException(ExceptionCode::ReservedInstruction);
+        }
         // VR4300 requires CU0 in User/Supervisor mode for CACHE.
         if (!cp0_.kernelMode() &&
             (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu0) == 0U)
