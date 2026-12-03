@@ -137,6 +137,21 @@ void testCp0TlbRefillVectorsRespectBevAndExceptionLevel() {
             "nested TLB modification updates BadVAddr and the exception code");
 }
 
+
+void testCp0TlbExceptionEntryHiPreservesVpn2Bits16To13() {
+    using m64plus::n64::Cp0;
+    using m64plus::n64::ExceptionCode;
+    Cp0 cp0;
+    constexpr std::uint64_t badAddress = 0x000000007F0B37C0ULL;
+    constexpr std::uint64_t initialAsid = 0x5AULL;
+    require(cp0.write(Cp0::kEntryHi, initialAsid),
+            "seed ASID before TLB exception updates EntryHi");
+    cp0.raiseException(ExceptionCode::TlbLoad, 0xFFFFFFFF80000000ULL,
+                       false, badAddress, true);
+    require(cp0.read(Cp0::kEntryHi) == 0x000000007F0B205AULL,
+            "TLB exception preserves complete VPN2 including bits 16:13 and ASID");
+}
+
 void testCp0EntryHiPreservesCompleteVpn2Field() {
     using m64plus::n64::Cp0;
     Cp0 cp0;
@@ -5053,7 +5068,7 @@ void testCpuNestedTlbExceptionUpdatesFaultAddressRegisters() {
     require(cp0.read(m64plus::n64::Cp0::kXContext) == expectedXContext,
             "nested TLB exception updates XContext despite EXL already being set");
     require(cp0.read(m64plus::n64::Cp0::kEntryHi) ==
-                ((badAddress & 0xC00000FFFFFE0000ULL) | initialAsid),
+                ((badAddress & 0xC00000FFFFFFE000ULL) | initialAsid),
             "nested TLB exception updates EntryHi and preserves ASID");
     require(cp0.read(m64plus::n64::Cp0::kBadVAddr) == badAddress,
             "nested TLB exception updates BadVAddr");
@@ -7735,6 +7750,7 @@ void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
+    testCp0TlbExceptionEntryHiPreservesVpn2Bits16To13();
     testCp0ConfigLocksEarlyFieldsAfterFirstStore();
     testCp0WatchLoReadWriteMatchingAndExlDeferral();
     testCp0EffectivePrivilegeControls64BitMode();
