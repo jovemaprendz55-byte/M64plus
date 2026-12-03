@@ -3742,6 +3742,15 @@ void testCpuCop1SingleArithmeticDirectedRounding() {
     runCase(0x3F800000U, 0x33000000U, 1U, 2U,
             0x3F800000U, 0x00001006U,
             "SUB.S rounds negative residual toward positive infinity");
+    runCase(0x3F800001U, 0x3F800001U, 2U, 2U,
+            0x3F800003U, 0x00001006U,
+            "MUL.S rounds a positive inexact product toward positive infinity");
+    runCase(0x3F800000U, 0x40400000U, 3U, 1U,
+            0x3EAAAAAAU, 0x00001005U,
+            "DIV.S rounds a positive inexact quotient toward zero");
+    runCase(0x3F800000U, 0x40400000U, 3U, 2U,
+            0x3EAAAAABU, 0x00001006U,
+            "DIV.S rounds a positive inexact quotient toward positive infinity");
     runCase(0x7F7FFFFFU, 0x7F7FFFFFU, 0U, 1U,
             0x7F7FFFFFU, 0x00005015U,
             "ADD.S positive overflow rounds to largest finite toward zero");
