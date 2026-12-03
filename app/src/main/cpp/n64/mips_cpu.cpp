@@ -1186,9 +1186,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
             if (longFormatOperation && !cp0_.kernelMode() &&
                 !cp0_.supports64BitMode())
                 return takeException(ExceptionCode::ReservedInstruction);
-            // Cause describes only the current COP1 operation; sticky Flags
-            // are intentionally retained until software clears them via CTC1.
-            fcr31_ &= ~(0x3FU << 12U);
+            // Cause describes the current COP1 operation. VR4300 MOV.fmt is
+            // a pure bit-preserving transfer and leaves Cause/Flag unchanged.
+            // Sticky Flags are otherwise retained until software clears them via CTC1.
+            if (fpFunction != 0x06U)
+                fcr31_ &= ~(0x3FU << 12U);
             if (isLong && (fpFunction == 0x20U || fpFunction == 0x21U)) {
                 // CVT.S.L / CVT.D.L: signed 64-bit integer in the source FPR.
                 const std::int64_t source = readLong(fs);
