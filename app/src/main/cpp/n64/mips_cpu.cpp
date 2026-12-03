@@ -646,6 +646,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
         cp0_.tick();
         return true;
     };
+    // VR4300 TLB shutdown is terminal: only a hardware reset restores translation.
+    if ((cp0_.read(Cp0::kStatus) & (1ULL << 21U)) != 0ULL) return false;
     // NMI is accepted at an instruction boundary even while EXL/ERL/IE mask normal IRQs.
     if (!inDelaySlot && pendingNmi_) {
         pendingNmi_ = false;
@@ -673,7 +675,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
         bool multipleTlbMatches = false;
         const auto result = tlb_.translate(pc_, faultTlbAsid, false, translated,
                                            cp0_.supports64BitMode(), &multipleTlbMatches);
-        if (multipleTlbMatches) cp0_.setTlbShutdown();
+        if (multipleTlbMatches) {
+            cp0_.setTlbShutdown();
+            return false;
+        }
         faultTlbResult = static_cast<std::uint8_t>(result);
         if (result == TlbResult::Miss)
             return takeException(ExceptionCode::TlbLoad, pc_, true);
@@ -2138,7 +2143,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 effective, static_cast<std::uint8_t>(
                     cp0_.read(Cp0::kEntryHi) & 0xFFU), false, physicalAddress,
                 cp0_.supports64BitMode(), &multipleTlbMatches);
-            if (multipleTlbMatches) cp0_.setTlbShutdown();
+            if (multipleTlbMatches) {
+                cp0_.setTlbShutdown();
+                return false;
+            }
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2182,7 +2190,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated,
                 cp0_.supports64BitMode(), &multipleTlbMatches);
-            if (multipleTlbMatches) cp0_.setTlbShutdown();
+            if (multipleTlbMatches) {
+                cp0_.setTlbShutdown();
+                return false;
+            }
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2309,7 +2320,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), true, translated,
                 cp0_.supports64BitMode(), &multipleTlbMatches);
-            if (multipleTlbMatches) cp0_.setTlbShutdown();
+            if (multipleTlbMatches) {
+                cp0_.setTlbShutdown();
+                return false;
+            }
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbStore, effective, true);
             if (translation == TlbResult::Invalid)
