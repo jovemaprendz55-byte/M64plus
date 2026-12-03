@@ -20,6 +20,9 @@ public:
     N64Machine();
 
     void reset() noexcept;
+    // Deliver a system-level NMI edge to the VR4300 CPU. The request is
+    // latched by the CPU and accepted at its next architectural boundary.
+    void requestNmi() noexcept;
     // Start a cartridge through a documented CIC-6102/NTSC-style HLE boot profile.
     bool bootCartridgeHle() noexcept;
     bool stepCpu() noexcept;
