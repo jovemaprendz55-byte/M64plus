@@ -2122,6 +2122,36 @@ void testCpuUnalignedDoublewordMemoryOperations() {
     }
 }
 
+void testCpuUnalignedMergeOperationsRespectTlbFaults() {
+    struct Case {
+        std::uint32_t instruction;
+        std::uint8_t expectedException;
+        const char* name;
+    };
+    constexpr Case cases[] = {
+        {0x68090001U, 2U, "LDL"},
+        {0x6C090001U, 2U, "LDR"},
+        {0xB0090001U, 3U, "SDL"},
+        {0xB4090001U, 3U, "SDR"}
+    };
+    for (const Case& test : cases) {
+        N64Machine machine;
+        require(machine.bus().write32(0x1000U, test.instruction),
+                "write unaligned merge operation for TLB fault test");
+        auto& cpu = machine.cpu();
+        cpu.reset(0xFFFFFFFF80001000ULL);
+        cpu.setRegister(8U, 0x00400000U);
+        cpu.setRegister(9U, 0xA1A2A3A4A5A6A7A8ULL);
+        cpu.setTlbEnabled(true);
+        require(machine.stepCpu(), "execute unaligned merge operation through unmapped TLB page");
+        require(cpu.hasLastException() &&
+                    cpu.lastExceptionCode() == test.expectedException,
+                test.name);
+        require(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400001U,
+                "unaligned merge TLB fault records the original effective virtual address");
+    }
+}
+
 void testCpuUnalignedDoublewordMemoryBoundaryFaults() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -6938,6 +6968,7 @@ int main() {
     testCpuSignedArithmeticAndImmediateComparisons();
     testCpuUnalignedWordMemoryOperations();
     testCpuUnalignedDoublewordMemoryOperations();
+    testCpuUnalignedMergeOperationsRespectTlbFaults();
     testCpuUnalignedDoublewordMemoryBoundaryFaults();
     testCpuRunnerHonorsInstructionBudgetAndStopsAtBudget();
     testCpuRunnerExecutesExceptionVectorAndPreservesSnapshot();
