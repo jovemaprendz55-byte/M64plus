@@ -51,6 +51,17 @@ bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
                      std::uint32_t oddPfn, bool evenValid, bool oddValid,
                      bool evenDirty, bool oddDirty, bool global,
                      std::uint32_t pageMask, bool address64Bit) noexcept {
+    return writeEntryWithGlobalBits(index, entryHi, asid, evenPfn, oddPfn,
+        evenValid, oddValid, evenDirty, oddDirty, global, global,
+        pageMask, address64Bit);
+}
+
+bool Tlb::writeEntryWithGlobalBits(std::size_t index, std::uint64_t entryHi,
+                     std::uint8_t asid, std::uint32_t evenPfn,
+                     std::uint32_t oddPfn, bool evenValid, bool oddValid,
+                     bool evenDirty, bool oddDirty, bool evenGlobal,
+                     bool oddGlobal, std::uint32_t pageMask,
+                     bool address64Bit) noexcept {
     if (index >= entries_.size() || !supportedPageMask(pageMask))
         return false;
 
@@ -71,7 +82,8 @@ bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
     entry.valid[1] = oddValid;
     entry.dirty[0] = evenDirty;
     entry.dirty[1] = oddDirty;
-    entry.global = global;
+    entry.global[0] = evenGlobal;
+    entry.global[1] = oddGlobal;
     entry.occupied = true;
     entries_[index] = entry;
     return true;
@@ -90,7 +102,9 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
     output.oddValid = entry.valid[1];
     output.evenDirty = entry.dirty[0];
     output.oddDirty = entry.dirty[1];
-    output.global = entry.global;
+    output.evenGlobal = entry.global[0];
+    output.oddGlobal = entry.global[1];
+    output.global = entry.global[0] && entry.global[1];
     return true;
 }
 
@@ -110,7 +124,7 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
         const Entry& entry = entries_[i];
         const std::uint32_t pairMask = pairAddressMask(entry.pageMask);
         if (!entry.occupied ||
-            (!entry.global && entry.asid != asid))
+            (!(entry.global[0] && entry.global[1]) && entry.asid != asid))
             continue;
 
         bool matches = false;
