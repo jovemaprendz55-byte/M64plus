@@ -1900,7 +1900,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 doExceptionReturn = true;
             } else if (function == 0x08) { // TLBP
                 const int found = tlb_.probe(cp0_.read(Cp0::kEntryHi),
-                    static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU));
+                    static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU),
+                    cp0_.supports64BitMode());
                 cp0_.write(Cp0::kIndex, found < 0 ? 0x80000000ULL : static_cast<std::uint64_t>(found));
                 recordTlbOperation(1U, found < 0 ? 0xFFFFFFFFULL : static_cast<std::uint64_t>(found));
             } else if (function == 0x01) { // TLBR
@@ -1930,7 +1931,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     static_cast<std::uint32_t>((oddLo >> 6U) & 0xFFFFFU),
                     (evenLo & 2ULL) != 0, (oddLo & 2ULL) != 0,
                     (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global,
-                    static_cast<std::uint32_t>(cp0_.read(Cp0::kPageMask)),\n                    cp0_.supports64BitMode()))
+                    static_cast<std::uint32_t>(cp0_.read(Cp0::kPageMask)),
+                    cp0_.supports64BitMode()))
                     return takeException(ExceptionCode::ReservedInstruction);
                 recordTlbOperation(function == 0x02 ? 3U : 4U, index);
             } else return takeException(ExceptionCode::ReservedInstruction);
@@ -2027,7 +2029,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
             std::uint32_t physicalAddress = 0;
             const auto translation = tlb_.translate(
                 effective, static_cast<std::uint8_t>(
-                    cp0_.read(Cp0::kEntryHi) & 0xFFU), false, physicalAddress,\n                cp0_.supports64BitMode());
+                    cp0_.read(Cp0::kEntryHi) & 0xFFU), false, physicalAddress,
+                cp0_.supports64BitMode());
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2076,7 +2079,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
             std::uint32_t translated = 0;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
-                cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated,\n                cp0_.supports64BitMode());
+                cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated,
+                cp0_.supports64BitMode());
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbLoad, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2200,7 +2204,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
             std::uint32_t translated = 0;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
-                cp0_.read(Cp0::kEntryHi) & 0xFFU), true, translated,\n                cp0_.supports64BitMode());
+                cp0_.read(Cp0::kEntryHi) & 0xFFU), true, translated,
+                cp0_.supports64BitMode());
             if (translation == TlbResult::Miss)
                 return takeException(ExceptionCode::TlbStore, effective, true);
             if (translation == TlbResult::Invalid)
@@ -2325,10 +2330,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
         snapshot.entryHi = cp0_.read(Cp0::kEntryHi);
         snapshot.index = cp0_.read(Cp0::kIndex);
         snapshot.asid = static_cast<std::uint8_t>(snapshot.entryHi & 0xFFU);
-        snapshot.tlbProbeIndex = tlb_.probe(returnTarget, snapshot.asid,\n            cp0_.supports64BitMode());
+        snapshot.tlbProbeIndex = tlb_.probe(returnTarget, snapshot.asid,
+            cp0_.supports64BitMode());
         snapshot.physicalAddress = 0;
         snapshot.tlbResult = static_cast<std::uint8_t>(
-            tlb_.translate(returnTarget, snapshot.asid, false, snapshot.physicalAddress,\n                cp0_.supports64BitMode()));
+            tlb_.translate(returnTarget, snapshot.asid, false, snapshot.physicalAddress,
+                cp0_.supports64BitMode()));
         exceptionReturnHistory_[exceptionReturnHistoryNext_] = snapshot;
         exceptionReturnHistoryNext_ = (exceptionReturnHistoryNext_ + 1U) %
                                       kExceptionReturnHistoryCount;
