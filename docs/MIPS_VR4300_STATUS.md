@@ -38,3 +38,9 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - Corrected CP0 XContext fault-field extraction: BadVPN2 is derived from the virtual address bits [39:13] into XContext[30:4], and region R from VA[32:31] into XContext[32:31]. The PTEBase field remains preserved.
 - Commit: `aeff1fdfe1da0b314bced5d2e04df63eb193f124`.
 - No tests or builds were run, as requested.
+
+## Latest CP0 register-access correction
+
+- Software writes to CP0 BadVAddr are now rejected; the register remains updated by address/TLB exception handling. EPC and ErrorEPC remain writable.
+- Commit: `73f1099fa6ca3d7d0fbdf76d66a0e00f632fcd4f`.
+- No tests or builds were run.
