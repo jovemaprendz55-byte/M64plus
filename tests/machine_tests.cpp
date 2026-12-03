@@ -4046,6 +4046,40 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
     runDirectedCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
                     1U, 0U, 0x0000000000000000ULL, 0x00000000U,
                     "SUB.D exact cancellation produces positive zero in nearest mode");
+
+    const auto runSqrtDirected = [&](unsigned roundingMode,
+                                     std::uint64_t expectedBits,
+                                     const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for directed SQRT.D test");
+        cpu.setRegister(8U, 0x4000000000000000ULL);
+        cpu.setRegister(10U, roundingMode);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load SQRT.D radicand");
+        require(bus.write32(4U, transfer(6U, 10U, 31U)),
+                "set SQRT.D rounding mode");
+        require(bus.write32(8U, arithmetic(0U, 1U, 3U, 0x04U)),
+                "encode SQRT.D with reserved ft zero");
+        require(bus.write32(12U, transfer(1U, 11U, 3U)),
+                "read SQRT.D result");
+        require(bus.write32(16U, cfc1Fcr31),
+                "read SQRT.D FCR31 flags");
+        require(machine.runCpuInstructions(5U) == 5U,
+                "execute directed SQRT.D and inspect result");
+        require(!cpu.hasLastException() && cpu.reg(11U) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == 0x00001004U,
+                description);
+    };
+    runSqrtDirected(2U, 0x3FF6A09E667F3BCDU,
+                    "SQRT.D toward positive infinity keeps the upper rounded sqrt(2)");
+    runSqrtDirected(3U, 0x3FF6A09E667F3BCCULL,
+                    "SQRT.D toward negative infinity steps below the upper rounded sqrt(2)");
 }
 
 
