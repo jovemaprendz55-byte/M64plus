@@ -36,14 +36,17 @@ public:
                     bool evenDirty, bool oddDirty, bool global,
                     std::uint32_t pageMask = 0, bool address64Bit = false) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
-    int probe(std::uint64_t virtualAddress, std::uint8_t asid,\n              bool address64Bit = false) const noexcept;
+    int probe(std::uint64_t virtualAddress, std::uint8_t asid,
+              bool address64Bit = false) const noexcept;
     TlbResult translate(std::uint64_t virtualAddress, std::uint8_t asid,
-                        bool store, std::uint32_t& physicalAddress,\n                        bool address64Bit = false) const noexcept;
+                        bool store, std::uint32_t& physicalAddress,
+                        bool address64Bit = false) const noexcept;
     std::size_t size() const noexcept;
 
 private:
     struct Entry {
-        std::uint64_t vpn2 = 0;\n        bool address64Bit = false;
+        std::uint64_t vpn2 = 0;
+        bool address64Bit = false;
         std::uint32_t pageMask = 0;
         std::uint8_t asid = 0;
         std::uint32_t pfn[2]{};
