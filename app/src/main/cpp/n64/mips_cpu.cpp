@@ -1050,7 +1050,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
             const unsigned fd = shift;
             const unsigned fpFunction = function;
             if ((!fr && ((isDouble && ((fs & 1U) != 0U ||
-                                         (fpFunction <= 0x07U && (ft & 1U) != 0U))) ||
+                                         ((fpFunction <= 0x07U ||
+                                           (fpFunction >= 0x30U && fpFunction <= 0x3FU)) &&
+                                          (ft & 1U) != 0U))) ||
                          (isLong && (fs & 1U) != 0U) ||
                          ((isWord || !isDouble) &&
                           (fpFunction == 0x21U || fpFunction == 0x25U) &&
