@@ -2226,10 +2226,10 @@ void testCpuUnalignedMergeOperationsRespectTlbFaults() {
         const char* name;
     };
     constexpr Case cases[] = {
-        {0x69090001U, 2U, "LDL"},
-        {0x6C090001U, 2U, "LDR"},
-        {0xB0090001U, 3U, "SDL"},
-        {0xB4090001U, 3U, "SDR"}
+        {0x69090001U, 2U, "LDL"}, // base=$t0, target=$t1
+        {0x6D090001U, 2U, "LDR"}, // base=$t0, target=$t1
+        {0xB1090001U, 3U, "SDL"}, // base=$t0, source=$t1
+        {0xB5090001U, 3U, "SDR"}  // base=$t0, source=$t1
     };
     for (const Case& test : cases) {
         N64Machine machine;
@@ -2244,8 +2244,6 @@ void testCpuUnalignedMergeOperationsRespectTlbFaults() {
         require(cpu.hasLastException() &&
                     cpu.lastExceptionCode() == test.expectedException,
                 test.name);
-        std::cerr << "TLB merge " << test.name << " BadVAddr=0x" << std::hex
-                  << cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) << std::dec << "\\n";
         require(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400001U,
                 "unaligned merge TLB fault records the original effective virtual address");
     }
