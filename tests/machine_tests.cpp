@@ -7877,6 +7877,49 @@ void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
             "64-bit TLB does not alias adjacent VPN2 values");
 }
 
+
+void testTlb64BitXkphysAndMappedAddressValidation() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0xDEADBEEFU;
+
+    // xkphys (region 10) is direct-mapped; CCA bits [61:59] are allowed,
+    // while reserved address bits [58:32] must remain zero.
+    constexpr std::uint64_t xkphysUncached = 0x8000000000001234ULL;
+    constexpr std::uint64_t xkphysCached = 0x9800000000005678ULL;
+    constexpr std::uint64_t xkphysReserved = 0x8000000100009ABCULL;
+    require(tlb.translate(xkphysUncached, 0U, false, physical, true) ==
+                TlbResult::Success && physical == 0x00001234U,
+            "xkphys translates its low 32-bit physical address directly");
+    require(tlb.translate(xkphysCached, 0U, false, physical, true) ==
+                TlbResult::Success && physical == 0x00005678U,
+            "xkphys accepts cache-attribute bits without treating them as physical address");
+    physical = 0xDEADBEEFU;
+    require(tlb.translate(xkphysReserved, 0U, false, physical, true) ==
+                TlbResult::Miss && physical == 0xDEADBEEFU,
+            "xkphys rejects nonzero reserved address bits without modifying output");
+
+    constexpr std::uint64_t xkphysBadAttributeRegion = 0xA000000000001234ULL;
+    require(tlb.probe(xkphysBadAttributeRegion, 0U, true) == -1,
+            "xkphys region is excluded from TLB probe lookup");
+
+    // Region 01 has a zero-filled upper segment field. A noncanonical
+    // upper field must not alias an otherwise matching VPN2.
+    constexpr std::uint64_t xsseg = 0x4000001234560000ULL;
+    require(tlb.writeEntry(0U, xsseg, 0x2AU, 0x100U, 0x101U,
+                           true, true, true, true, false, 0U, true),
+            "install canonical 64-bit xsseg entry");
+    require(tlb.probe(xsseg + 0x100U, 0x2AU, true) == 0,
+            "canonical xsseg address matches its TLB entry");
+    constexpr std::uint64_t noncanonicalXsseg = 0x4000011234560100ULL;
+    require(tlb.probe(noncanonicalXsseg, 0x2AU, true) == -1 &&
+                tlb.translate(noncanonicalXsseg, 0x2AU, false, physical, true) ==
+                    TlbResult::Miss,
+            "noncanonical xsseg upper bits are rejected instead of aliasing VPN2");
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
@@ -7906,6 +7949,7 @@ int main() {
     testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
     testTlb64BitRegionBitsRemainDistinctAcrossMappedSegments();
     testTlb64BitVpn2RetainsBitsAbovePairedPageOffset();
+    testTlb64BitXkphysAndMappedAddressValidation();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
