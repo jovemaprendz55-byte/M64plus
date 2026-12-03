@@ -1041,17 +1041,24 @@ bool MipsCpu::stepMemory(Memory& memory) {
             branchTarget = take ? branchRelative() : sequentialPc + 4U;
             annulDelaySlot = likely && !take;
             scheduleBranch = !annulDelaySlot;
-        } else if (rs == 0x10U || rs == 0x11U || rs == 0x14U) { // S/D/W arithmetic and conversions.
+        } else if (rs == 0x10U || rs == 0x11U || rs == 0x14U ||
+                   rs == 0x15U) { // S/D/W/L arithmetic and conversions.
             const bool isWord = rs == 0x14U;
+            const bool isLong = rs == 0x15U;
             const bool isDouble = rs == 0x11U;
             const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
             const unsigned ft = rt;
             const unsigned fs = rd;
             const unsigned fd = shift;
             const unsigned fpFunction = function;
-            if ((isDouble && !fr && ((fs & 1U) != 0U || (ft & 1U) != 0U ||
-                                     (fd & 1U) != 0U)) ||
-                ((isWord || !isDouble) && fpFunction == 0x21U && !fr && (fd & 1U) != 0U))
+            if ((!fr && ((isDouble && ((fs & 1U) != 0U ||
+                                         (fpFunction <= 0x07U && (ft & 1U) != 0U))) ||
+                         (isLong && (fs & 1U) != 0U) ||
+                         ((isWord || !isDouble) &&
+                          (fpFunction == 0x21U || fpFunction == 0x25U) &&
+                          (fd & 1U) != 0U) ||
+                         ((fpFunction >= 0x08U && fpFunction <= 0x0BU) &&
+                          (fd & 1U) != 0U))))
                 return takeException(ExceptionCode::ReservedInstruction);
             const auto readSingle = [&](unsigned index) {
                 std::uint32_t bits = static_cast<std::uint32_t>(fpr_[index]);
@@ -1083,6 +1090,24 @@ bool MipsCpu::stepMemory(Memory& memory) {
                             static_cast<std::uint32_t>(fpr_[index])) << 32U) |
                        static_cast<std::uint32_t>(fpr_[index + 1U]);
             };
+            const auto readLong = [&](unsigned index) -> std::int64_t {
+                const std::uint64_t bits = fr ? fpr_[index] :
+                    (static_cast<std::uint64_t>(
+                         static_cast<std::uint32_t>(fpr_[index])) << 32U) |
+                    static_cast<std::uint32_t>(fpr_[index + 1U]);
+                return static_cast<std::int64_t>(bits);
+            };
+            const auto writeLong = [&](unsigned index, std::int64_t value) {
+                const std::uint64_t bits = static_cast<std::uint64_t>(value);
+                if (fr) {
+                    fpr_[index] = bits;
+                } else {
+                    fpr_[index] = (fpr_[index] & 0xFFFFFFFF00000000ULL) |
+                                  static_cast<std::uint32_t>(bits >> 32U);
+                    fpr_[index + 1U] = (fpr_[index + 1U] & 0xFFFFFFFF00000000ULL) |
+                                       static_cast<std::uint32_t>(bits);
+                }
+            };
             const auto writeDouble = [&](unsigned index, double value) {
                 std::uint64_t bits = 0;
                 std::memcpy(&bits, &value, sizeof(bits));
@@ -1095,13 +1120,93 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                        static_cast<std::uint32_t>(bits);
                 }
             };
-            if (isWord && (ft != 0U ||
-                           (fpFunction != 0x20U && fpFunction != 0x21U)))
+            if ((isWord || isLong) &&
+                (ft != 0U ||
+                 (isWord && fpFunction != 0x20U && fpFunction != 0x21U) ||
+                 (isLong && fpFunction != 0x20U && fpFunction != 0x21U)))
                 return takeException(ExceptionCode::ReservedInstruction);
             // Cause describes only the current COP1 operation; sticky Flags
             // are intentionally retained until software clears them via CTC1.
             fcr31_ &= ~(0x3FU << 12U);
-            if (isWord && (fpFunction == 0x20U || fpFunction == 0x21U)) {
+            if (isLong && (fpFunction == 0x20U || fpFunction == 0x21U)) {
+                // CVT.S.L / CVT.D.L: signed 64-bit integer in the source FPR.
+                const std::int64_t source = readLong(fs);
+                if (fpFunction == 0x20U) {
+                    const float converted = static_cast<float>(source);
+                    if (static_cast<long double>(converted) !=
+                        static_cast<long double>(source)) {
+                        fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((fcr31_ & (1U << 7U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    writeSingle(fd, converted);
+                } else {
+                    const double converted = static_cast<double>(source);
+                    if (static_cast<long double>(converted) !=
+                        static_cast<long double>(source)) {
+                        fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((fcr31_ & (1U << 7U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    writeDouble(fd, converted);
+                }
+            } else if ((isDouble || !isLong) &&
+                       (fpFunction >= 0x08U && fpFunction <= 0x0BU)) {
+                // ROUND.L / TRUNC.L / CEIL.L / FLOOR.L convert S or D to signed 64-bit.
+                const double source = isDouble ? readDouble(fs) : readSingle(fs);
+                double rounded = source;
+                switch (fpFunction) {
+                case 0x08U: rounded = roundNearestEven(source); break;
+                case 0x09U: rounded = std::trunc(source); break;
+                case 0x0AU: rounded = std::ceil(source); break;
+                case 0x0BU: rounded = std::floor(source); break;
+                default: break;
+                }
+                const long double wide = static_cast<long double>(rounded);
+                const bool valid = std::isfinite(rounded) &&
+                    wide >= -9223372036854775808.0L &&
+                    wide < 9223372036854775808.0L;
+                if (!valid) {
+                    fcr31_ |= (1U << 16U) | (1U << 6U);
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                    writeLong(fd, static_cast<std::int64_t>(0x8000000000000000ULL));
+                } else {
+                    if (rounded != source) {
+                        fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((fcr31_ & (1U << 7U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    writeLong(fd, static_cast<std::int64_t>(rounded));
+                }
+            } else if ((isDouble || !isLong) && fpFunction == 0x25U) {
+                // CVT.L.S / CVT.L.D obeys FCR31.RM.
+                const double source = isDouble ? readDouble(fs) : readSingle(fs);
+                double rounded = source;
+                switch (fcr31_ & 0x03U) {
+                case 0U: rounded = roundNearestEven(source); break;
+                case 1U: rounded = std::trunc(source); break;
+                case 2U: rounded = std::ceil(source); break;
+                case 3U: rounded = std::floor(source); break;
+                }
+                const long double wide = static_cast<long double>(rounded);
+                const bool valid = std::isfinite(rounded) &&
+                    wide >= -9223372036854775808.0L &&
+                    wide < 9223372036854775808.0L;
+                if (!valid) {
+                    fcr31_ |= (1U << 16U) | (1U << 6U);
+                    if ((fcr31_ & (1U << 11U)) != 0U)
+                        return takeException(ExceptionCode::FloatingPoint);
+                    writeLong(fd, static_cast<std::int64_t>(0x8000000000000000ULL));
+                } else {
+                    if (rounded != source) {
+                        fcr31_ |= (1U << 12U) | (1U << 2U);
+                        if ((fcr31_ & (1U << 7U)) != 0U)
+                            return takeException(ExceptionCode::FloatingPoint);
+                    }
+                    writeLong(fd, static_cast<std::int64_t>(rounded));
+                }
+            } else if (isWord && (fpFunction == 0x20U || fpFunction == 0x21U)) {
                 // CVT.S.W / CVT.D.W: signed 32-bit integer in the source FPR.
                 const auto source = static_cast<std::int32_t>(
                     static_cast<std::uint32_t>(fpr_[fs]));
