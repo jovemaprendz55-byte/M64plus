@@ -3625,6 +3625,50 @@ void testCpuCop1LongIntegerConversions() {
     require(!pairCpu.hasLastException() &&
                 pairCpu.reg(10U) == 0xBFF0000000000000ULL,
             "FR=0 CVT.D.L reads the even/odd pair as signed -1");
+
+    // CVT.L is a MIPS III operation: 32-bit User mode must reject it.
+    N64Machine user32Machine;
+    Bus& user32Bus = user32Machine.bus();
+    auto& user32Cpu = user32Machine.cpu();
+    user32Cpu.reset(0U);
+    require(user32Cpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1 |
+                    m64plus::n64::Cp0::kStatusFr | (2ULL << 3U)),
+            "configure 32-bit User mode for CVT.L privilege test");
+    user32Cpu.setRegister(8U, 0x3FF0000000000000ULL); // 1.0
+    require(user32Bus.write32(0U, transfer(5U, 8U, 1U)),
+            "load 32-bit User CVT.L source");
+    require(user32Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
+            "encode 32-bit User CVT.L");
+    require(user32Machine.runCpuInstructions(2U) == 2U,
+            "execute 32-bit User CVT.L privilege check");
+    require(user32Cpu.hasLastException() &&
+                user32Cpu.lastExceptionCode() ==
+                    static_cast<std::uint8_t>(
+                        m64plus::n64::ExceptionCode::ReservedInstruction),
+            "32-bit User CVT.L raises Reserved Instruction");
+
+    // The same operation is permitted in 64-bit User mode when UX is set.
+    N64Machine user64Machine;
+    Bus& user64Bus = user64Machine.bus();
+    auto& user64Cpu = user64Machine.cpu();
+    user64Cpu.reset(0U);
+    require(user64Cpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1 |
+                    m64plus::n64::Cp0::kStatusFr |
+                    (2ULL << 3U) | (1ULL << 5U)),
+            "configure 64-bit User mode for CVT.L");
+    user64Cpu.setRegister(8U, 0x3FF0000000000000ULL); // 1.0
+    require(user64Bus.write32(0U, transfer(5U, 8U, 1U)),
+            "load 64-bit User CVT.L source");
+    require(user64Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
+            "encode 64-bit User CVT.L");
+    require(user64Machine.runCpuInstructions(2U) == 2U,
+            "execute 64-bit User CVT.L");
+    require(!user64Cpu.hasLastException() && user64Cpu.reg(10U) == 1U,
+            "64-bit User CVT.L succeeds when UX is enabled");
 }
 
 void testCpuCop1DoubleArithmeticUnderflowOverflowFlags() {
