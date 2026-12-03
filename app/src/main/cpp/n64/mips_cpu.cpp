@@ -1696,14 +1696,20 @@ bool MipsCpu::stepMemory(Memory& memory) {
                             !(fpFunction == 0x03U && right == 0.0);
                         bool inexact = overflow;
                         if (!overflow && std::isfinite(value)) {
-                            double residual = 0.0;
+                            long double residual = 0.0L;
                             if (fpFunction == 0x00U || fpFunction == 0x01U) {
-                                // Error-free TwoSum residual for addition/subtraction.
-                                const double adjustedRight =
-                                    fpFunction == 0x00U ? right : -right;
-                                const double virtualRight = value - left;
-                                residual = (left - (value - virtualRight)) +
-                                           (adjustedRight - virtualRight);
+                                // Extended precision preserves the exact residual
+                                // at the normal/subnormal boundary; TwoSum's
+                                // intermediate double operations can underflow.
+                                const long double exactLeft =
+                                    static_cast<long double>(left);
+                                const long double exactRight =
+                                    static_cast<long double>(right);
+                                const long double exactResult =
+                                    static_cast<long double>(value);
+                                residual = fpFunction == 0x00U
+                                    ? exactLeft + exactRight - exactResult
+                                    : exactLeft - exactRight - exactResult;
                                 // ADD.D and SUB.D obey FCR31's rounding mode.
                                 // TwoSum gives the exact residual sign, allowing
                                 // a single-ULP correction from the nearest result.
