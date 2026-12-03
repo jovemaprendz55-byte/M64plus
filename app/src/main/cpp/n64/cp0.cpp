@@ -141,7 +141,8 @@ void Cp0::tick() noexcept {
 
 std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionPc,
                                   bool inDelaySlot, std::uint64_t badAddress,
-                                  bool tlbRefill, unsigned coprocessorNumber) noexcept {
+                                  bool tlbRefill, bool extendedTlbRefill,
+                                  unsigned coprocessorNumber) noexcept {
     const bool wasExceptionLevel = (registers_[kStatus] & kStatusExl) != 0;
     const bool isTlbException = code == ExceptionCode::TlbLoad ||
         code == ExceptionCode::TlbStore || code == ExceptionCode::TlbModification;
@@ -180,9 +181,16 @@ std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionP
         registers_[kBadVAddr] = badAddress;
     }
     registers_[kStatus] |= kStatusExl;
+    // The VR4300 has distinct refill vectors for 32-bit TLB misses and
+    // 64-bit XTLB misses. The latter adds offset 0x080 to the selected base.
+    const std::uint64_t refillOffset = extendedTlbRefill ? 0x80ULL : 0ULL;
     if ((registers_[kStatus] & kStatusBev) != 0)
-        return useTlbRefillVector ? 0xFFFFFFFFBFC00200ULL : 0xFFFFFFFFBFC00380ULL;
-    return useTlbRefillVector ? 0xFFFFFFFF80000000ULL : 0xFFFFFFFF80000180ULL;
+        return useTlbRefillVector
+            ? 0xFFFFFFFFBFC00200ULL + refillOffset
+            : 0xFFFFFFFFBFC00380ULL;
+    return useTlbRefillVector
+        ? 0xFFFFFFFF80000000ULL + refillOffset
+        : 0xFFFFFFFF80000180ULL;
 }
 
 std::uint64_t Cp0::exceptionReturn() noexcept {
