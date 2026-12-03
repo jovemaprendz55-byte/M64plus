@@ -37,7 +37,8 @@ public:
                     std::uint32_t pageMask = 0, bool address64Bit = false) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
     int probe(std::uint64_t virtualAddress, std::uint8_t asid,
-              bool address64Bit = false) const noexcept;
+              bool address64Bit = false,
+              bool* multipleMatches = nullptr) const noexcept;
     TlbResult translate(std::uint64_t virtualAddress, std::uint8_t asid,
                         bool store, std::uint32_t& physicalAddress,
                         bool address64Bit = false) const noexcept;
