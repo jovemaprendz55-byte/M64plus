@@ -44,3 +44,9 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - Software writes to CP0 BadVAddr are now rejected; the register remains updated by address/TLB exception handling. EPC and ErrorEPC remain writable.
 - Commit: `73f1099fa6ca3d7d0fbdf76d66a0e00f632fcd4f`.
 - No tests or builds were run.
+
+## Latest integer decoder correction
+
+- LUI now rejects a nonzero reserved `rs` field with Reserved Instruction instead of silently executing the instruction.
+- Commit: `bfa827916f8df21e3c545fbd9fb3ece3b958075d`.
+- No tests or builds were run.
