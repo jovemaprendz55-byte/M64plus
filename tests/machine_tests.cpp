@@ -4283,8 +4283,11 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(cpu.reg(10U) == 0xFFFFFFFFC2280000ULL,
             "CVT.S.W result is read through sign-extending MFC1");
     if (cpu.reg(11U) != 0xC045000000000000ULL) {
-        std::cerr << "CVT.D.W diagnostic: DMFC1=0x" << std::hex
-                  << cpu.reg(11U) << " PC=0x" << cpu.pc() << '\n';
+        std::cerr << "CVT.D.W diagnostic: FPR1=0x" << std::hex
+                  << cpu.fpr(1U) << " FPR2=0x" << cpu.fpr(2U)
+                  << " FPR4=0x" << cpu.fpr(4U)
+                  << " DMFC1=0x" << cpu.reg(11U)
+                  << " PC=0x" << cpu.pc() << '\n';
     }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
             "CVT.D.W converts signed word -42 correctly");
