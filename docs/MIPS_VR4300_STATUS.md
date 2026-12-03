@@ -117,3 +117,11 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - `mips_cpu.h`: widened the diagnostic TLB VPN2 snapshot.
 - Implementation commits: `a4c074375f09d97d211cae688e01163effc9bb8d` (final TLB API declarations), `1eaa7bbfb35e807b9f931bee1a1f112df1a896f5` (TLB matching), `88cc1fd0e0da885263f7bbee878c1cff48301d30` (snapshot type), `9c86b0d3daf6a894629027675786fdaf25fc89b5` (CP0 EntryHi mask and exception tag), `a98e59ebef2ed2b5d8836f7e5d8be1cb9168ad0c` (CPU integration), and `9c86b0d3daf6a894629027675786fdaf25fc89b5` (EntryHi mask correction).
 - Remaining before calling the 64-bit address path complete: 64-bit PC/effective-address acceptance, privilege checks for user/supervisor/kernel regions, and consistent address-fault behavior across fetch/load/store and CP0 exceptions. This implementation slice has not been built or tested. No APK or device run was performed.
+
+
+### TLBP address-format consistency (2026-12-03)
+
+- Corrected the remaining TLBP call site in mips_cpu.cpp: probe now receives Cp0::supports64BitMode(), matching TLBWI/TLBWR, instruction fetch, load/store translation, and ERET diagnostic probes.
+- This prevents TLBP from silently selecting the 32-bit tag interpretation while the active CP0 mode enables 64-bit addressing.
+- The CPU still rejects non-canonical 32-bit addresses before fetch/load/store; this is a separate, larger segment-validation task and remains open. NEC VR4300 documentation distinguishes xuseg/xsseg/xkuseg/xksseg/xkphys/xkseg and legacy compatibility segments, so the implementation must classify those exact ranges and permissions rather than merely remove the 32-bit guard.
+- No tests, builds, APKs, or device runs were performed.
