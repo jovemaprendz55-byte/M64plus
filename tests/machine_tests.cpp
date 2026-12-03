@@ -3521,7 +3521,7 @@ void testCpuCop1WordConversionInvalidRangeAndSpecialValues() {
                   << " code=" << static_cast<unsigned>(minimumCpu.lastExceptionCode())
                   << " cause=0x" << minimumCpu.lastExceptionCause()
                   << " instruction=0x" << minimumCpu.lastExceptionInstruction()
-                  << std::dec << '\\n';
+                  << std::dec << '\n';
     }
     require(minimumExecuted == 3U,
             "execute valid INT32_MIN conversion");
