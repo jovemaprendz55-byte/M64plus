@@ -7721,6 +7721,45 @@ void testCpuCop1BranchConditionAndLikelyDelaySlot() {
 }
 
 
+void testTlb64BitRegionBitsRemainDistinctAcrossMappedSegments() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0;
+    constexpr std::uint8_t asid = 0x2AU;
+    constexpr std::uint64_t xuseg = 0x0000001234560000ULL;
+    constexpr std::uint64_t xsseg = 0x4000001234560000ULL;
+    constexpr std::uint64_t xkseg = 0xC000001234560000ULL;
+
+    require(tlb.writeEntry(0U, xuseg, asid, 0x100U, 0x101U,
+                           true, true, true, true, false, 0U, true),
+            "install 64-bit xuseg translation");
+    require(tlb.writeEntry(1U, xsseg, asid, 0x200U, 0x201U,
+                           true, true, true, true, false, 0U, true),
+            "install 64-bit xsseg translation with the same VPN2");
+    require(tlb.writeEntry(2U, xkseg, asid, 0x300U, 0x301U,
+                           true, true, true, true, false, 0U, true),
+            "install 64-bit xkseg translation with the same VPN2");
+
+    require(tlb.probe(xuseg + 0x123U, asid, true) == 0 &&
+                tlb.translate(xuseg + 0x123U, asid, false, physical, true) ==
+                    TlbResult::Success && physical == 0x00100123U,
+            "region 00 selects only its own 64-bit TLB translation");
+    require(tlb.probe(xsseg + 0x123U, asid, true) == 1 &&
+                tlb.translate(xsseg + 0x123U, asid, false, physical, true) ==
+                    TlbResult::Success && physical == 0x00200123U,
+            "region 01 remains distinct when VPN2 bits are identical");
+    require(tlb.probe(xkseg + 0x123U, asid, true) == 2 &&
+                tlb.translate(xkseg + 0x123U, asid, false, physical, true) ==
+                    TlbResult::Success && physical == 0x00300123U,
+            "region 11 remains distinct when VPN2 bits are identical");
+    require(tlb.probe(0x8000001234560123ULL, asid, true) == -1 &&
+                tlb.translate(0x8000001234560123ULL, asid, false, physical, true) ==
+                    TlbResult::Miss,
+            "xkphys region is never matched as a TLB-mapped segment");
+}
+
 void testTlb64BitVpn2RetainsBitsAbovePairedPageOffset() {
     using m64plus::n64::Tlb;
     using m64plus::n64::TlbResult;
@@ -7772,6 +7811,7 @@ int main() {
     testTlbLargeFourMiBPagesRespectPageMask();
     testTlbFourMiBPagesNormalizeEntryHiAndCoverFaultAddresses();
     testTlbSupportsSixteenMiBPagesAndNormalizesVpn();
+    testTlb64BitRegionBitsRemainDistinctAcrossMappedSegments();
     testTlb64BitVpn2RetainsBitsAbovePairedPageOffset();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
