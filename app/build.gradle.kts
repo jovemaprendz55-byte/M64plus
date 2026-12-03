@@ -7,6 +7,9 @@ android {
     ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "com.jsr.m64plus"
+        // Build the current test APK for modern 64-bit Android devices.
+        // ARMv7 does not support the __int128 type currently used by the MIPS FPU helper.
+        ndk { abiFilters += "arm64-v8a" }
         minSdk = 23
         targetSdk = 36
         versionCode = 2
