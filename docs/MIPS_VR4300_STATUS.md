@@ -143,3 +143,13 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - It does not yet enforce the current privilege mode or UX/SX/KX enable bits. The CPU fetch/load/store classifier remains outstanding.
 - Segment ranges and mode selection follow the NEC VR4300 manual's user/supervisor/kernel segment tables and mode rules: https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=131 and #page=132.
 - No tests, builds, APKs, or device runs were performed.
+
+### CPU virtual-segment classification integration (2026-12-03)
+
+- mips_cpu.cpp: added a shared VR4300 virtual-address classifier and applied it to instruction fetch, CACHE address validation, integer load paths, and integer store paths.
+- 32-bit compatibility mode keeps canonical 32-bit/sign-extended address checks and the legacy User/Supervisor/Kernel segment permissions.
+- 64-bit User mode accepts only xuseg (region 00, VA[61:40] = 0); Supervisor mode accepts xsuseg/xsseg and the sign-extended csseg compatibility window; Kernel mode accepts xkuseg/xksseg/xkseg, xkphys, and the supported sign-extended legacy kernel windows.
+- xkphys is allowed only in Kernel mode, rejects nonzero VA[58:32], and routes through the direct physical translation added earlier.
+- The classifier respects effective privilege: EXL/ERL force Kernel mode through the existing CP0 helpers, and UX/SX/KX select the active address width through Cp0::supports64BitMode().
+- This is an integration slice, not a completion claim. TLB enable/bypass policy remains as in the existing core; detailed exception-priority behavior, full TLB refill semantics, and broader ISA/CP0 conformance still need review. No tests, builds, APKs, or device runs were performed.
+- Segment definitions and mode permissions are based on the NEC VR4300 manual, Tables 5-1/5-2 and the User/Supervisor/Kernel addressing sections: https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=129 and #page=131.
