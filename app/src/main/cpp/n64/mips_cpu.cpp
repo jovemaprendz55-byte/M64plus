@@ -1377,8 +1377,14 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                 // ADD.D and SUB.D obey FCR31's rounding mode.
                                 // TwoSum gives the exact residual sign, allowing
                                 // a single-ULP correction from the nearest result.
+                                const unsigned roundingMode = fcr31_ & 0x03U;
+                                // Exact cancellation has a rounding-mode-dependent
+                                // zero sign: roundTowardNegative produces -0.0.
+                                if (value == 0.0 && left != 0.0 &&
+                                    left == -adjustedRight) {
+                                    value = roundingMode == 3U ? -0.0 : 0.0;
+                                }
                                 if (residual != 0.0) {
-                                    const unsigned roundingMode = fcr31_ & 0x03U;
                                     bool stepAway = false;
                                     double direction = 0.0;
                                     if (roundingMode == 1U) { // toward zero
