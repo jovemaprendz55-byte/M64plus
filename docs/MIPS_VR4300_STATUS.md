@@ -345,3 +345,12 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Não foi aplicada alteração de código nesta etapa porque esses comportamentos já estão presentes; não seria correto criar uma correção artificial.
 - Próximo foco de implementação: temporização arquitetural de CP0 Count/Random e integração com ciclos da CPU. Hoje `Cp0::tick()` avança Count e Random uma vez por passo de instrução; o próprio cabeçalho chama isso de tick legado, e ainda falta uma fonte de ciclos de CPU por instrução para representar a frequência real do VR4300. A mudança deve introduzir contagem de ciclos sem presumir que toda instrução custa um ciclo.
 - Nenhum teste, build, APK ou execução em dispositivo foi realizado.
+
+
+## Erro encontrado na compilação Android anterior (2026-12-03)
+
+- A execução GitHub Actions `47133856893` chegou à etapa de compilação C++ Android arm64 e falhou em `mips_cpu.cpp:2092`.
+- Causa confirmada pelo Clang: a chamada a `takeException()` passava seis argumentos, enquanto a lambda aceita quatro (`ExceptionCode`, endereço ruim, flag de refill TLB e número do coprocessador).
+- Corrigida a chamada da operação `CACHE` para passar quatro argumentos; o coprocessador 0 permanece explícito.
+- Commit da correção: `07ba7e297e27bd5947c3dccdbdbbf8f6fd5cc3b7`.
+- Não foi feita nova compilação nem execução de testes nesta etapa, respeitando a instrução atual de deixar build/testes para o final. A compilação permanece pendente de nova execução quando autorizada.
