@@ -1487,8 +1487,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (inexact && (fcr31_ & (1U << 7U)) != 0U))
                     return takeException(ExceptionCode::FloatingPoint);
                 writeSingle(fd, converted);
-            } else if (!isDouble && fpFunction == 0x21U) {
-                // CVT.D.S: convert the source single to a double-precision FPR.
+            } else if (!isDouble && !isWord && !isLong &&
+                       fpFunction == 0x21U) {
+                // CVT.D.S is valid only with S-format input, not W-format.
                 writeDouble(fd, static_cast<double>(readSingle(fs)));
             } else if (isDouble && fpFunction >= 0x0CU && fpFunction <= 0x0FU) {
                 // ROUND.W.D / TRUNC.W.D / CEIL.W.D / FLOOR.W.D.
