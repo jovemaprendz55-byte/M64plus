@@ -70,7 +70,7 @@ struct TlbOperationSnapshot {
     std::uint64_t a0 = 0;
     std::uint64_t ra = 0;
     bool entry3Occupied = false;
-    std::uint32_t entry3Vpn2 = 0;
+    std::uint64_t entry3Vpn2 = 0;
     std::uint32_t entry3PageMask = 0;
     std::uint32_t entry3EvenPfn = 0;
     std::uint32_t entry3OddPfn = 0;
