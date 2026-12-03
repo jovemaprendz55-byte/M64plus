@@ -3671,6 +3671,15 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
     runDirectedCase(0x3FF0000000000000ULL, 0x3C90000000000000ULL,
                     1U, 2U, 0x3FF0000000000000ULL, 0x00001006U,
                     "SUB.D rounds a negative residual toward positive infinity");
+    runDirectedCase(0x0010000000000000ULL, 0x0000000000000001ULL,
+                    1U, 0U, 0x000FFFFFFFFFFFFFULL, 0x00000000U,
+                    "SUB.D reaches the largest subnormal exactly without Underflow");
+    runDirectedCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
+                    1U, 3U, 0x8000000000000000ULL, 0x00000003U,
+                    "SUB.D exact cancellation produces negative zero toward negative infinity");
+    runDirectedCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
+                    1U, 0U, 0x0000000000000000ULL, 0x00000000U,
+                    "SUB.D exact cancellation produces positive zero in nearest mode");
 }
 
 
