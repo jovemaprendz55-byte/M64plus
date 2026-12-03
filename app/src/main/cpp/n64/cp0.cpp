@@ -58,7 +58,10 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = value & 0x8000001FULL;
         return true;
     case kRandom:
-        return false; // Random is hardware-managed.
+        // VR4300 Random[5] is software-readable/writable but ignored by
+        // TLB indexing. Random[4:0] remains hardware-managed.
+        registers_[index] = (registers_[index] & 0x1FULL) | (value & 0x20ULL);
+        return true;
     case kEntryLo0:
     case kEntryLo1:
         registers_[index] = value & kEntryLoMask;
@@ -194,7 +197,8 @@ void Cp0::tickCount() noexcept {
 void Cp0::tickRandom() noexcept {
     const std::uint64_t wired = registers_[kWired] & 0x1FULL;
     const std::uint64_t random = registers_[kRandom] & 0x1FULL;
-    registers_[kRandom] = random <= wired ? 31ULL : random - 1ULL;
+    const std::uint64_t softwareBit = registers_[kRandom] & 0x20ULL;
+    registers_[kRandom] = softwareBit | (random <= wired ? 31ULL : random - 1ULL);
 }
 
 void Cp0::tick() noexcept {
