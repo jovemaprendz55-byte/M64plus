@@ -5441,6 +5441,41 @@ void testCpuR4300DataCacheHitWritebackInstruction() {
     }
 }
 
+void testCpuR4300CachePrivilegeAndTlbTranslation() {
+    {
+        N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD000000U),
+                "write CACHE instruction for User-mode CU0 check");
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus, 2ULL << 3U),
+                "enter 32-bit User mode with CU0 disabled");
+        cpu.setRegister(8U, 0x00001000U);
+        require(machine.stepCpu(), "execute CACHE with CU0 disabled in User mode");
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 11U,
+                "CACHE raises Coprocessor Unusable when CU0 is disabled");
+        require(((cpu.cp0().read(m64plus::n64::Cp0::kCause) >> 28U) & 3U) == 0U,
+                "CACHE Coprocessor Unusable exception identifies CP0");
+    }
+    {
+        N64Machine machine;
+        require(machine.bus().write32(0U, 0xBD000000U),
+                "write CACHE instruction for TLB-miss check");
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                    (2ULL << 3U) | m64plus::n64::Cp0::kStatusCu0),
+                "enter User mode with CU0 enabled");
+        cpu.setRegister(8U, 0x00400000U);
+        cpu.setTlbEnabled(true);
+        require(machine.stepCpu(), "execute CACHE through an unmapped TLB address");
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 2U,
+                "CACHE raises TLB Load on a mapped-segment TLB miss");
+        require(cpu.cp0().read(m64plus::n64::Cp0::kBadVAddr) == 0x00400000U,
+                "CACHE TLB miss records its virtual address in BadVAddr");
+    }
+}
+
 void testCpuSyncInstructionAndReservedFields() {
     const std::uint32_t validSync[] = {
         0x0000000FU, // SYNC stype 0
@@ -6803,6 +6838,7 @@ int main() {
     testCpuSpecialTrapInstructions();
     testCpuRegimmTrapImmediateInstructions();
     testCpuR4300DataCacheHitWritebackInstruction();
+    testCpuR4300CachePrivilegeAndTlbTranslation();
     testCpuSyncInstructionAndReservedFields();
     testCpuMoveConditionalInstructions();
     testCpuRejectsInvalidBlezBgtzEncodings();
