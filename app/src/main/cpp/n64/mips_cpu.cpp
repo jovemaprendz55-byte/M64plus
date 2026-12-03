@@ -2089,7 +2089,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         // VR4300 requires CU0 in User/Supervisor mode for CACHE.
         if (!cp0_.kernelMode() &&
             (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu0) == 0U)
-            return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 0, false, 0U);
+            return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 0U);
         const VirtualAddressInfo addressInfo = classifyVirtualAddress(effective, cp0_);
         if (addressInfo.kind == VirtualAddressKind::Invalid)
             return takeException(ExceptionCode::AddressLoad, effective);
