@@ -6684,6 +6684,31 @@ void testCpuCop1MemoryTransfersRespectTlbAndAlignmentFaults() {
 }
 
 
+void testCpuCop1AllMemoryTransfersRequireCu1() {
+    const auto memoryInstruction = [](unsigned opcode, unsigned base,
+                                      unsigned ft, unsigned offset) {
+        return (opcode << 26U) | (base << 21U) | (ft << 16U) | (offset & 0xFFFFU);
+    };
+    const unsigned opcodes[] = {0x31U, 0x35U, 0x39U, 0x3DU};
+    for (const unsigned opcode : opcodes) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        cpu.setRegister(8U, 0x100U);
+        require(bus.write32(0U, memoryInstruction(opcode, 8U, 2U, 0U)),
+                "write COP1 memory instruction with CU1 disabled");
+        require(machine.stepCpu(), "execute COP1 memory instruction with CU1 disabled");
+        const std::uint64_t cause = cpu.cp0().read(m64plus::n64::Cp0::kCause);
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 11U,
+                "every COP1 memory instruction raises Coprocessor Unusable when CU1 is clear");
+        require(((cause >> 28U) & 3ULL) == 1ULL,
+                "every COP1 memory instruction records coprocessor number 1");
+    }
+}
+
+
 void testCpuCop1BranchConditionAndLikelyDelaySlot() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -6818,6 +6843,7 @@ int main() {
     testCpuCop1WordRegisterTransfers();
     testCpuCop1MemoryTransfers();
     testCpuCop1MemoryTransfersRespectTlbAndAlignmentFaults();
+    testCpuCop1AllMemoryTransfersRequireCu1();
     testCpuCop1BranchConditionAndLikelyDelaySlot();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
