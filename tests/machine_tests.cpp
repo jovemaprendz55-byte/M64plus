@@ -5420,16 +5420,20 @@ void testCpuCop0TlbWriteRandomHonorsWiredBoundary() {
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1,
                                (0x156ULL << 6U) | 6ULL),
             "configure odd EntryLo for TLBWR");
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kRandom, 0x3FU),
+            "set Random bit 5 while keeping the random index at 31");
+    require(cpu.cp0().read(m64plus::n64::Cp0::kRandom) == 0x3FU,
+            "Random exposes its software-controlled bit 5");
 
-    require(machine.stepCpu(), "CPU executes TLBWR");
-    require(cpu.cp0().read(m64plus::n64::Cp0::kRandom) == 30U,
-            "Random advances but never enters the Wired range");
+    require(machine.stepCpu(), "CPU executes TLBWR with Random bit 5 set");
+    require(cpu.cp0().read(m64plus::n64::Cp0::kRandom) == 0x3EU,
+            "TLBWR uses Random low five bits and preserves bit 5 while advancing");
 
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0x0123402AU),
             "restore matching EntryHi before probing TLBWR result");
     require(machine.stepCpu(), "CPU probes the entry installed by TLBWR");
     require(cpu.cp0().read(m64plus::n64::Cp0::kIndex) == 31U,
-            "TLBWR installs its entry at Random index 31 above Wired");
+            "TLBWR ignores Random bit 5 and installs at low-five-bit index 31 above Wired");
 }
 
 void testMachineDoesNotRetryUnsupportedRspInstruction() {
