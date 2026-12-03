@@ -6555,6 +6555,62 @@ void testCpuCop1MemoryTransfers() {
     }
 }
 
+
+void testCpuCop1BranchConditionAndLikelyDelaySlot() {
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto branch = [](unsigned rt, unsigned offset) {
+        return (0x11U << 26U) | (8U << 21U) | (rt << 16U) | (offset & 0xFFFFU);
+    };
+
+    // BC1T takes the branch when FCC0 is set and executes its delay slot.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for BC1T test");
+        cpu.setRegister(8U, 1U << 23U);
+        require(bus.write32(0U, transfer(6U, 8U, 31U)), "write CTC1 to set FCC0");
+        require(bus.write32(4U, branch(1U, 2U)), "write BC1T instruction");
+        require(bus.write32(8U, 0x24090001U), "write BC1T delay-slot instruction");
+        require(bus.write32(12U, 0x240A0002U), "write BC1T sequential instruction");
+        require(bus.write32(16U, 0x240B0003U), "write BC1T target instruction");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute CTC1, BC1T, its delay slot and branch target");
+        require(cpu.reg(9U) == 1U && cpu.reg(10U) == 0U && cpu.reg(11U) == 3U,
+                "BC1T uses FCC0, executes its delay slot and reaches the target");
+        require(!cpu.hasLastException(), "valid BC1T sequence completes without exception");
+    }
+
+    // BC1TL not taken annuls the delay slot.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for BC1TL test");
+        cpu.setRegister(8U, 0U);
+        cpu.setRegister(9U, 0x55AAU);
+        require(bus.write32(0U, transfer(6U, 8U, 31U)), "write CTC1 to clear FCC0");
+        require(bus.write32(4U, branch(3U, 2U)), "write BC1TL instruction");
+        require(bus.write32(8U, 0x24090001U), "write BC1TL delay-slot instruction");
+        require(bus.write32(12U, 0x240A0002U), "write BC1TL continuation instruction");
+        require(machine.runCpuInstructions(3U) == 3U,
+                "execute CTC1, untaken BC1TL and continuation");
+        require(cpu.reg(9U) == 0x55AAU && cpu.reg(10U) == 2U,
+                "untaken BC1TL annuls its delay slot and resumes after it");
+        require(!cpu.hasLastException(), "valid BC1TL sequence completes without exception");
+    }
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EffectivePrivilegeControls64BitMode();
@@ -6633,6 +6689,7 @@ int main() {
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop1MemoryTransfers();
+    testCpuCop1BranchConditionAndLikelyDelaySlot();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
     testCpuUserModeCannotFetchFromKseg0OrKseg1();
