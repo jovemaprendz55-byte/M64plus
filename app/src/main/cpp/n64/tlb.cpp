@@ -66,13 +66,16 @@ bool Tlb::writeEntryWithGlobalBits(std::size_t index, std::uint64_t entryHi,
         return false;
 
     const std::uint32_t pairMask = pairAddressMask(pageMask);
-    (void)address64Bit; // TLB tags are shared across 32- and 64-bit modes.
     Entry entry{};
     // TLB entries are architectural address tags, not mode-tagged cache
-    // entries. Preserve Region and the complete VPN2 in both 32- and 64-bit
-    // execution modes so a mapping remains usable when KX/SX/UX changes.
+    // entries. A 32-bit EntryHi represents the sign-extended compatibility
+    // address; 64-bit EntryHi retains the full Region and VPN2 fields.
     const std::uint64_t tagMask = kRegionMask64 | kVpn2Mask64;
-    entry.vpn2 = (entryHi & tagMask) &
+    const std::uint64_t entryAddress = address64Bit
+        ? entryHi
+        : static_cast<std::uint64_t>(static_cast<std::int64_t>(
+              static_cast<std::int32_t>(entryHi)));
+    entry.vpn2 = (entryAddress & tagMask) &
                  ~static_cast<std::uint64_t>(pairMask);
     entry.pageMask = pageMask;
     entry.asid = asid;
@@ -134,8 +137,12 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
                 ~static_cast<std::uint64_t>(pairMask);
             matches = addressTag == entry.vpn2;
         } else {
-            matches = (address & ~pairMask) ==
-                      static_cast<std::uint32_t>(entry.vpn2);
+            const std::uint64_t canonical = static_cast<std::uint64_t>(
+                static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
+            const std::uint64_t addressTag =
+                (canonical & (kRegionMask64 | kVpn2Mask64)) &
+                ~static_cast<std::uint64_t>(pairMask);
+            matches = addressTag == entry.vpn2;
         }
         if (!matches) continue;
         if (firstMatch < 0) firstMatch = static_cast<int>(i);
