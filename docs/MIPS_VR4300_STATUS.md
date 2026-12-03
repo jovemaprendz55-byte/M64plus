@@ -1,0 +1,34 @@
+# VR4300 MIPS implementation checkpoint
+
+Branch: `main`
+
+Latest implementation checkpoint reviewed: `694bbf590ea464c5bc4ef45aef0490cb7cb96838`
+
+## Implemented instruction groups
+
+The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths for:
+
+- SPECIAL integer operations: shifts, HI/LO transfers, 32-bit and 64-bit multiply/divide, arithmetic, logical operations, comparisons, traps, jumps and conditional moves.
+- REGIMM branches and immediate trap instructions.
+- J/JAL, ordinary branches and branch-likely forms.
+- Integer immediate arithmetic and logical operations.
+- Integer loads/stores, including LWL/LWR, SWL/SWR, LDL/LDR and SDL/SDR.
+- LL/SC and LLD/SCD reservation handling.
+- COP0 register transfers, exception return and TLB operations.
+- COP1 transfers, control-register access, branches, S/D arithmetic, comparisons and supported W/L conversions.
+- CACHE operation decoding and architectural privilege/address checks.
+
+## Still required before declaring MIPS complete
+
+- Complete a final instruction-by-instruction VR4300 ISA conformance pass, including reserved-field rules and privilege/exception behavior.
+- Confirm all CP0 register side effects, Count/Compare interrupt behavior, exception vectors, delay-slot state and TLB edge cases.
+- Confirm memory alignment, endian merge behavior, LL/SC invalidation and bus-fault behavior across every load/store form.
+- Confirm the FPU's rounding, exception flags/enables, NaN/denormal handling and FPR FR-mode behavior.
+- Confirm cycle/retirement behavior and interactions with the N64 bus and device interrupts.
+
+## Workflow constraints
+
+- Do not run tests, build an APK or test on a phone until MIPS, RSP, RDP and the core are ready.
+- Do not reopen completed COP1 work without a concrete missing architectural requirement.
+- Implement remaining gaps directly and commit each substantive change to `main`.
+- This checkpoint is not a declaration that the VR4300 CPU is complete.
