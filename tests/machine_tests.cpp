@@ -5713,6 +5713,46 @@ void testCpuNmiBypassesInterruptMaskAndUsesErrorEpc() {
             "NMI preserves an already-set EXL bit");
 }
 
+void testCpuNmiInvalidatesLoadLinkedReservation() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    constexpr std::uint32_t dataAddress = 0x248U;
+    constexpr std::uint32_t initial = 0xA1B2C3D4U;
+
+    require(bus.write32(0x000U, 0xC1090000U),
+            "write LL before NMI");
+    require(bus.write32(0x0180U, 0xE1090000U),
+            "write SC at general exception vector after NMI-vector fetch fault");
+    require(bus.write32(dataAddress, initial),
+            "initialize NMI LL/SC target");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    cpu.setRegister(8U, dataAddress);
+    require(machine.stepCpu(), "LL establishes reservation before NMI");
+    cpu.requestNmi();
+    require(machine.stepCpu(), "CPU accepts NMI between instructions");
+    require(cpu.pc() == 0xFFFFFFFFBFC00000ULL,
+            "NMI transfers control to bootstrap vector");
+
+    // This test machine has no boot ROM image installed. Fetching the NMI
+    // vector therefore raises a bus-instruction exception, whose handler
+    // executes SC to prove the NMI already discarded the LL reservation.
+    require(machine.stepCpu(), "unmapped bootstrap fetch raises bus instruction exception");
+    require(cpu.hasLastException() && cpu.lastExceptionCode() == 6U,
+            "missing bootstrap ROM reports Bus Instruction exception");
+    require(cpu.pc() == 0xFFFFFFFF80000180ULL,
+            "bus instruction exception enters general exception vector");
+    require(machine.stepCpu(), "SC executes after NMI and vector fetch exception");
+
+    std::uint32_t value = 0;
+    require(bus.read32(dataAddress, value) && value == initial,
+            "SC after NMI does not modify reserved memory");
+    require(cpu.reg(9U) == 0U,
+            "SC reports failure because NMI invalidated the LLbit");
+}
+
+
 void testCp0CountCompareTimerInterrupt() {
     using m64plus::n64::Cp0;
     Cp0 cp0;
@@ -7496,6 +7536,7 @@ int main() {
     testCp0CountAndRandomCanAdvanceIndependently();
     testCp0ErrorLevelMasksInterrupts();
     testCpuNmiBypassesInterruptMaskAndUsesErrorEpc();
+    testCpuNmiInvalidatesLoadLinkedReservation();
     testCp0CountCompareTimerInterrupt();
     testMiExternalInterruptReachesMainCpu();
     testMiExternalInterruptDeassertionClearsCpuPendingBit();
