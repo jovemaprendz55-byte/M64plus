@@ -1235,7 +1235,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     static_cast<unsigned>(__builtin_clzll(magnitude));
                 const unsigned shift = exponent + 1U > precision
                     ? exponent + 1U - precision : 0U;
-                std::uint64_t significand = magnitude >> shift;
+                // Normalize short integers by shifting their leading one to
+                // the implicit-bit position. Only right shifts discard bits.
+                std::uint64_t significand = shift == 0U
+                    ? magnitude << (precision - exponent - 1U)
+                    : magnitude >> shift;
                 const std::uint64_t remainder = shift == 0U ? 0U :
                     magnitude & ((1ULL << shift) - 1ULL);
                 const bool inexact = remainder != 0U;
