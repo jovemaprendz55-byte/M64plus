@@ -132,6 +132,7 @@ public:
     void setRegister(unsigned index, std::uint64_t value) noexcept;
     bool setCp0Register(unsigned index, std::uint64_t value) noexcept;
     std::uint64_t reg(unsigned index) const noexcept;
+    std::uint64_t fpr(unsigned index) const noexcept;
     std::uint64_t pc() const noexcept;
     std::uint64_t instructionsExecuted() const noexcept;
     bool hasLastException() const noexcept;
