@@ -24,8 +24,10 @@ constexpr std::uint64_t kWatchLoMask = 0xFFFFFFFBULL; // PAddr[31:3], R, W; bit 
 constexpr std::uint64_t kWatchHiMask = 0xFULL; // Compatibility PAddr[35:32] field.
 constexpr std::uint64_t kConfigEc = 0x7ULL << 28U;
 constexpr std::uint64_t kConfigFixedFields = (0x06ULL << 16U) | (0x646ULL << 4U);
+constexpr std::uint64_t kConfigEarlyWritableMask = (0xFULL << 24U) | (1ULL << 15U);
+constexpr std::uint64_t kConfigAlwaysWritableMask = (1ULL << 3U) | 0x7ULL;
 constexpr std::uint64_t kConfigWritableMask =
-    (0xFULL << 24U) | (1ULL << 15U) | (1ULL << 3U) | 0x7ULL;
+    kConfigEarlyWritableMask | kConfigAlwaysWritableMask;
 constexpr std::uint64_t kConfigResetFields = (0x7ULL << 28U) | (1ULL << 15U);
 }
 
@@ -33,6 +35,7 @@ Cp0::Cp0() { reset(); }
 
 void Cp0::reset() noexcept {
     registers_.fill(0);
+    storeInstructionSeen_ = false;
     registers_[kRandom] = 31;
     registers_[kPrId] = 0x00000B00ULL; // VR4300 implementation ID; revision 0 is unspecified.
     // N64 VR4300 clock-ratio profile (EC=111); BE defaults to big-endian.
@@ -100,12 +103,15 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = static_cast<std::uint32_t>(value);
         registers_[kCause] &= ~kCauseTimerInterrupt;
         return true;
-    case kConfig:
-        // EC and fixed implementation fields are hardware-owned. EP, BE,
-        // CU and K0 are the software-visible writable fields.
-        registers_[kConfig] = (registers_[kConfig] & ~kConfigWritableMask) |
-                              (value & kConfigWritableMask);
+    case kConfig: {
+        // EP and BE may only be changed during uncached initialization before
+        // the first store instruction. CU and K0 remain software-writable.
+        const std::uint64_t writableMask = kConfigAlwaysWritableMask |
+            (storeInstructionSeen_ ? 0ULL : kConfigEarlyWritableMask);
+        registers_[kConfig] = (registers_[kConfig] & ~writableMask) |
+                              (value & writableMask);
         return true;
+    }
     case kStatus:
         // TS is read-only and reflects TLB shutdown state. Preserve the
         // hardware-owned value while accepting only architecturally writable bits.
@@ -122,6 +128,10 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
     default:
         return false;
     }
+}
+
+void Cp0::markStoreExecuted() noexcept {
+    storeInstructionSeen_ = true;
 }
 
 void Cp0::setExternalInterrupt(bool asserted) noexcept {
