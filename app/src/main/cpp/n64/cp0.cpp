@@ -9,7 +9,10 @@ constexpr std::uint64_t kCauseSoftwareInterruptMask = 0x3ULL << 8U;
 constexpr std::uint64_t kCauseTimerInterrupt = 1ULL << 15U;
 constexpr std::uint64_t kCauseMiInterrupt = 1ULL << 10U;
 constexpr std::uint64_t kCauseInterruptPendingMask = 0xFFULL << 8U;
-constexpr std::uint64_t kStatusWritableMask = 0xFFFFFFFFULL;
+// VR4300 Status writable fields: CU/RP/FR/RE/ITS, BEV, SR, CH,
+// interrupt mask, KX/SX/UX, KSU, ERL/EXL and IE. Reserved bits and
+// the unused CE/DE fields read as zero; TS is hardware-owned and preserved.
+constexpr std::uint64_t kStatusWritableMask = 0xFF54FFFFULL;
 constexpr std::uint64_t kEntryLoMask = 0x03FFFFFFULL;
 constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFE00FFULL;
 constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
