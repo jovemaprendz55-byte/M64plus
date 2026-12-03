@@ -3172,7 +3172,7 @@ void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
         require(machine.runCpuInstructions(4U) == 4U,
                 "execute operands, arithmetic exception case and FCR31 readback");
         require(!cpu.hasLastException() &&
-                    cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFlags),
+                    cpu.reg(2U) == static_cast<std::uint64_t>(expectedFlags),
                 description);
     };
 
