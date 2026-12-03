@@ -1374,6 +1374,30 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                 const double virtualRight = value - left;
                                 residual = (left - (value - virtualRight)) +
                                            (adjustedRight - virtualRight);
+                                // ADD.D and SUB.D obey FCR31's rounding mode.
+                                // TwoSum gives the exact residual sign, allowing
+                                // a single-ULP correction from the nearest result.
+                                if (residual != 0.0) {
+                                    const unsigned roundingMode = fcr31_ & 0x03U;
+                                    bool stepAway = false;
+                                    double direction = 0.0;
+                                    if (roundingMode == 1U) { // toward zero
+                                        stepAway = (value > 0.0 && residual < 0.0) ||
+                                                   (value < 0.0 && residual > 0.0);
+                                        direction = value > 0.0
+                                            ? -std::numeric_limits<double>::infinity()
+                                            : std::numeric_limits<double>::infinity();
+                                    } else if (roundingMode == 2U && residual > 0.0) {
+                                        stepAway = true;
+                                        direction = std::numeric_limits<double>::infinity();
+                                    } else if (roundingMode == 3U && residual < 0.0) {
+                                        stepAway = true;
+                                        direction = -std::numeric_limits<double>::infinity();
+                                    }
+                                    if (stepAway)
+                                        value = std::nextafter(value, direction);
+                                }
+                                inexact = residual != 0.0;
                             } else if (fpFunction == 0x02U &&
                                        std::fabs(value) < std::numeric_limits<double>::min()) {
                                 // The exact product residual may be smaller than
