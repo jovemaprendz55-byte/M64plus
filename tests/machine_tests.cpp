@@ -3674,7 +3674,7 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
 }
 
 
-void testCpuCop1DoubleArithmeticDirectedRounding() {void testCpuCop1SingleAndDoubleArithmetic() {
+void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
     auto& cpu = machine.cpu();
@@ -6420,7 +6420,6 @@ int main() {
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticInexactFlags();
-    testCpuCop1DoubleArithmeticDirectedRounding();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
