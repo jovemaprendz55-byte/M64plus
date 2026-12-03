@@ -2,7 +2,7 @@
 
 Branch: `main`
 
-Latest implementation checkpoint reviewed: `6092bc22c8e6ad9ce5eab5aa44c4071357221192`
+Latest implementation checkpoint reviewed: `2eb83ef14340fc2e76ffd2e6d8e4d1fd4c76d1ae`
 
 ## Implemented instruction groups
 
@@ -35,7 +35,7 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 
 ## Latest committed architectural correction
 
-- Corrected CP0 XContext fault-field extraction: BadVPN2 is derived from the virtual address bits [39:13] into XContext[30:4], and region R from VA[32:31] into XContext[32:31]. The PTEBase field remains preserved.
+- Corrected CP0 XContext fault-field extraction: BadVPN2 is derived from virtual-address bits VA[39:13] into XContext[30:4], and region R from VA[63:62] into XContext[32:31]. The PTEBase field remains preserved.
 - Commit: `aeff1fdfe1da0b314bced5d2e04df63eb193f124`.
 - No tests or builds were run, as requested.
 
