@@ -3722,7 +3722,9 @@ void testCpuCop1LongIntegerConversions() {
             "write CVT.L source low word");
     require(oddDestinationBus.write32(8U, fp(17U, 0U, 3U, 0x25U)),
             "encode CVT.L with odd destination");
-    require(oddDestinationMachine.runCpuInstructions(3U) == 3U,
+    require(oddDestinationMachine.runCpuInstructions(2U) == 2U,
+            "load CVT.L source before odd-destination validation");
+    require(oddDestinationMachine.stepCpu(),
             "execute CVT.L odd-destination validation");
     require(oddDestinationCpu.hasLastException() &&
                 oddDestinationCpu.lastExceptionCode() ==
