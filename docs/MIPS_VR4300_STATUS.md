@@ -32,3 +32,9 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - Do not reopen completed COP1 work without a concrete missing architectural requirement.
 - Implement remaining gaps directly and commit each substantive change to `main`.
 - This checkpoint is not a declaration that the VR4300 CPU is complete.
+
+## Latest committed architectural correction
+
+- Corrected CP0 XContext fault-field extraction: BadVPN2 is derived from the virtual address bits [39:13] into XContext[30:4], and region R from VA[32:31] into XContext[32:31]. The PTEBase field remains preserved.
+- Commit: `aeff1fdfe1da0b314bced5d2e04df63eb193f124`.
+- No tests or builds were run, as requested.
