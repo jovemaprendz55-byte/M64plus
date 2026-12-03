@@ -66,7 +66,9 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = value & kPageMaskMask;
         return true;
     case kWired:
-        registers_[index] = value & 0x1FULL;
+        // Wired is six bits wide. Bit 5 is software-visible but ignored by
+        // TLB indexing; bits 4:0 define the non-random boundary.
+        registers_[index] = value & 0x3FULL;
         registers_[kRandom] = 31;
         return true;
     case kLlAddr:
