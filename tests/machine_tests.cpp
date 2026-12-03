@@ -4174,6 +4174,39 @@ void testCpuCop1SingleAndDoubleArithmetic() {
             "CVT.S.W and CVT.D.W convert -42 correctly");
 }
 
+void testCpuCop1MovePreservesFcr31CauseAndFlags() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
+        return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
+    };
+    const auto moveSingle = [](unsigned fs, unsigned fd) {
+        return (0x11U << 26U) | (16U << 21U) |
+               (fs << 11U) | (fd << 6U) | 0x06U;
+    };
+
+    cpu.reset(0U);
+    require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                               m64plus::n64::Cp0::kStatusCu1),
+            "enable COP1 for MOV FCR31 preservation test");
+    cpu.setRegister(8U, 0x1004U); // Cause.Inexact and Flag.Inexact.
+    cpu.setRegister(9U, 0x3FC00000U); // 1.5f.
+    require(bus.write32(0U, transfer(6U, 8U, 31U)),
+            "write CTC1 to seed FCR31 Cause and Flag");
+    require(bus.write32(4U, transfer(4U, 9U, 1U)),
+            "write MTC1 source for MOV.S");
+    require(bus.write32(8U, moveSingle(1U, 2U)), "write MOV.S");
+    require(bus.write32(12U, transfer(2U, 10U, 31U)),
+            "write CFC1 to read FCR31 after MOV.S");
+    require(machine.runCpuInstructions(4U) == 4U,
+            "execute CTC1, MTC1, MOV.S and CFC1");
+    require(!cpu.hasLastException() && cpu.reg(10U) == 0x1004U,
+            "MOV.S preserves the prior FCR31 Cause and Flag fields");
+    require(static_cast<std::uint32_t>(cpu.fpr(2U)) == 0x3FC00000U,
+            "MOV.S copies the source bits to the destination FPR");
+}
+
 void testCpuCop1InstructionClassesHaveCorrectExceptionBehavior() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -7221,6 +7254,7 @@ int main() {
     testCpuCop1DoubleArithmeticInexactFlags();
     testCpuCop1SingleArithmeticDirectedRounding();
     testCpuCop1SingleAndDoubleArithmetic();
+    testCpuCop1MovePreservesFcr31CauseAndFlags();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
     testCpuCop1InexactConversionUpdatesFcr31();
