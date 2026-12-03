@@ -299,3 +299,13 @@ A interface de hardware/sistema ainda precisa chamar `MipsCpu::requestNmi()` qua
 Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=185. A especificação define NMI independente de EXL/ERL/IE, ErrorEPC, limpeza de TS, bits ERL/SR/BEV e vetor de reset.
 
 **Validação:** arquivos conferidos após os commits; nenhum teste, build ou APK foi executado.
+
+
+## CP0 Config EP/BE initialization window (2026-12-03)
+
+- CP0 now tracks whether a store instruction has been executed since reset.
+- Config.EP[27:24] and Config.BE[15] accept software writes only before the first executed integer or COP1 store instruction. After that point, writes to those fields are ignored; Config.CU and Config.K0 remain writable.
+- The lock is reset with CP0 reset. The first store attempt closes the window even if its later address translation or memory transaction raises an exception, matching the manual's restriction to initialization before any store instruction.
+- Implementation commits: `08cd269b4f0de73f4dfd2010e35898669afebfc6` (CP0 state/API), `8b263ea1156465e06d5de686490db8d8e0676d43` (CP0 write gating), and `72129848949d0b62e2669090ed690bf1cd411e46` (CPU store integration).
+- Source: NEC VR4300 User's Manual, Config register, p.152: https://hack64.net/docs/VR43XX.pdf#page=152. The manual limits EP/BE changes to uncached initialization immediately after cold reset and before a store instruction.
+- No tests, builds, APKs, or device runs were performed.
