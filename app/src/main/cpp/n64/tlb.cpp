@@ -157,7 +157,7 @@ TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
 
     const std::uint64_t canonical32 = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
-    if ((!address64Bit || virtualAddress == address || virtualAddress == canonical32) &&
+    if ((!address64Bit || virtualAddress == canonical32) &&
         address >= 0x80000000U && address < 0xC0000000U) {
         physicalAddress = address & 0x1FFFFFFFU;
         return TlbResult::Success;
