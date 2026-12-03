@@ -2899,16 +2899,25 @@ void testCpuCop1ControlRegisterTransfers() {
                                          (2U << 16U) | (31U << 11U);
     constexpr std::uint32_t ctc1Fcr31 = (0x11U << 26U) | (0x06U << 21U) |
                                          (8U << 16U) | (31U << 11U);
+    constexpr std::uint32_t ctc1Fcr31FromR9 = (0x11U << 26U) | (0x06U << 21U) |
+                                               (9U << 16U) | (31U << 11U);
+    constexpr std::uint32_t cfc1Fcr31ToR3 = (0x11U << 26U) | (0x02U << 21U) |
+                                             (3U << 16U) | (31U << 11U);
     require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
                                m64plus::n64::Cp0::kStatusCu1),
             "enable CU1 for FCR31 transfer test");
-    cpu.setRegister(8U, 0x00000000A5A55A5AULL);
-    require(bus.write32(0U, ctc1Fcr31), "write CTC1 FCR31 instruction");
-    require(bus.write32(4U, cfc1Fcr31), "write CFC1 FCR31 instruction");
-    require(machine.stepCpu(), "CTC1 writes FCR31");
-    require(machine.stepCpu(), "CFC1 reads FCR31");
-    require(!cpu.hasLastException() && cpu.reg(2U) == 0xFFFFFFFFA5A55A5AULL,
-            "CFC1 sign-extends the FCR31 value into the GPR");
+    cpu.setRegister(8U, 0xFFFFFFFFU);
+    cpu.setRegister(9U, 0x00800000U); // retain FCC0 while clearing Cause/Enable/Flags/RM
+    require(bus.write32(0U, ctc1Fcr31), "write all defined FCR31 fields");
+    require(bus.write32(4U, cfc1Fcr31), "read FCR31 defined fields");
+    require(bus.write32(8U, ctc1Fcr31FromR9), "clear FCR31 cause and sticky fields");
+    require(bus.write32(12U, cfc1Fcr31ToR3), "read FCR31 after clearing causes");
+    require(machine.runCpuInstructions(4U) == 4U,
+            "execute FCR31 write/read and cause-clear sequence");
+    require(!cpu.hasLastException() &&
+                cpu.reg(2U) == 0x000000000083FFFFULL &&
+                cpu.reg(3U) == 0x0000000000800000ULL,
+            "CTC1 writes and clears VR4300 Cause, Enable, Flag, FCC0 and RM fields");
 }
 
 void testCpuCop1InexactConversionUpdatesFcr31() {
