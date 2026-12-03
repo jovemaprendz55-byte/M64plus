@@ -279,3 +279,12 @@ A CPU não limpa mais a reserva LL/SC simplesmente porque executou qualquer stor
 Base arquitetural: a descrição NEC de LL/LLD estabelece LLbit e LLAddr e condiciona a reserva a alterações do endereço por outro processador/dispositivo; a descrição de SC/SCD define a operação condicional e seus resultados. Referências: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=452, https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=455, https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=487 e https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=489.
 
 **Validação:** alteração registrada; não foram executados testes, builds, APKs ou testes em dispositivo.
+
+
+## Wired register: preservar o bit 5
+
+A máscara de escrita de CP0.Wired foi corrigida de cinco para seis bits (0x3F). No VR4300, Wired[5] é legível e gravável por software, embora seja ignorado na seleção das entradas da TLB; apenas Wired[4:0] define o limite efetivo. Escrever Wired continua reinicializando Random para 31. O contador Random continua usando Wired[4:0] como limite inferior.
+
+Referência NEC VR4300 User's Manual, §5.4.4 Wired Register, p.150, e §5.4.2 Random Register, p.147: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=150 e https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=147.
+
+**Validação:** código e documentação registrados; nenhum teste, build ou APK foi executado.
