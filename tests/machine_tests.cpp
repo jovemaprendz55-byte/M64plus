@@ -5396,6 +5396,37 @@ void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
             "TLBR restores both EntryLo values for the large mapping");
 }
 
+void testCpuCop0TlbWriteIndexCanReplaceWiredEntry() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    require(bus.write32(0U, 0x42000002U), "write TLBWI for wired-entry test");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    require(cpu.setCp0Register(Cp0::kWired, 31U),
+            "reserve every TLB slot from random replacement");
+    require(cpu.setCp0Register(Cp0::kIndex, 0U),
+            "select wired TLB index zero for TLBWI");
+    constexpr std::uint64_t entryHi = 0x0060002AU;
+    constexpr std::uint64_t evenLo = (0x211ULL << 6U) | 7ULL;
+    constexpr std::uint64_t oddLo = (0x212ULL << 6U) | 7ULL;
+    require(cpu.setCp0Register(Cp0::kEntryHi, entryHi),
+            "set EntryHi for wired TLBWI");
+    require(cpu.setCp0Register(Cp0::kEntryLo0, evenLo),
+            "set even EntryLo for wired TLBWI");
+    require(cpu.setCp0Register(Cp0::kEntryLo1, oddLo),
+            "set odd EntryLo for wired TLBWI");
+
+    require(machine.stepCpu(), "execute TLBWI at an index below Wired");
+    m64plus::n64::TlbEntryData entry{};
+    require(cpu.readTlbEntry(0U, entry) && entry.occupied,
+            "TLBWI writes the selected wired entry instead of rejecting it");
+    require(entry.virtualPairBase == (entryHi & ~0x1FFFULL) &&
+                entry.evenPfn == 0x211U && entry.oddPfn == 0x212U,
+            "TLBWI replaces the wired slot with the requested tag and PFNs");
+}
+
 void testCpuCop0TlbWriteRandomHonorsWiredBoundary() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -8157,6 +8188,7 @@ int main() {
     testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag();
     testCpuTlbLoadDuplicateMatchSetsShutdownFlag();
     testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask();
+    testCpuCop0TlbWriteIndexCanReplaceWiredEntry();
     testCpuCop0TlbWriteRandomHonorsWiredBoundary();
     testMachineRdpRunnerHonorsCommandBudget();
     testMachineRunsRdpFillIntoFramebuffer();
