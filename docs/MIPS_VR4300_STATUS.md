@@ -107,3 +107,13 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - TLBP, TLBWI/TLBWR, TLBR, fetch/load/store translation calls, and exception-return diagnostics now pass the active CP0 64-bit-mode state rather than truncating EntryHi at the CPU call site.
 - CP0 EntryHi writes now retain the architecturally defined 64-bit `R` and VPN2 fields while continuing to clear reserved fill/low bits.
 - This is a first implementation slice, not completion of 64-bit virtual addressing: privilege-region validation, full 64-bit instruction/data address acceptance, and exception-path consistency still require implementation. No tests, builds, APKs, or device runs were performed.
+
+
+### TLB 64-bit EntryHi/tag implementation slice (2026-12-03)
+
+- `tlb.h` and `tlb.cpp`: widened the stored VPN2 tag, retained the TLB-entry address format (32-bit or 64-bit), and added 64-bit matching on EntryHi region R plus VPN2[39:13]. The existing 32-bit canonical matching path remains separate.
+- `cp0.cpp`: EntryHi software writes preserve R[63:62], VPN2[39:13], and ASID while clearing reserved fields. TLB exceptions now also load the full R/VPN2 tag into EntryHi rather than truncating to 32 bits.
+- `mips_cpu.cpp`: TLBP, TLBWI/TLBWR, TLBR, instruction fetch, load/store translation, and ERET diagnostics now carry the active 64-bit-mode selection and full EntryHi value.
+- `mips_cpu.h`: widened the diagnostic TLB VPN2 snapshot.
+- Implementation commits: `5da92b545a90e836927e442d42bab666ea6ea00f` (TLB API), `1eaa7bbfb35e807b9f931bee1a1f112df1a896f5` (TLB matching), `88cc1fd0e0da885263f7bbee878c1cff48301d30` (snapshot type), `892cb9e0292d862188a542624fed7d2ffa43d817` (CP0 EntryHi), `a98e59ebef2ed2b5d8836f7e5d8be1cb9168ad0c` (CPU integration), and `9c86b0d3daf6a894629027675786fdaf25fc89b5` (EntryHi mask correction).
+- Remaining before calling the 64-bit address path complete: 64-bit PC/effective-address acceptance, privilege checks for user/supervisor/kernel regions, and consistent address-fault behavior across fetch/load/store and CP0 exceptions. This implementation slice has not been built or tested. No APK or device run was performed.
