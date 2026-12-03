@@ -4276,8 +4276,11 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(bus.write32(12U, arithmetic(20U, 0U, 1U, 4U, 0x21U)),
             "encode CVT.D.W");
     require(bus.write32(16U, transfer(1U, 11U, 4U)), "read CVT.D.W result");
-    require(machine.runCpuInstructions(6U) == 6U,
-            "execute signed word conversions and transfers");
+    std::array<std::uint64_t, 6> dmfc1StepValues{};
+    for (std::size_t step = 0; step < dmfc1StepValues.size(); ++step) {
+        require(machine.stepCpu(), "execute one signed word conversion instruction");
+        dmfc1StepValues[step] = cpu.reg(11U);
+    }
     require(!cpu.hasLastException(),
             "CVT.S.W and CVT.D.W raise no unexpected exception");
     require(cpu.reg(10U) == 0xFFFFFFFFC2280000ULL,
@@ -4298,6 +4301,18 @@ void testCpuCop1SingleAndDoubleArithmetic() {
                   << " ExceptionCode=" << static_cast<unsigned>(cpu.lastExceptionCode())
                   << " ExceptionInstruction=0x" << cpu.lastExceptionInstruction()
                   << " PC=0x" << cpu.pc() << '\n';
+        for (std::size_t step = 0; step < dmfc1StepValues.size(); ++step) {
+            std::cerr << "DMFC1Step" << std::dec << (step + 1U)
+                      << " GPR11=0x" << std::hex << dmfc1StepValues[step]
+                      << '\n';
+        }
+        for (std::size_t index = 0; index < 8U; ++index) {
+            m64plus::n64::InstructionSnapshot snapshot{};
+            if (!cpu.readInstruction(index, snapshot)) break;
+            std::cerr << "InstructionHistory" << std::dec << index
+                      << " PC=0x" << std::hex << snapshot.pc
+                      << " Instruction=0x" << snapshot.instruction << '\n';
+        }
     }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
             "CVT.D.W converts signed word -42 correctly");
