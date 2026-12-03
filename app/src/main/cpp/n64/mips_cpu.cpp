@@ -1092,7 +1092,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (static_cast<std::uint64_t>(
                          static_cast<std::uint32_t>(fpr_[index])) << 32U) |
                     static_cast<std::uint32_t>(fpr_[index + 1U]);
-                return static_cast<std::int64_t>(bits);
+                std::int64_t value = 0;
+                std::memcpy(&value, &bits, sizeof(value));
+                return value;
             };
             const auto writeLong = [&](unsigned index, std::int64_t value) {
                 const std::uint64_t bits = static_cast<std::uint64_t>(value);
@@ -1196,7 +1198,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     fcr31_ |= (1U << 16U) | (1U << 6U);
                     if ((fcr31_ & (1U << 11U)) != 0U)
                         return takeException(ExceptionCode::FloatingPoint);
-                    writeLong(fd, static_cast<std::int64_t>(0x8000000000000000ULL));
+                    writeLong(fd, std::numeric_limits<std::int64_t>::min());
                 } else {
                     if (rounded != source) {
                         fcr31_ |= (1U << 12U) | (1U << 2U);
