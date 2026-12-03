@@ -8,7 +8,9 @@ constexpr std::uint32_t kSupportedPageMasks[] = {
     0x001FE000U, 0x007FE000U, 0x01FFE000U
 };
 constexpr std::uint64_t kRegionMask64 = 0xC000000000000000ULL;
-constexpr std::uint64_t kVpn2Mask64 = 0x000000FFFFFE0000ULL;
+// MIPS III VPN2 carries VA[39:13] for the smallest (4 KiB) pages.
+// PageMask clears the additional low VPN bits for larger paired pages.
+constexpr std::uint64_t kVpn2Mask64 = 0x000000FFFFFFE000ULL;
 
 bool supportedPageMask(std::uint32_t mask) noexcept {
     for (const auto supported : kSupportedPageMasks) {
