@@ -2366,7 +2366,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                       storeAddress, observed, rs, rt, a, b);
             }
         }
-        if (opcode != 0x38 && opcode != 0x3C) reservationValid_ = false;
+        // Keep LLbit across unrelated stores. RDRAM's reservation epoch invalidates
+        // the link only when a write touches the reserved 16-byte granule; DMA
+        // writes use the same epoch tracking. Exceptions and ERET clear it separately.
         break;
     }
     default: return takeException(ExceptionCode::ReservedInstruction);    }
