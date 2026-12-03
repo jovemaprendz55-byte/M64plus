@@ -53,3 +53,9 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 
 - COP0 64-bit transfers: DMFC0 and DMTC0 are now included in the MIPS III 64-bit execution-mode gate; they are rejected with Reserved Instruction when the active privilege mode has its 64-bit mode enable clear. MFC0/MTC0 remain unaffected.
 - COP1 64-bit transfers: DMFC1 and DMTC1 now pass through the privilege-mode 64-bit enable check, in addition to their existing FR=1 requirement. Single-word MFC1/MTC1 and FPU arithmetic paths are unchanged.
+
+## Latest CPU reset-state correction
+
+- `MipsCpu::reset()` now clears `haltOnExceptionEnabled_` along with the other execution-control state. A CPU reset can no longer inherit a prior diagnostic halt-on-exception setting from the previous run.
+- Implementation commit: `83182007bfea872c8a14ef850f3ede04236ac6fd`.
+- No tests or builds were run, as requested.
