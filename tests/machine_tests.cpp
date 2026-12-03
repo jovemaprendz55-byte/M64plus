@@ -3457,6 +3457,14 @@ void testCpuCop1DoubleArithmeticUnderflowOverflowFlags() {
             0x0008000000000000ULL, 0x0000300CU,
             "MUL.D inexact subnormal result raises Underflow and Inexact");
 
+    // Division can also produce subnormals; exact results must stay quiet.
+    runCase(0x0010000000000000ULL, 0x4000000000000000ULL, 3U,
+            0x0008000000000000ULL, 0U,
+            "DIV.D exact subnormal result does not raise Underflow or Inexact");
+    runCase(0x0010000000000000ULL, 0x4008000000000000ULL, 3U,
+            0x0005555555555555ULL, 0x0000300CU,
+            "DIV.D inexact subnormal result raises Underflow and Inexact");
+
     runCase(0x7FEFFFFFFFFFFFFFULL, 0x4000000000000000ULL, 2U,
             0x7FF0000000000000ULL, 0x00005014U,
             "MUL.D finite operands overflowing to infinity raise Overflow and Inexact");
