@@ -354,3 +354,10 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - Corrigida a chamada da operação `CACHE` para passar quatro argumentos; o coprocessador 0 permanece explícito.
 - Commit da correção: `07ba7e297e27bd5947c3dccdbdbbf8f6fd5cc3b7`.
 - Não foi feita nova compilação nem execução de testes nesta etapa, respeitando a instrução atual de deixar build/testes para o final. A compilação permanece pendente de nova execução quando autorizada.
+
+
+## Validação contínua de compilação (2026-12-03)
+
+- O workflow `Android build` agora executa também em cada push para `main`, mantendo `workflow_dispatch` disponível.
+- A execução cobre os testes nativos CMake/CTest e a compilação Android `assembleDebug`; falhas devem ser corrigidas antes de considerar o MIPS livre de erros de build.
+- O primeiro build após a correção da chamada `CACHE` ainda precisa confirmar a compilação de `mips_cpu.cpp` e dos demais arquivos C++.
