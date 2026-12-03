@@ -137,6 +137,58 @@ void testCp0TlbRefillVectorsRespectBevAndExceptionLevel() {
             "nested TLB modification updates BadVAddr and the exception code");
 }
 
+void testCp0ConfigLocksEarlyFieldsAfterFirstStore() {
+    using m64plus::n64::Cp0;
+    Cp0 cp0;
+    constexpr std::uint64_t earlyMask = (0xFULL << 24U) | (1ULL << 15U);
+    constexpr std::uint64_t alwaysMask = (1ULL << 3U) | 0x7ULL;
+    const std::uint64_t resetConfig = cp0.read(16U);
+
+    require(cp0.write(16U, ~0ULL), "write Config before the first store");
+    const std::uint64_t initializedConfig = cp0.read(16U);
+    require((initializedConfig & earlyMask) == earlyMask,
+            "Config early-initialization fields are writable before the first store");
+    require((initializedConfig & alwaysMask) == alwaysMask,
+            "Config CU and K0 fields remain writable during initialization");
+    require((initializedConfig & ~(earlyMask | alwaysMask)) ==
+                (resetConfig & ~(earlyMask | alwaysMask)),
+            "Config implementation-defined and fixed fields ignore software writes");
+
+    cp0.markStoreExecuted();
+    require(cp0.write(16U, 0ULL), "write Config after the first store");
+    const std::uint64_t lockedConfig = cp0.read(16U);
+    require((lockedConfig & earlyMask) == (initializedConfig & earlyMask),
+            "Config early fields remain locked after the first store");
+    require((lockedConfig & alwaysMask) == 0ULL,
+            "Config CU and K0 remain writable after the first store");
+}
+
+void testCp0WatchLoReadWriteMatchingAndExlDeferral() {
+    using m64plus::n64::Cp0;
+    Cp0 cp0;
+    constexpr std::uint64_t watchedAddress = 0x12345000ULL;
+    require(cp0.write(Cp0::kWatchLo, watchedAddress | 0x3ULL),
+            "program WatchLo address with read and write enables");
+    require(cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress | 7ULL), false),
+            "WatchLo read match compares the aligned eight-byte physical granule");
+    require(cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress | 3ULL), true),
+            "WatchLo write match uses the write-enable bit");
+    require(!cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress + 8ULL), false),
+            "WatchLo does not match a different eight-byte granule");
+
+    require(cp0.write(Cp0::kWatchLo, watchedAddress | 0x2ULL),
+            "disable WatchLo write matching while retaining read matching");
+    require(cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress), false),
+            "WatchLo read matching remains enabled independently");
+    require(!cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress), true),
+            "WatchLo write matching is disabled when W is clear");
+
+    require(cp0.write(Cp0::kStatus, Cp0::kStatusExl),
+            "enter EXL before checking Watch deferral");
+    require(!cp0.watchMatches(static_cast<std::uint32_t>(watchedAddress), false),
+            "WatchLo matching is deferred while EXL is set");
+}
+
 void testCp0EffectivePrivilegeControls64BitMode() {
     using m64plus::n64::Cp0;
     Cp0 cp0;
@@ -7522,6 +7574,8 @@ void testCpuCop1BranchConditionAndLikelyDelaySlot() {
 
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
+    testCp0ConfigLocksEarlyFieldsAfterFirstStore();
+    testCp0WatchLoReadWriteMatchingAndExlDeferral();
     testCp0EffectivePrivilegeControls64BitMode();
     testCpuMips3InstructionModeRestrictions();
     testCpuMips3MultiplyModeRestrictions();
