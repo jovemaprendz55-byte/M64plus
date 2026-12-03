@@ -19,6 +19,12 @@ constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFE00FFULL;
 constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
+constexpr unsigned kConfig = 16;
+constexpr std::uint64_t kConfigEc = 0x7ULL << 28U;
+constexpr std::uint64_t kConfigFixedFields = (0x06ULL << 16U) | (0x646ULL << 4U);
+constexpr std::uint64_t kConfigWritableMask =
+    (0xFULL << 24U) | (1ULL << 15U) | (1ULL << 3U) | 0x7ULL;
+constexpr std::uint64_t kConfigResetFields = (0x7ULL << 28U) | (1ULL << 15U);
 }
 
 Cp0::Cp0() { reset(); }
@@ -27,9 +33,15 @@ void Cp0::reset() noexcept {
     registers_.fill(0);
     registers_[kRandom] = 31;
     registers_[kPrId] = 0x00000B00ULL; // VR4300 implementation ID; revision 0 is unspecified.
+    // N64 VR4300 clock-ratio profile (EC=111); BE defaults to big-endian.
+    // CU and K0 are software-configurable and start deterministically at zero.
+    registers_[kConfig] = kConfigResetFields;
 }
 
 std::uint64_t Cp0::read(unsigned index) const noexcept {
+    if (index == kConfig)
+        return (registers_[kConfig] & kConfigWritableMask) |
+               kConfigEc | kConfigFixedFields;
     return index < registers_.size() ? registers_[index] : 0;
 }
 
@@ -72,6 +84,12 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
     case kCompare:
         registers_[index] = static_cast<std::uint32_t>(value);
         registers_[kCause] &= ~kCauseTimerInterrupt;
+        return true;
+    case kConfig:
+        // EC and fixed implementation fields are hardware-owned. EP, BE,
+        // CU and K0 are the software-visible writable fields.
+        registers_[kConfig] = (registers_[kConfig] & ~kConfigWritableMask) |
+                              (value & kConfigWritableMask);
         return true;
     case kStatus:
         // TS is read-only and reflects TLB shutdown state. Preserve the
