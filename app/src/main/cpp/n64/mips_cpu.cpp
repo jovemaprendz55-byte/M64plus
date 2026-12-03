@@ -49,18 +49,17 @@ bool isSignalingNaN64(std::uint64_t bits) noexcept {
     return exponent == 0x7FF0000000000000ULL && fraction != 0ULL && !quietBit;
 }
 
-bool isExactSubnormalProduct(double left, double right, double rounded) noexcept {
-    // FMA cannot expose a residual smaller than the least subnormal. Compare
-    // the exact integer significand product against the rounded subnormal
-    // instead, retaining all 106 product bits.
+bool isExactProduct(double left, double right, double target) noexcept {
+    // Compare the exact binary product with target without rounding an
+    // intermediate residual (which can itself underflow to zero).
     std::uint64_t leftBits = 0;
     std::uint64_t rightBits = 0;
-    std::uint64_t roundedBits = 0;
+    std::uint64_t targetBits = 0;
     std::memcpy(&leftBits, &left, sizeof(leftBits));
     std::memcpy(&rightBits, &right, sizeof(rightBits));
-    std::memcpy(&roundedBits, &rounded, sizeof(roundedBits));
+    std::memcpy(&targetBits, &target, sizeof(targetBits));
 
-    const auto significand = [](std::uint64_t bits) noexcept {
+    const auto significand = [](std::uint64_t bits) noexcept -> std::uint64_t {
         const std::uint64_t fraction = bits & 0x000FFFFFFFFFFFFFULL;
         const unsigned exponent = static_cast<unsigned>((bits >> 52U) & 0x7FFU);
         return exponent == 0U ? fraction : (fraction | 0x0010000000000000ULL);
@@ -70,32 +69,30 @@ bool isExactSubnormalProduct(double left, double right, double rounded) noexcept
         return exponent == 0 ? -1074 : exponent - 1023 - 52;
     };
 
-    const std::uint64_t leftSignificand = significand(leftBits);
-    const std::uint64_t rightSignificand = significand(rightBits);
-    if (leftSignificand == 0U || rightSignificand == 0U)
-        return (roundedBits & 0x7FFFFFFFFFFFFFFFULL) == 0U;
-
     using WideUnsigned = unsigned __int128;
-    const WideUnsigned exactProduct =
-        static_cast<WideUnsigned>(leftSignificand) * rightSignificand;
-    const int shift = binaryExponent(leftBits) + binaryExponent(rightBits) + 1074;
-    const WideUnsigned roundedUnits =
-        static_cast<WideUnsigned>(roundedBits & 0x000FFFFFFFFFFFFFULL);
-    if (shift >= 0) {
-        if (shift >= 128) return false;
-        const WideUnsigned maximum = ~static_cast<WideUnsigned>(0);
-        if (exactProduct > (maximum >> static_cast<unsigned>(shift)))
-            return false;
-        return (exactProduct << static_cast<unsigned>(shift)) == roundedUnits;
-    }
-    const unsigned rightShift = static_cast<unsigned>(-shift);
-    if (rightShift >= 128) return false;
-    const WideUnsigned mask =
-        (static_cast<WideUnsigned>(1) << rightShift) - 1U;
-    return (exactProduct & mask) == 0U &&
-           (exactProduct >> rightShift) == roundedUnits;
-}
+    WideUnsigned product = static_cast<WideUnsigned>(significand(leftBits)) *
+                           significand(rightBits);
+    std::uint64_t targetSignificand = significand(targetBits);
+    const bool productNegative =
+        ((leftBits ^ rightBits) & 0x8000000000000000ULL) != 0ULL;
+    const bool targetNegative = (targetBits & 0x8000000000000000ULL) != 0ULL;
+    if (productNegative != targetNegative) return false;
+    if (product == 0U || targetSignificand == 0U)
+        return product == 0U && targetSignificand == 0U;
 
+    int productExponent = binaryExponent(leftBits) + binaryExponent(rightBits);
+    int targetExponent = binaryExponent(targetBits);
+    while ((product & 1U) == 0U) {
+        product >>= 1U;
+        ++productExponent;
+    }
+    while ((targetSignificand & 1U) == 0U) {
+        targetSignificand >>= 1U;
+        ++targetExponent;
+    }
+    return productExponent == targetExponent &&
+           product == static_cast<WideUnsigned>(targetSignificand);
+}
 }
 MipsCpu::MipsCpu() { reset(); }
 void MipsCpu::reset(std::uint64_t pc) {
@@ -1382,10 +1379,16 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                 // The exact product residual may be smaller than
                                 // the least subnormal and therefore round to zero
                                 // inside FMA. Inspect the integer significands.
-                                inexact = !isExactSubnormalProduct(left, right, value);
+                                inexact = !isExactProduct(left, right, value);
                             } else if (fpFunction == 0x02U) {
                                 residual = std::fma(left, right, -value);
                                 inexact = residual != 0.0;
+                            } else if (right != 0.0 &&
+                                       std::fabs(value) < std::numeric_limits<double>::min()) {
+                                // The quotient residual can be below the
+                                // representable range; compare value * divisor
+                                // with the dividend using exact significands.
+                                inexact = !isExactProduct(value, right, left);
                             } else if (right != 0.0) {
                                 residual = std::fma(-value, right, left);
                                 inexact = residual != 0.0;
