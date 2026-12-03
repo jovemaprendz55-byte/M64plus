@@ -220,3 +220,14 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commits: header `73534ba1b5938c02b446900ae57baafc65842297` (register index) and implementation `5c755b5303f99423ee72e706234eb78463be91a3`.
 - NEC VR4300 User's Manual identifies Imp=`0x0B`, while Rev is silicon-revision dependent: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=151. N64 boot initialization references PRId `0x00000B00`: https://n64readthedocs.io/.
 - No tests, builds, APKs or device runs were performed.
+
+
+## CP0 Config register (16) implementation slice (2026-12-03)
+
+- Added Config register reads with the VR4300 hardwired fields merged on read: bits 23:16 = 0x06 and bits 14:4 = 0x646. These fields cannot be erased by MTC0.
+- Implemented writable EP[27:24], BE[15], CU[3], and K0[2:0]; EC[30:28] remains hardware-owned.
+- Reset profile initializes BE=1 and EP=0. The N64 VR4300 profile uses EC=111 (1.5:1). CU and K0 are initialized deterministically to zero because the hardware manual leaves them undefined after reset.
+- Remaining caveat: the manual restricts EP and BE changes to early cold-reset initialization before stores. The current CP0 interface has no initialization-phase/store-history signal, so this timing restriction is not yet enforced.
+- Implementation commit: `043661c96b1321e126ab4bdea578b8c68147e123`.
+- Source: NEC VR4300 User's Manual, Config register, pp. 151-153: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=151.
+- No tests, builds, APKs, or device runs were performed.
