@@ -22,6 +22,22 @@ std::uint32_t pageOffsetMask(std::uint32_t mask) noexcept {
 std::uint32_t pairAddressMask(std::uint32_t mask) noexcept {
     return (pageOffsetMask(mask) << 1U) | 1U;
 }
+
+// The VR4300 64-bit mapped segments constrain VA[61:40]. Region 00
+// (xuseg/xkuseg), region 01 (xsseg/xksseg), and the 64-bit xkseg
+// window require zeroes. Region 11 also supports the sign-extended
+// 32-bit compatibility windows (csseg/CKSEG), whose VA[61:40]
+// are all ones. Region 10 is xkphys and is never TLB-mapped.
+bool valid64BitMappedAddress(std::uint64_t address) noexcept {
+    constexpr std::uint64_t kRegionMask = 0xC000000000000000ULL;
+    constexpr std::uint64_t kUpperSegmentMask = 0x3FFFFF0000000000ULL;
+    const std::uint64_t region = address & kRegionMask;
+    const std::uint64_t upper = address & kUpperSegmentMask;
+    if (region == 0x8000000000000000ULL) return false;
+    if (region == 0xC000000000000000ULL)
+        return upper == 0ULL || upper == kUpperSegmentMask;
+    return upper == 0ULL;
+}
 }
 
 Tlb::Tlb() noexcept { reset(); }
@@ -80,6 +96,7 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
 int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
                bool address64Bit) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
+    if (address64Bit && !valid64BitMappedAddress(virtualAddress)) return -1;
     if (!address64Bit) {
         const std::uint64_t canonical = static_cast<std::uint64_t>(
             static_cast<std::int64_t>(static_cast<std::int32_t>(address)));
