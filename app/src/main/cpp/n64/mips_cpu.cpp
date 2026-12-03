@@ -162,6 +162,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
     tlbEnabled_ = false;
+    haltOnExceptionEnabled_ = false;
     hasLastException_ = false;
     lastExceptionTlbRefill_ = false;
     haltedOnException_ = false;
