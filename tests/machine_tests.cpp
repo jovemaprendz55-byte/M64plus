@@ -5243,6 +5243,8 @@ void testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag() {
     require(machine.stepCpu(), "execute TLBP against duplicate tags");
     require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) != 0U,
             "TLBP detects multiple matching entries and sets hardware Status.TS");
+    require(!machine.stepCpu(),
+            "VR4300 remains shut down after duplicate TLBP until hardware reset");
 }
 
 
@@ -5274,6 +5276,7 @@ void testCpuTlbLoadDuplicateMatchSetsShutdownFlag() {
     require(cpu.setCp0Register(Cp0::kEntryLo1, entryLo1),
             "set odd page for first duplicate load mapping");
     cpu.setRegister(8U, 0x00400000U);
+    cpu.setRegister(9U, 0xA5A5A5A5U);
 
     require(machine.stepCpu(), "install first duplicate mapping before load");
     require(cpu.setCp0Register(Cp0::kIndex, 3U),
@@ -5282,9 +5285,13 @@ void testCpuTlbLoadDuplicateMatchSetsShutdownFlag() {
     require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) == 0U,
             "duplicate mappings alone leave TLB shutdown clear");
 
-    require(machine.stepCpu(), "execute load through duplicate TLB mappings");
+    require(!machine.stepCpu(), "duplicate TLB load triggers terminal VR4300 shutdown");
     require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) != 0U,
             "data load detects multiple TLB matches and sets hardware Status.TS");
+    require(cpu.reg(9U) == 0xA5A5A5A5U,
+            "load does not consume an arbitrary translation after duplicate matches");
+    require(!machine.stepCpu(),
+            "VR4300 does not resume execution after TLB shutdown");
 }
 
 void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
