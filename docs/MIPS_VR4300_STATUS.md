@@ -193,3 +193,12 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commits: `4b0a759a3f846cd74dad747c8ac77f2b4beb45ed` (CP0 interface), `10080c5f81d4c3d9b03c416da9bca7a1c9f69508` (CP0 vector selection), and `d3f8a9275353284f57188f5c1dcf4c0f30bc9e58` (CPU mode selection and diagnostic vector recognition).
 - Based on the NEC VR4300 User's Manual, Exception Vector Locations and TLB/XTLB Refill Exception processing: https://bitsavers.trailing-edge.com/components/nec/mips/1995_NEC_VR4300_MIPS_RISC_Microprocessor_Users_Manual.pdf#page=136 and #page=144.
 - No tests, builds, APKs, or device runs were performed.
+
+
+## CP0 Status writable-field correction (2026-12-03)
+
+- Restricted software writes to CP0 Status to the VR4300-defined writable fields using mask `0xFF54FFFF`.
+- Reserved bits and the unused CE/DE fields now read as zero after writes. The hardware-owned TS bit is preserved rather than overwritten by software. Writable fields (including CU/RP/FR/RE/ITS, BEV, SR, CH, interrupt masks, KX/SX/UX, KSU, ERL/EXL and IE) remain writable.
+- Implementation commit: `8705cf9b3c8473410a944ab2d2a2dbbdf41de673`.
+- Based on the NEC VR4300 User's Manual, Status Register format and Table 4-3, pages 98-100: https://bitsavers.trailing-edge.com/components/nec/mips/1995_NEC_VR4300_MIPS_RISC_Microprocessor_Users_Manual.pdf#page=123.
+- No tests, builds, APKs or device runs were performed.
