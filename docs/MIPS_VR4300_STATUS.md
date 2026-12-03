@@ -361,3 +361,13 @@ Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: ht
 - O workflow `Android build` agora executa também em cada push para `main`, mantendo `workflow_dispatch` disponível.
 - A execução cobre os testes nativos CMake/CTest e a compilação Android `assembleDebug`; falhas devem ser corrigidas antes de considerar o MIPS livre de erros de build.
 - O primeiro build após a correção da chamada `CACHE` ainda precisa confirmar a compilação de `mips_cpu.cpp` e dos demais arquivos C++.
+
+
+## Resultado da execução Android build #1700 (2026-12-03)
+
+- A etapa Android `assembleDebug` concluiu com sucesso e o artefato APK foi enviado.
+- A etapa `native-host-tests` falhou durante a compilação dos testes, antes de executar CTest.
+- Erro: `tests/machine_tests.cpp:3636` usa `std::numeric_limits<std::int64_t>::max()` sem incluir `<limits>`.
+- Corrigido adicionando `#include <limits>` em `tests/machine_tests.cpp`.
+- Commit da correção: `7d2a1128b810f25f06a678d90c4e135f7db0a5c7`.
+- Nova execução ainda não foi localizada; portanto, o build nativo permanece sem confirmação e CTest ainda não foi executado.
