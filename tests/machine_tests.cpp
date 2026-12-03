@@ -1655,6 +1655,55 @@ void testCpuDoublewordLoadLinkedStoreConditional() {
 }
 
 
+void testCpuLoadLinkedStoreConditionalDetectsPiDmaWrite() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+
+    std::vector<std::uint8_t> rom(0x48U, 0U);
+    rom[0] = 0x80U;
+    rom[1] = 0x37U;
+    rom[2] = 0x12U;
+    rom[3] = 0x40U;
+    rom[0x40U] = 0xA1U;
+    rom[0x41U] = 0xB2U;
+    rom[0x42U] = 0xC3U;
+    rom[0x43U] = 0xD4U;
+    require(bus.loadCartridge(rom.data(), rom.size()),
+            "load cartridge payload for PI DMA LL/SC test");
+
+    constexpr std::uint32_t target = 0x300U;
+    require(bus.write32(target, 0x12345678U),
+            "initialize LL/SC target before PI DMA");
+
+    // LL t1, 0(t0); SC t1, 0(t0)
+    require(bus.write32(0x000U, 0xC1090000U),
+            "write LL before PI DMA");
+    require(bus.write32(0x004U, 0xE1090000U),
+            "write SC after PI DMA");
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    cpu.setRegister(8U, target);
+    require(machine.stepCpu(), "LL establishes reservation before PI DMA");
+
+    require(bus.write32(Bus::kPiDramAddr, target),
+            "set PI DMA destination to reserved granule");
+    require(bus.write32(Bus::kPiCartAddr, Bus::kCartridgeBase + 0x40U),
+            "set PI DMA source to cartridge payload");
+    require(bus.write32(Bus::kPiWriteLength, 3U),
+            "PI DMA overwrites reserved granule between LL and SC");
+
+    std::uint32_t dmaValue = 0U;
+    require(bus.read32(target, dmaValue) && dmaValue == 0xA1B2C3D4U,
+            "PI DMA changes the reserved RDRAM word");
+
+    require(machine.stepCpu(), "SC executes after PI DMA changed its reservation");
+    require(cpu.reg(9U) == 0U,
+            "SC fails after PI DMA writes within the reserved 16-byte granule");
+    require(bus.read32(target, dmaValue) && dmaValue == 0xA1B2C3D4U,
+            "failed SC does not overwrite the PI DMA payload");
+}
+
+
 void testCpuLoadLinkedStoreConditionalIgnoresUnrelatedBusWrites() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -6984,6 +7033,7 @@ int main() {
     testCpuWordDivideBoundaryCases();
     testCpuWordMultiplyBoundaryCases();
     testCpuLoadLinkedStoreConditional();
+    testCpuLoadLinkedStoreConditionalDetectsPiDmaWrite();
     testCpuLoadLinkedStoreConditionalIgnoresUnrelatedBusWrites();
     testCpuLoadLinkedStoreConditionalDetectsWritesInSameGranule();
     testCpuLoadLinkedStoreConditionalDetectsBusWrites();
