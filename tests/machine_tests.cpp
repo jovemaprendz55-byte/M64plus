@@ -3623,10 +3623,58 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
     runCase(0x3FF0000000000000ULL, 0x4024000000000000ULL, 3U,
             0x3FB999999999999AULL,
             "DIV.D detects a non-exact quotient and records Inexact");
+
+    const auto runDirectedCase = [&](std::uint64_t leftBits, std::uint64_t rightBits,
+                                     unsigned function, unsigned roundingMode,
+                                     std::uint64_t expectedBits,
+                                     std::uint32_t expectedFlags,
+                                     const char* description) {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1 |
+                                   m64plus::n64::Cp0::kStatusFr),
+                "enable CU1 and FR=1 for directed double rounding test");
+        cpu.setRegister(8U, leftBits);
+        cpu.setRegister(9U, rightBits);
+        cpu.setRegister(10U, roundingMode);
+        require(bus.write32(0U, transfer(5U, 8U, 1U)),
+                "load first directed-rounding operand");
+        require(bus.write32(4U, transfer(5U, 9U, 2U)),
+                "load second directed-rounding operand");
+        require(bus.write32(8U, transfer(6U, 10U, 31U)),
+                "write FCR31 rounding mode with CTC1");
+        require(bus.write32(12U, arithmetic(2U, 1U, 3U, function)),
+                "execute directed ADD.D or SUB.D");
+        require(bus.write32(16U, transfer(1U, 11U, 3U)),
+                "read directed double result");
+        require(bus.write32(20U, cfc1Fcr31),
+                "read directed double FCR31 flags");
+        require(machine.runCpuInstructions(6U) == 6U,
+                "execute directed double arithmetic and inspect result/flags");
+        require(!cpu.hasLastException() && cpu.reg(11U) == expectedBits &&
+                    static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
+                description);
+    };
+
+    runDirectedCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL,
+                    0U, 2U, 0x3FF0000000000001ULL, 0x00001006U,
+                    "ADD.D rounds a positive halfway result toward positive infinity");
+    runDirectedCase(0x3FF0000000000000ULL, 0x3CA0000000000000ULL,
+                    0U, 3U, 0x3FF0000000000000ULL, 0x00001007U,
+                    "ADD.D rounds a positive halfway result toward negative infinity");
+    runDirectedCase(0x3FF0000000000000ULL, 0x3C90000000000000ULL,
+                    1U, 3U, 0x3FEFFFFFFFFFFFFFULL, 0x00001007U,
+                    "SUB.D rounds a negative residual toward negative infinity");
+    runDirectedCase(0x3FF0000000000000ULL, 0x3C90000000000000ULL,
+                    1U, 2U, 0x3FF0000000000000ULL, 0x00001006U,
+                    "SUB.D rounds a negative residual toward positive infinity");
 }
 
 
-void testCpuCop1SingleAndDoubleArithmetic() {
+void testCpuCop1DoubleArithmeticDirectedRounding() {void testCpuCop1SingleAndDoubleArithmetic() {
     N64Machine machine;
     Bus& bus = machine.bus();
     auto& cpu = machine.cpu();
@@ -6372,6 +6420,7 @@ int main() {
     testCpuCop1DoubleArithmeticEnabledOverflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticEnabledUnderflowTrapBeforeWrite();
     testCpuCop1DoubleArithmeticInexactFlags();
+    testCpuCop1DoubleArithmeticDirectedRounding();
     testCpuCop1SingleAndDoubleArithmetic();
     testCpuCop1InstructionClassesHaveCorrectExceptionBehavior();
     testCpuCop1ControlRegisterTransfers();
