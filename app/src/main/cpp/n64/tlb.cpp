@@ -55,6 +55,7 @@ bool Tlb::writeEntry(std::size_t index, std::uint64_t entryHi,
         return false;
 
     const std::uint32_t pairMask = pairAddressMask(pageMask);
+    (void)address64Bit; // TLB tags are shared across 32- and 64-bit modes.
     Entry entry{};
     // TLB entries are architectural address tags, not mode-tagged cache
     // entries. Preserve Region and the complete VPN2 in both 32- and 64-bit
