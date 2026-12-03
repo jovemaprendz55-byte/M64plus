@@ -8,7 +8,7 @@ enum class ExceptionCode : std::uint8_t {
     Interrupt = 0, TlbModification = 1, TlbLoad = 2, TlbStore = 3,
     AddressLoad = 4, AddressStore = 5, BusInstruction = 6, BusData = 7,
     Syscall = 8, Breakpoint = 9, ReservedInstruction = 10,
-    CoprocessorUnusable = 11, Overflow = 12, Trap = 13, FloatingPoint = 15
+    CoprocessorUnusable = 11, Overflow = 12, Trap = 13, FloatingPoint = 15, Watch = 23
 };
 
 class Cp0 final {
@@ -29,6 +29,8 @@ public:
     static constexpr unsigned kEpc = 14;
     static constexpr unsigned kPrId = 15;
     static constexpr unsigned kLlAddr = 17;
+    static constexpr unsigned kWatchLo = 18;
+    static constexpr unsigned kWatchHi = 19;
     static constexpr unsigned kErrorEpc = 30;
     static constexpr unsigned kXContext = 20;
     static constexpr std::uint64_t kStatusExl = 1ULL << 1U;
@@ -59,6 +61,8 @@ public:
     bool supervisorMode() const noexcept;
     // True when the current privilege level is configured for 64-bit operation.
     bool supports64BitMode() const noexcept;
+    // Detects an enabled WatchLo match against a translated physical address.
+    bool watchMatches(std::uint32_t physicalAddress, bool isStore) const noexcept;
     std::uint64_t raiseException(ExceptionCode code, std::uint64_t instructionPc,
                                  bool inDelaySlot = false,
                                  std::uint64_t badAddress = 0,
