@@ -1739,7 +1739,17 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                     if (stepAway)
                                         value = std::nextafter(value, direction);
                                 }
-                                inexact = residual != 0.0;
+                                // The extended host type may not have enough
+                                // significand bits to retain a tiny operand when
+                                // subtracting values near the normal boundary.
+                                // Recover the exact residual when left - result
+                                // is representable, then compare it with right.
+                                const double recoveredResidual =
+                                    std::fma(1.0, left, -value);
+                                const bool exactByFma = fpFunction == 0x00U
+                                    ? recoveredResidual == -right
+                                    : recoveredResidual == right;
+                                inexact = residual != 0.0 && !exactByFma;
                             } else if (fpFunction == 0x02U &&
                                        std::fabs(value) < std::numeric_limits<double>::min()) {
                                 // The exact product residual may be smaller than
