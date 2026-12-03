@@ -6518,6 +6518,40 @@ void testCpuCop1MemoryTransfers() {
         require(!cpu.hasLastException(), "double COP1 transfers complete without exception");
     }
 
+
+    // FR=0 LDC1/SDC1 transfer a doubleword through the even/odd FPR pair.
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 and FR=0 for paired double COP1 transfers");
+        cpu.setRegister(8U, 0x100U);
+        constexpr std::uint64_t value = 0x89ABCDEF01234567ULL;
+        require(bus.write64(0x100U, value), "seed FR=0 LDC1 source doubleword");
+        require(bus.write32(0U, memoryInstruction(0x35U, 8U, 4U, 0U)),
+                "write FR=0 LDC1 instruction");
+        require(bus.write32(4U, memoryInstruction(0x3DU, 8U, 4U, 8U)),
+                "write FR=0 SDC1 instruction");
+        require(bus.write32(8U, transfer(0U, 10U, 4U)),
+                "write MFC1 for even half of FR=0 pair");
+        require(bus.write32(12U, transfer(0U, 11U, 5U)),
+                "write MFC1 for odd half of FR=0 pair");
+        require(machine.runCpuInstructions(4U) == 4U,
+                "execute FR=0 LDC1, SDC1 and paired MFC1 instructions");
+        std::uint64_t stored = 0;
+        require(bus.read64(0x108U, stored) && stored == value,
+                "FR=0 LDC1 and SDC1 preserve the even/odd pair in big-endian order");
+        require(cpu.reg(10U) == 0xFFFFFFFF89ABCDEFULL &&
+                    cpu.reg(11U) == 0x0000000001234567ULL,
+                "FR=0 LDC1 writes the high word to the even FPR and low word to odd FPR");
+        require(!cpu.hasLastException(), "FR=0 paired COP1 transfers complete without exception");
+    }
+
+
     // FR=0 doubleword transfers require an even register pair.
     {
         N64Machine machine;
@@ -6534,6 +6568,22 @@ void testCpuCop1MemoryTransfers() {
         require(machine.stepCpu(), "execute invalid FR=0 LDC1");
         require(cpu.hasLastException() && cpu.lastExceptionCode() == 10U,
                 "LDC1 to an odd FPR raises Reserved Instruction in FR=0 mode");
+    }
+    {
+        N64Machine machine;
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0U);
+        cpu.setTlbEnabled(false);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 with FR=0 for SDC1 pair validation");
+        cpu.setRegister(8U, 0x100U);
+        require(bus.write32(0U, memoryInstruction(0x3DU, 8U, 3U, 0U)),
+                "write odd-register SDC1 instruction in FR=0 mode");
+        require(machine.stepCpu(), "execute invalid FR=0 SDC1");
+        require(cpu.hasLastException() && cpu.lastExceptionCode() == 10U,
+                "SDC1 from an odd FPR raises Reserved Instruction in FR=0 mode");
     }
 
     // CU1 is checked before attempting the memory access.
