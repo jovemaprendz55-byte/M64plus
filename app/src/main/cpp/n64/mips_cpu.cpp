@@ -2029,11 +2029,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 TlbEntryData entry{};
                 const auto index = static_cast<std::size_t>(cp0_.read(Cp0::kIndex) & 0x1FU);
                 if (!tlb_.readEntry(index, entry)) return takeException(ExceptionCode::ReservedInstruction);
-                const std::uint64_t globalBit = entry.global ? 1ULL : 0ULL;
                 const std::uint64_t evenLo = (static_cast<std::uint64_t>(entry.evenPfn) << 6U) |
-                    (entry.evenDirty ? 4ULL : 0ULL) | (entry.evenValid ? 2ULL : 0ULL) | globalBit;
+                    (entry.evenDirty ? 4ULL : 0ULL) | (entry.evenValid ? 2ULL : 0ULL) |
+                    (entry.evenGlobal ? 1ULL : 0ULL);
                 const std::uint64_t oddLo = (static_cast<std::uint64_t>(entry.oddPfn) << 6U) |
-                    (entry.oddDirty ? 4ULL : 0ULL) | (entry.oddValid ? 2ULL : 0ULL) | globalBit;
+                    (entry.oddDirty ? 4ULL : 0ULL) | (entry.oddValid ? 2ULL : 0ULL) |
+                    (entry.oddGlobal ? 1ULL : 0ULL);
                 cp0_.write(Cp0::kEntryHi, entry.virtualPairBase | entry.asid);
                 cp0_.write(Cp0::kPageMask, entry.pageMask);
                 cp0_.write(Cp0::kEntryLo0, evenLo);
@@ -2045,13 +2046,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 const std::uint64_t oddLo = cp0_.read(Cp0::kEntryLo1);
                 const std::size_t index = static_cast<std::size_t>(
                     (function == 0x02 ? cp0_.read(Cp0::kIndex) : cp0_.read(Cp0::kRandom)) & 0x1FU);
-                const bool global = (evenLo & 1ULL) != 0 && (oddLo & 1ULL) != 0;
-                if (!tlb_.writeEntry(index, entryHi,
+                if (!tlb_.writeEntryWithGlobalBits(index, entryHi,
                     static_cast<std::uint8_t>(entryHi & 0xFFU),
                     static_cast<std::uint32_t>((evenLo >> 6U) & 0xFFFFFU),
                     static_cast<std::uint32_t>((oddLo >> 6U) & 0xFFFFFU),
                     (evenLo & 2ULL) != 0, (oddLo & 2ULL) != 0,
-                    (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0, global,
+                    (evenLo & 4ULL) != 0, (oddLo & 4ULL) != 0,
+                    (evenLo & 1ULL) != 0, (oddLo & 1ULL) != 0,
                     static_cast<std::uint32_t>(cp0_.read(Cp0::kPageMask)),
                     cp0_.supports64BitMode()))
                     return takeException(ExceptionCode::ReservedInstruction);
