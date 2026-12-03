@@ -231,3 +231,14 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commit: `043661c96b1321e126ab4bdea578b8c68147e123`.
 - Source: NEC VR4300 User's Manual, Config register, pp. 151-153: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=151.
 - No tests, builds, APKs, or device runs were performed.
+
+
+## TLB multiple-match Status.TS handling (2026-12-03)
+
+- TLB lookup now scans all 32 entries instead of returning immediately at the first match, preserving the first matching entry for deterministic translation while reporting whether additional entries also match.
+- Instruction fetch, data loads, and data stores propagate that collision indication to CP0. CP0 sets the hardware-owned Status.TS bit, which remains sticky and is preserved by software Status writes.
+- This follows the VR4300 manual's later silicon clarification: when multiple entries match during a TLB access, the processor continues operating rather than shutting down, but Status.TS is set. This supersedes the older manual text that described a full TLB shutdown requiring reset.
+- The manual describes the result of multiple matching entries as undefined; selecting the first matching entry is only a deterministic emulator fallback, not a claim of hardware-defined priority.
+- Implementation commits: `292b7117988cb579fd46613a88a90328298da172`, `dbd95afa89e481409d1ab2e4b7d91aa55147ba31`, `d09e5696e07493ee1bd3b8386b10094dd79d2ae5`, `ee68af989066617479f98bed85e1e95b3018bc9b`, `d23075aeb1d0c4fece3541ded670077a816eb480`, `4cdc7b5d216227f682a30d645cdccb620c385d6b`, `977f2e4d0c5a166304ebd47f6c5c2225f0e2d716`.
+- Source: NEC VR4300 User's Manual, TLB multiple-match discussion and Status.TS description: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=167.
+- No tests, builds, APKs, or device runs were performed.
