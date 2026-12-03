@@ -49,6 +49,7 @@ public:
     // Advance the architectural timers independently for future cycle scheduling.
     void tickCount() noexcept;
     void tickRandom() noexcept;
+    // Hardware sets TS after a multiple-match TLB access; software cannot clear it.
     // Compatibility helper: one legacy CPU-step tick advances both counters.
     void tick() noexcept;
     void setExternalInterrupt(bool asserted) noexcept;
@@ -65,6 +66,7 @@ public:
                                  unsigned coprocessorNumber = 0) noexcept;
     std::uint64_t exceptionReturn() noexcept;
     bool exceptionLevel() const noexcept;
+    void setTlbShutdown() noexcept;
 private:
     std::array<std::uint64_t, 32> registers_{};
 };
