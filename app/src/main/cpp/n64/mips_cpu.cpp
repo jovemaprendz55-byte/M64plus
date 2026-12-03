@@ -1546,13 +1546,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
                         const double residual = std::fma(value, value, -left);
                         if (residual != 0.0) {
                             const unsigned roundingMode = fcr31_ & 0x03U;
-                            if ((roundingMode == 2U && residual > 0.0) ||
-                                ((roundingMode == 1U || roundingMode == 3U) &&
-                                 residual < 0.0)) {
+                            // residual = roundedRoot^2 - radicand:
+                            // positive means the candidate is above the exact root.
+                            if (((roundingMode == 1U || roundingMode == 3U) &&
+                                 residual > 0.0) ||
+                                (roundingMode == 2U && residual < 0.0)) {
                                 value = std::nextafter(
                                     value, residual > 0.0
-                                        ? std::numeric_limits<double>::infinity()
-                                        : -std::numeric_limits<double>::infinity());
+                                        ? -std::numeric_limits<double>::infinity()
+                                        : std::numeric_limits<double>::infinity());
                             }
                             fcr31_ |= (1U << 12U) | (1U << 2U);
                             if ((fcr31_ & (1U << 7U)) != 0U)
