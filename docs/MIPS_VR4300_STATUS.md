@@ -288,3 +288,14 @@ A máscara de escrita de CP0.Wired foi corrigida de cinco para seis bits (0x3F).
 Referência NEC VR4300 User's Manual, §5.4.4 Wired Register, p.150, e §5.4.2 Random Register, p.147: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=150 e https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=147.
 
 **Validação:** código e documentação registrados; nenhum teste, build ou APK foi executado.
+
+
+## Entrada de NMI do VR4300
+
+Foi adicionada uma entrada explícita de NMI à CPU. `MipsCpu::requestNmi()` enfileira a solicitação e ela é aceita no próximo limite de instrução, sem depender de IE, EXL ou ERL; se houver delay slot de branch pendente, a solicitação aguarda o fim desse slot. A entrada salva o PC de reinício em CP0.ErrorEPC, limpa Status.TS, ativa Status.ERL, Status.SR e Status.BEV e desvia para `0xFFFFFFFFBFC00000`. O caminho preserva GPR/FPR, EPC, Cause, TLB e a reserva LLbit; não avança Count/Random como se uma instrução tivesse sido executada. `reset()` limpa uma NMI ainda pendente.
+
+A interface de hardware/sistema ainda precisa chamar `MipsCpu::requestNmi()` quando a linha ou evento NMI do console for acionado; este commit disponibiliza a entrada no núcleo da CPU, mas não inventa uma origem de sinal no barramento.
+
+Referência: NEC VR4300 User's Manual, §6.4.6 Non-Maskable Interrupt, p.185: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=185. A especificação define NMI independente de EXL/ERL/IE, ErrorEPC, limpeza de TS, bits ERL/SR/BEV e vetor de reset.
+
+**Validação:** arquivos conferidos após os commits; nenhum teste, build ou APK foi executado.
