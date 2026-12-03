@@ -191,9 +191,9 @@ public final class MainActivity extends Activity {
         rspRuntimeView.setText(diagnosticLine(diagnostic, "RSP halted=", "RSP: sem dados")
                 + " • total da sessão=" + rspInstructionsTotal);
         String frameLine = diagnosticLine(diagnostic, "Framebuffer:", "Framebuffer: sem imagem selecionada");
-        String frameState = framebuffer == null ? "" : framebuffer.replace('\\n', ' ').trim();
-        rdpRuntimeView.setText("RDP / VI • comandos=" + rdpCommandsTotal + "\\n"
-                + frameLine + (frameState.isEmpty() ? "" : "\\n" + frameState));
+        String frameState = framebuffer == null ? "" : framebuffer.replace('\n', ' ').trim();
+        rdpRuntimeView.setText("RDP / VI • comandos=" + rdpCommandsTotal + "\n"
+                + frameLine + (frameState.isEmpty() ? "" : "\n" + frameState));
     }
 
     private void copyDiagnosticLogs() {
