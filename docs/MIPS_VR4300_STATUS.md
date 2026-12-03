@@ -183,3 +183,13 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - The previous expression incorrectly copied VA[32:31], which could make 64-bit TLB refill software construct the wrong page-table address for regioned virtual addresses. BadVPN2 [39:13] to XContext[30:4] and PTEBase preservation are unchanged.
 - Implementation commit: `2eb83ef14340fc2e76ffd2e6d8e4d1fd4c76d1ae`.
 - No tests, builds, APKs or device runs were performed.
+
+
+## 32-bit TLB refill versus 64-bit XTLB refill vectors (2026-12-03)
+
+- Corrected CP0 exception entry to distinguish ordinary 32-bit TLB refill misses from 64-bit XTLB refill misses.
+- A 32-bit refill continues to use offset `0x000`; a 64-bit XTLB refill now uses offset `0x080`, added to the normal or BEV bootstrap refill base. Nested faults and TLB invalid/modified exceptions continue to use the general exception vector.
+- The CPU selects the XTLB form from the active UX/SX/KX address mode before exception entry sets EXL, and the refill-handler diagnostic capture recognizes both vector offsets.
+- Implementation commits: `4b0a759a3f846cd74dad747c8ac77f2b4beb45ed` (CP0 interface), `10080c5f81d4c3d9b03c416da9bca7a1c9f69508` (CP0 vector selection), and `d3f8a9275353284f57188f5c1dcf4c0f30bc9e58` (CPU mode selection and diagnostic vector recognition).
+- Based on the NEC VR4300 User's Manual, Exception Vector Locations and TLB/XTLB Refill Exception processing: https://bitsavers.trailing-edge.com/components/nec/mips/1995_NEC_VR4300_MIPS_RISC_Microprocessor_Users_Manual.pdf#page=136 and #page=144.
+- No tests, builds, APKs, or device runs were performed.
