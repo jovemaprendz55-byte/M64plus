@@ -3747,7 +3747,9 @@ void testCpuCop1LongIntegerConversions() {
             "load 32-bit User CVT.L source");
     require(user32Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
             "encode 32-bit User CVT.L");
-    require(user32Machine.runCpuInstructions(2U) == 2U,
+    require(user32Machine.runCpuInstructions(1U) == 1U,
+            "load 32-bit User CVT.L source");
+    require(user32Machine.stepCpu(),
             "execute 32-bit User CVT.L privilege check");
     require(user32Cpu.hasLastException() &&
                 user32Cpu.lastExceptionCode() ==
