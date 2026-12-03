@@ -649,8 +649,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
     // NMI is accepted at an instruction boundary even while EXL/ERL/IE mask normal IRQs.
     if (!inDelaySlot && pendingNmi_) {
         pendingNmi_ = false;
-        // NMI preserves the architectural CPU and memory state; only CP0's
-        // ErrorEPC/Status fields and the program counter change.
+        // NMI is an exception entry: discard any LL/SC reservation just as
+        // for synchronous exceptions and maskable interrupts.
+        reservationValid_ = false;
         pc_ = cp0_.raiseNmi(pc_);
         return true;
     }
