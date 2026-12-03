@@ -4280,8 +4280,8 @@ void testCpuCop1SingleAndDoubleArithmetic() {
             "execute signed word conversions and transfers");
     require(!cpu.hasLastException(),
             "CVT.S.W and CVT.D.W raise no unexpected exception");
-    require(cpu.reg(10U) == 0xC2280000U,
-            "CVT.S.W converts signed word -42 correctly");
+    require(cpu.reg(10U) == 0xFFFFFFFFC2280000ULL,
+            "CVT.S.W result is read through sign-extending MFC1");
     require(cpu.reg(11U) == 0xC045000000000000ULL,
             "CVT.D.W converts signed word -42 correctly");
 }
