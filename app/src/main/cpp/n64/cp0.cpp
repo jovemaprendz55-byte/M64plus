@@ -153,10 +153,13 @@ std::uint64_t Cp0::raiseException(ExceptionCode code, std::uint64_t instructionP
     if (isTlbException) {
         registers_[kContext] = (registers_[kContext] & ~0x7FFFF0ULL) |
             ((badAddress >> 9U) & 0x7FFFF0ULL);
+        // XContext.BadVPN2 receives VA[39:13] in bits [30:4],
+        // while XContext.R receives VA[32:31] in bits [32:31].
+        // Preserve PTEBase [63:33] and replace only the fault fields.
         constexpr std::uint64_t xContextFaultMask = 0x1FFFFFFF0ULL;
         const std::uint64_t xContextFaultFields =
             ((badAddress >> 9U) & 0x7FFFFFF0ULL) |
-            ((badAddress >> 31U) & 0x180000000ULL);
+            (badAddress & 0x180000000ULL);
         registers_[kXContext] =
             (registers_[kXContext] & ~xContextFaultMask) | xContextFaultFields;
         registers_[kEntryHi] = (registers_[kEntryHi] & 0xFFULL) |
