@@ -41,7 +41,8 @@ public:
               bool* multipleMatches = nullptr) const noexcept;
     TlbResult translate(std::uint64_t virtualAddress, std::uint8_t asid,
                         bool store, std::uint32_t& physicalAddress,
-                        bool address64Bit = false) const noexcept;
+                        bool address64Bit = false,
+                        bool* multipleMatches = nullptr) const noexcept;
     std::size_t size() const noexcept;
 
 private:
