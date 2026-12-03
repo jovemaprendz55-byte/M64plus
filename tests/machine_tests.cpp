@@ -3522,6 +3522,18 @@ void testCpuCop1WordConversionInvalidRangeAndSpecialValues() {
                   << " cause=0x" << minimumCpu.lastExceptionCause()
                   << " instruction=0x" << minimumCpu.lastExceptionInstruction()
                   << std::dec << std::endl;
+        for (std::size_t eventIndex = 0; eventIndex < 4U; ++eventIndex) {
+            m64plus::n64::ExceptionEventSnapshot event{};
+            if (!minimumCpu.readExceptionEvent(eventIndex, event)) break;
+            std::cerr << "CVT.W.S exception event[" << eventIndex << "]: code="
+                      << static_cast<unsigned>(event.code)
+                      << " pc=0x" << std::hex << event.pc
+                      << " cause=0x" << event.cause
+                      << " epc=0x" << event.epc
+                      << " status=0x" << event.status
+                      << " vector=0x" << event.vector
+                      << std::dec << std::endl;
+        }
     }
     require(minimumExecuted == 3U,
             "execute valid INT32_MIN conversion");
