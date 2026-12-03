@@ -3160,6 +3160,9 @@ void testCpuCop1DivisionAndSquareRootExceptionsUpdateFcr31() {
     // SQRT.S of a negative finite number is Invalid.
     runCase(0xBF800000U, 0x00000000U, 0x04U, 0x00010040U,
             "negative SQRT.S sets Invalid Cause and sticky Flag");
+    // sqrt(2) is irrational in binary32 and must set Inexact Cause and Flag.
+    runCase(0x40000000U, 0x00000000U, 0x04U, 0x0000100CU,
+            "inexact SQRT.S sets Inexact Cause and sticky Flag");
 }
 
 
