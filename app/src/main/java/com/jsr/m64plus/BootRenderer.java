@@ -100,7 +100,19 @@ final class BootRenderer implements GLSurfaceView.Renderer {
     }
 
     @Override public void onSurfaceChanged(GL10 gl, int width, int height) {
-        GLES20.glViewport(0, 0, width, height);
+        // Preserve the Nintendo 64 4:3 display aspect ratio instead of stretching
+        // the VI framebuffer to the phone's full-screen aspect ratio.
+        GLES20.glClearColor(0f, 0f, 0f, 1f);
+        int viewportWidth = width;
+        int viewportHeight = height;
+        if (width * 3 > height * 4) {
+            viewportWidth = height * 4 / 3;
+        } else {
+            viewportHeight = width * 3 / 4;
+        }
+        int x = (width - viewportWidth) / 2;
+        int y = (height - viewportHeight) / 2;
+        GLES20.glViewport(x, y, viewportWidth, viewportHeight);
     }
 
     @Override public void onDrawFrame(GL10 gl) {
