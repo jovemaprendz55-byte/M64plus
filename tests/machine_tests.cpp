@@ -5189,6 +5189,48 @@ void testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag() {
             "TLBP detects multiple matching entries and sets hardware Status.TS");
 }
 
+
+void testCpuTlbLoadDuplicateMatchSetsShutdownFlag() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    const std::uint32_t program[] = {
+        0x42000002U, // TLBWI entry 2
+        0x42000002U, // TLBWI entry 3
+        0x8D090000U  // LW t1, 0(t0): duplicate translation sets Status.TS
+    };
+    for (std::uint32_t i = 0; i < 3U; ++i)
+        require(bus.write32(i * 4U, program[i]),
+                "write duplicate-match load program");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    cpu.setTlbEnabled(true);
+    constexpr std::uint64_t entryHi = 0x00400012ULL;
+    constexpr std::uint64_t entryLo0 = (0x123ULL << 6U) | 7ULL;
+    constexpr std::uint64_t entryLo1 = (0x124ULL << 6U) | 7ULL;
+    require(cpu.setCp0Register(Cp0::kIndex, 2U),
+            "select first duplicate mapping for load");
+    require(cpu.setCp0Register(Cp0::kEntryHi, entryHi),
+            "set duplicate virtual tag for load");
+    require(cpu.setCp0Register(Cp0::kEntryLo0, entryLo0),
+            "set even page for first duplicate load mapping");
+    require(cpu.setCp0Register(Cp0::kEntryLo1, entryLo1),
+            "set odd page for first duplicate load mapping");
+    cpu.setRegister(8U, 0x00400000U);
+
+    require(machine.stepCpu(), "install first duplicate mapping before load");
+    require(cpu.setCp0Register(Cp0::kIndex, 3U),
+            "select second duplicate mapping for load");
+    require(machine.stepCpu(), "install second duplicate mapping before load");
+    require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) == 0U,
+            "duplicate mappings alone leave TLB shutdown clear");
+
+    require(machine.stepCpu(), "execute load through duplicate TLB mappings");
+    require((cpu.cp0().read(Cp0::kStatus) & (1ULL << 21U)) != 0U,
+            "data load detects multiple TLB matches and sets hardware Status.TS");
+}
+
 void testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -7801,6 +7843,7 @@ int main() {
     testCpuXContextWritesOnlyPteBaseField();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
     testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag();
+    testCpuTlbLoadDuplicateMatchSetsShutdownFlag();
     testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask();
     testCpuCop0TlbWriteRandomHonorsWiredBoundary();
     testMachineRdpRunnerHonorsCommandBudget();
