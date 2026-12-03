@@ -1126,6 +1126,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 return takeException(ExceptionCode::ReservedInstruction);
             if (isLong && fpFunction != 0x20U && fpFunction != 0x21U)
                 return takeException(ExceptionCode::ReservedInstruction);
+            // VR4300 MIPS III long-format COP1 operations are available in
+            // 64-bit User/Supervisor modes and in Kernel mode (including
+            // 32-bit Kernel mode), but not in 32-bit User/Supervisor mode.
+            const bool longFormatOperation = isLong ||
+                (fpFunction >= 0x08U && fpFunction <= 0x0BU) ||
+                fpFunction == 0x25U;
+            if (longFormatOperation && !cp0_.kernelMode() &&
+                !cp0_.supports64BitMode())
+                return takeException(ExceptionCode::ReservedInstruction);
             // Cause describes only the current COP1 operation; sticky Flags
             // are intentionally retained until software clears them via CTC1.
             fcr31_ &= ~(0x3FU << 12U);
