@@ -1914,7 +1914,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
                             if (std::signbit(right))
                                 residual = -residual;
                         }
-                        const bool inexact = overflow || residual != 0.0;
+                        // Invalid operations and divide-by-zero can produce a NaN residual;
+                        // that unordered residual must not be mistaken for Inexact.
+                        const bool inexact = overflow ||
+                            (std::isfinite(residual) && residual != 0.0);
                         if (!overflow && residual != 0.0) {
                             if ((fpFunction == 0x00U || fpFunction == 0x01U) &&
                                 value == 0.0F && left != 0.0F &&
