@@ -3329,6 +3329,21 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
     runCase(0x3FF0000000000000ULL, 0x4000000000000000ULL,
             0x34U, 0x00000000U,
             "C.LT.D compares FR=0 register pairs and clears FCC0 when false");
+
+    // Both double operands occupy even/odd FPR pairs in FR=0 mode.
+    N64Machine oddRightMachine;
+    Bus& oddRightBus = oddRightMachine.bus();
+    auto& oddRightCpu = oddRightMachine.cpu();
+    oddRightCpu.reset(0U);
+    require(oddRightCpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                       m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 for odd FR0 double comparison test");
+    require(oddRightBus.write32(0U, compare(5U, 2U, 0x32U)),
+            "encode C.EQ.D with odd ft register");
+    require(oddRightMachine.runCpuInstructions(1U) == 1U,
+            "execute C.EQ.D with odd FR0 right operand");
+    require(oddRightCpu.hasLastException(),
+            "C.EQ.D with odd ft in FR0 mode raises ReservedInstruction");
 }
 
 
