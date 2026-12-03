@@ -82,6 +82,10 @@ void N64Machine::reset() noexcept {
     eventScheduler_.reset();
 }
 
+void N64Machine::requestNmi() noexcept {
+    cpu_.requestNmi();
+}
+
 bool N64Machine::stepCpu() noexcept {
     const bool result = cpu_.step(bus_);
     bus_.advanceViCountTicks(1U);
