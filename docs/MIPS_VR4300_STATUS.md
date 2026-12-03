@@ -75,3 +75,9 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 
 - Confirmed the reservation epoch is tracked per 16-byte RDRAM line. Successful RDRAM byte/halfword/word writes update every touched line; 64-bit writes route through the word-write path. Bus DMA writes (including SP and PI transfers) also use RDRAM write methods, so they update the same epochs observed by LL/SC.
 - No implementation change was justified by this review. No tests or builds were run.
+
+## Memory merge operations and CP0 retirement timing review
+
+- Compared the LDL/LDR/SDL/SDR and LWL/LWR/SWL/SWR paths against the NEC VR4300 manual. The implementation translates the original effective virtual address, uses the aligned physical word/doubleword for the memory transaction, and retains the original effective address for architectural address/TLB exceptions. The manual confirms these merge instructions are specifically intended for misaligned data and do not use the ordinary alignment exception rules. No code change was justified by this review.
+- Confirmed the CPU currently advances CP0 Count and Random once at the normal instruction completion point and once on exception entry. This is instruction-step accounting, not a cycle-accurate model of variable instruction latency; cycle/retirement integration remains an open completion item and must be reconciled with the system scheduler before declaring VR4300 timing complete.
+- No tests or builds were run.
