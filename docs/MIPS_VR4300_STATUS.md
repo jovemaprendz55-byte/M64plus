@@ -253,3 +253,20 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commits: `578b36db3f8b017450f45cfcbfcc538a359996d4`, `0bb323ceb3fcf40df01260b0f9268c05954a623e`, `4a62785c3d219a2619c967385bca08522a5270fb`.
 - Source: NEC VR4300 User's Manual, section 5.4.7, p. 154: https://n64dev.org/p/U10504EJ7V0UMJ1.pdf#page=154.
 - No tests, builds, APKs, or device runs were performed.
+
+
+## WatchLo / WatchHi e Watch exception
+
+Implementado no núcleo CP0/CPU:
+
+- CP0 register 18 (WatchLo): armazena PAddr[31:3], R e W; bit reservado é sempre lido como zero e ignorado na escrita.
+- CP0 register 19 (WatchHi): preserva os quatro bits PAddr[35:32] para compatibilidade de software. O VR4300 expõe endereços físicos de 32 bits, portanto esse campo não participa da comparação física.
+- A CPU compara o endereço físico já traduzido, alinhado em blocos de 8 bytes, com WatchLo.PAddr0.
+- R habilita a exceção em loads; W habilita em stores. A verificação cobre os caminhos de loads e stores inteiros, LL/LLD, SC/SCD e operações COP1 de memória.
+- CACHE não passa por essa verificação, conforme a especificação.
+- Watch é adiado enquanto Status.EXL=1. Quando acionado, usa ExceptionCode 23 (WATCH) e o vetor geral por meio do fluxo de exceção já existente; não altera BadVAddr.
+- Reset mantém os registradores determinísticos em zero no modelo, evitando Watch acidental antes de o software inicializá-los.
+
+Referência: NEC VR4300 User's Manual, §6.3.8 (WatchLo/WatchHi, p.175) e §6.4.17 (Watch exception, p.198): https://hack64.net/docs/VR43XX.pdf#page=175 e https://hack64.net/docs/VR43XX.pdf#page=198.
+
+**Validação:** alteração registrada no código; nenhum teste, build, APK ou execução em dispositivo foi realizado, conforme solicitado.
