@@ -7920,6 +7920,50 @@ void testTlb64BitXkphysAndMappedAddressValidation() {
             "noncanonical xsseg upper bits are rejected instead of aliasing VPN2");
 }
 
+
+void testTlbEntriesRemainModeIndependentAcrossAddressWidths() {
+    using m64plus::n64::Tlb;
+    using m64plus::n64::TlbResult;
+
+    Tlb tlb;
+    std::uint32_t physical = 0U;
+    constexpr std::uint8_t asid = 0x35U;
+
+    // A 32-bit-mode TLBWI for xuseg must remain visible to 64-bit mode.
+    constexpr std::uint64_t lowVirtualPair = 0x0000000000400000ULL;
+    require(tlb.writeEntry(0U, lowVirtualPair, asid, 0x120U, 0x121U,
+                           true, true, true, true, false, 0U, false),
+            "install xuseg mapping while 32-bit address mode is active");
+    require(tlb.probe(lowVirtualPair + 0x100U, asid, true) == 0 &&
+                tlb.translate(lowVirtualPair + 0x100U, asid, false,
+                              physical, true) == TlbResult::Success &&
+                physical == 0x00120100U,
+            "32-bit-installed xuseg entry remains valid after enabling 64-bit mode");
+
+    // A sign-extended compatibility address carries Region 11 and must keep
+    // that tag when installed in 32-bit mode, then match in 64-bit mode.
+    constexpr std::uint64_t signExtendedPair = 0xFFFFFFFFE0000000ULL;
+    require(tlb.writeEntry(1U, signExtendedPair, asid, 0x220U, 0x221U,
+                           true, true, true, true, false, 0U, false),
+            "install sign-extended compatibility mapping in 32-bit mode");
+    require(tlb.probe(signExtendedPair + 0x123U, asid, true) == 1 &&
+                tlb.translate(signExtendedPair + 0x123U, asid, false,
+                              physical, true) == TlbResult::Success &&
+                physical == 0x00220123U,
+            "32-bit-installed region-11 entry preserves its full tag in 64-bit mode");
+
+    // Conversely, a 64-bit xuseg entry is also usable by canonical 32-bit code.
+    constexpr std::uint64_t secondLowPair = 0x0000000000600000ULL;
+    require(tlb.writeEntry(2U, secondLowPair, asid, 0x320U, 0x321U,
+                           true, true, true, true, false, 0U, true),
+            "install xuseg mapping while 64-bit address mode is active");
+    require(tlb.probe(secondLowPair + 0x88U, asid, false) == 2 &&
+                tlb.translate(secondLowPair + 0x88U, asid, false,
+                              physical, false) == TlbResult::Success &&
+                physical == 0x00320088U,
+            "64-bit-installed xuseg entry remains valid in canonical 32-bit mode");
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
@@ -7950,6 +7994,7 @@ int main() {
     testTlb64BitRegionBitsRemainDistinctAcrossMappedSegments();
     testTlb64BitVpn2RetainsBitsAbovePairedPageOffset();
     testTlb64BitXkphysAndMappedAddressValidation();
+    testTlbEntriesRemainModeIndependentAcrossAddressWidths();
     testCp0RandomCyclesWithinWiredBoundary();
     testCpuExceptionAdvancesCp0TimersWithoutRetiringInstruction();
     testCp0CountAndRandomCanAdvanceIndependently();
