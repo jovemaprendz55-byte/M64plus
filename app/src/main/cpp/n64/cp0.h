@@ -49,6 +49,8 @@ public:
     void reset() noexcept;
     std::uint64_t read(unsigned index) const noexcept;
     bool write(unsigned index, std::uint64_t value) noexcept;
+    // Lock Config.EP/BE after the first executed store instruction.
+    void markStoreExecuted() noexcept;
     // Advance the architectural timers independently for future cycle scheduling.
     void tickCount() noexcept;
     void tickRandom() noexcept;
@@ -76,6 +78,7 @@ public:
     void setTlbShutdown() noexcept;
 private:
     std::array<std::uint64_t, 32> registers_{};
+    bool storeInstructionSeen_ = false;
 };
 
 } // namespace m64plus::n64
