@@ -5202,10 +5202,10 @@ void testCpuCop0TlbInstructionsWriteProbeAndReadEntry() {
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0x00400012U),
             "set EntryHi before TLBWI");
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo0,
-                               (0x123ULL << 6U) | 6ULL),
+                               (0x123ULL << 6U) | 0x2EULL),
             "set even EntryLo before TLBWI");
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1,
-                               (0x124ULL << 6U) | 6ULL),
+                               (0x124ULL << 6U) | 0x16ULL),
             "set odd EntryLo before TLBWI");
     cpu.reset(0xFFFFFFFF80000000ULL);
     // Reset the CPU first, then restore the CP0 values used by the instruction.
@@ -5214,10 +5214,10 @@ void testCpuCop0TlbInstructionsWriteProbeAndReadEntry() {
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0x00400012U),
             "restore EntryHi after CPU reset");
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo0,
-                               (0x123ULL << 6U) | 6ULL),
+                               (0x123ULL << 6U) | 0x2EULL),
             "restore even EntryLo after CPU reset");
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryLo1,
-                               (0x124ULL << 6U) | 6ULL),
+                               (0x124ULL << 6U) | 0x16ULL),
             "restore odd EntryLo after CPU reset");
     require(machine.stepCpu(), "CPU executes TLBWI");
     require(cpu.setCp0Register(m64plus::n64::Cp0::kEntryHi, 0x00400013U),
