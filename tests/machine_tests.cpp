@@ -3364,7 +3364,7 @@ void testCpuCop1DoublePrecisionComparisonsInFr0Mode() {
     runCase(0x3FF0000000000000ULL, 0x3FF0000000000000ULL,
             0x32U, 0x00800000U,
             "C.EQ.D compares equal FR=0 register pairs and sets FCC0");
-    runCase(0x3FF0000000000000ULL, 0x4000000000000000ULL,
+    runCase(0x4000000000000000ULL, 0x3FF0000000000000ULL,
             0x34U, 0x00000000U,
             "C.LT.D compares FR=0 register pairs and clears FCC0 when false");
 
