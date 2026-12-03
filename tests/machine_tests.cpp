@@ -4048,8 +4048,7 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
                     "step directed double arithmetic and inspect result/flags");
         }
         require(!cpu.hasLastException(), description);
-        require(cpu.reg(11U) == expectedBits,
-                "directed double arithmetic produces expected result bits");
+        require(cpu.reg(11U) == expectedBits, description);
         require(static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
                 description);
     };
