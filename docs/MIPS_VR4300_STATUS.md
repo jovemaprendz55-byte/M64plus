@@ -153,3 +153,26 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - The classifier respects effective privilege: EXL/ERL force Kernel mode through the existing CP0 helpers, and UX/SX/KX select the active address width through Cp0::supports64BitMode().
 - This is an integration slice, not a completion claim. TLB enable/bypass policy remains as in the existing core; detailed exception-priority behavior, full TLB refill semantics, and broader ISA/CP0 conformance still need review. No tests, builds, APKs, or device runs were performed.
 - Segment definitions and mode permissions are based on the NEC VR4300 manual, Tables 5-1/5-2 and the User/Supervisor/Kernel addressing sections: https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=129 and #page=131.
+
+## 64-bit virtual-address execution integration checkpoint (2026-12-03)
+
+The later implementation commits supersede the earlier "64-bit virtual-address TLB limitation" and "TLB tag representation groundwork" notes above:
+
+- `Tlb::Entry::vpn2` and `TlbEntryData::virtualPairBase` retain the 64-bit region/VPN2 tag and the entry's address-format flag.
+- `TLBP`, `TLBR`, `TLBWI` and `TLBWR` use the active CP0 address mode; TLBP no longer silently probes in 32-bit mode.
+- The CPU now classifies virtual addresses by effective privilege and UX/SX/KX state before fetch, load, store and CACHE handling.
+- Kernel xkphys accesses are translated directly when their reserved address bits are zero; malformed xkphys addresses are rejected.
+- The TLB validates the supported 64-bit mapped-segment address shape before probing, preventing invalid upper-bit aliases.
+
+These changes are committed on `main`; they have **not** been validated by tests or an APK build, as required by the current workflow. The earlier limitation notes remain in the historical log but should not be read as the current code state.
+
+## Next implementation focus: exception-entry precision
+
+The next code work should target exception semantics rather than reworking the segment classifier or TLB tag representation. Review and implement only concrete VR4300 gaps in:
+
+- preservation/update rules for EPC and Cause.BD when EXL is already set and an exception occurs in a delay slot;
+- BadVAddr, Context, XContext and EntryHi updates for address and TLB exceptions;
+- refill-vector selection for TLB load/store misses versus invalid/modified faults and nested exceptions;
+- instruction-fetch faults in delay slots and the distinction between refill and general exception vectors.
+
+No tests, builds, APKs or device runs were performed in this checkpoint.
