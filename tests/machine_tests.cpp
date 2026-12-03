@@ -5242,10 +5242,10 @@ void testCpuCop0TlbInstructionsWriteProbeAndReadEntry() {
     require(cpu.cp0().read(m64plus::n64::Cp0::kEntryHi) == 0x00400012U,
             "TLBR restores EntryHi and ASID from selected entry");
     require(cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0) ==
-                ((0x123ULL << 6U) | 6ULL) &&
+                ((0x123ULL << 6U) | 0x2EULL) &&
             cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1) ==
-                ((0x124ULL << 6U) | 6ULL),
-            "TLBR restores both EntryLo PFNs and permission bits");
+                ((0x124ULL << 6U) | 0x16ULL),
+            "TLBR restores both EntryLo PFNs, cache attributes, and permission bits");
 }
 
 
