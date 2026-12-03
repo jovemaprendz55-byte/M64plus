@@ -7965,11 +7965,13 @@ void testTlbEntriesRemainModeIndependentAcrossAddressWidths() {
 
     // A 64-bit mapping with nonzero VA[39:32] must not alias a 32-bit
     // address that happens to have the same low 32 bits.
-    constexpr std::uint64_t highXusegPair = 0x0000000100400000ULL;
+    constexpr std::uint64_t highXusegPair = 0x0000000100800000ULL;
     require(tlb.writeEntry(3U, highXusegPair, asid, 0x420U, 0x421U,
                            true, true, true, true, false, 0U, true),
             "install high 64-bit xuseg mapping");
-    require(tlb.probe(0x00400000ULL, asid, false) == -1,
+    require(tlb.probe(0x00800000ULL, asid, false) == -1 &&
+                tlb.translate(0x00800000ULL, asid, false, physical, false) ==
+                    TlbResult::Miss,
             "32-bit translation does not alias a high 64-bit VPN2 through low 32 bits");
 }
 
