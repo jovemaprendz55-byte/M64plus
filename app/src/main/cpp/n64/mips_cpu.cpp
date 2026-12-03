@@ -2397,8 +2397,15 @@ bool MipsCpu::stepMemory(Memory& memory) {
             // code ever starts an RSP task and retain the exact CPU PC/opcode.
             constexpr std::uint32_t kSuspectPteStart = 0x0005E180U;
             constexpr std::uint32_t kSuspectPteEnd = 0x0005E188U;
+            constexpr std::uint32_t kRefillPteStart = 0x0005DBF0U;
+            constexpr std::uint32_t kRefillPteEnd = 0x0005DBF8U;
             const bool writesSuspectPte = storeAddress < kSuspectPteEnd &&
                     writeEnd > kSuspectPteStart;
+            // Capture the exact page-table words used by the cartridge's
+            // refill handler; the previous trace watched a neighboring PTE
+            // pair and could miss the value that became EntryLo0/EntryLo1.
+            const bool writesRefillPte = storeAddress < kRefillPteEnd &&
+                    writeEnd > kRefillPteStart;
             const bool writesSpRegister =
                     (storeAddress >= Bus::kSpMemAddr &&
                      storeAddress <= Bus::kSpDmaBusy) ||
@@ -2408,7 +2415,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                      writeEnd > Bus::kViCurrent) ||
                     (storeAddress <= Bus::kPiStatus &&
                      writeEnd > Bus::kPiStatus);
-            if (writesSuspectPte || writesSpRegister || writesInterruptAcknowledge) {
+            if (writesSuspectPte || writesRefillPte || writesSpRegister || writesInterruptAcknowledge) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
