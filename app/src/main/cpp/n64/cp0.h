@@ -38,6 +38,7 @@ public:
     static constexpr std::uint64_t kStatusFr = 1ULL << 26U;
     static constexpr std::uint64_t kStatusBev = 1ULL << 22U;
     static constexpr std::uint64_t kStatusIe = 1ULL;
+    static constexpr std::uint64_t kStatusCu0 = 1ULL << 28U;
     static constexpr std::uint64_t kStatusCu1 = 1ULL << 29U;
 
     Cp0();
