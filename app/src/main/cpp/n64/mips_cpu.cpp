@@ -744,7 +744,10 @@ bool MipsCpu::stepMemory(Memory& memory) {
             return false;
         }
     };
-    if (requiresMips3InstructionMode() &&
+    // COP0 privilege checks have architectural priority over the MIPS III
+    // 64-bit-mode availability check. In Supervisor/User mode, DMFC0/DMTC0
+    // must raise Coprocessor Unusable rather than Reserved Instruction.
+    if (opcode != 0x10U && requiresMips3InstructionMode() &&
         !cp0_.kernelMode() && !cp0_.supports64BitMode())
         return takeException(ExceptionCode::ReservedInstruction);
     switch (opcode) {
