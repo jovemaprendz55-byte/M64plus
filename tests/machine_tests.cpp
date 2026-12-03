@@ -6556,6 +6556,84 @@ void testCpuCop1MemoryTransfers() {
 }
 
 
+void testCpuCop1MemoryTransfersRespectTlbAndAlignmentFaults() {
+    const auto memoryInstruction = [](unsigned opcode, unsigned base,
+                                      unsigned ft, unsigned offset) {
+        return (opcode << 26U) | (base << 21U) | (ft << 16U) | (offset & 0xFFFFU);
+    };
+    const auto prepare = [&](N64Machine& machine, std::uint32_t instruction,
+                             std::uint64_t dataAddress) {
+        Bus& bus = machine.bus();
+        auto& cpu = machine.cpu();
+        cpu.reset(0xFFFFFFFF80000000ULL); // Fetch test code through unmapped KSEG0.
+        cpu.setTlbEnabled(true);
+        require(cpu.setCp0Register(m64plus::n64::Cp0::kStatus,
+                                   m64plus::n64::Cp0::kStatusCu1),
+                "enable CU1 for COP1 memory fault tests");
+        cpu.setRegister(8U, dataAddress);
+        require(bus.write32(0U, instruction), "write COP1 fault-test instruction in KSEG0");
+    };
+
+    // Aligned COP1 loads/stores must report the architectural TLB fault.
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x31U, 8U, 2U, 0U), 0x00400000U);
+        require(machine.stepCpu(), "execute LWC1 through an unmapped TLB page");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 2U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400000U,
+                "LWC1 reports a TLB load miss at the effective virtual address");
+    }
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x39U, 8U, 2U, 0U), 0x00400000U);
+        require(machine.stepCpu(), "execute SWC1 through an unmapped TLB page");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 3U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400000U,
+                "SWC1 reports a TLB store miss at the effective virtual address");
+    }
+
+    // Address errors must win over TLB misses for all COP1 memory widths.
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x31U, 8U, 2U, 0U), 0x00400002U);
+        require(machine.stepCpu(), "execute misaligned LWC1 with TLB enabled");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 4U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400002U,
+                "misaligned LWC1 raises Address Load before a TLB miss");
+    }
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x39U, 8U, 2U, 0U), 0x00400002U);
+        require(machine.stepCpu(), "execute misaligned SWC1 with TLB enabled");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 5U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400002U,
+                "misaligned SWC1 raises Address Store before a TLB miss");
+    }
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x35U, 8U, 2U, 0U), 0x00400004U);
+        require(machine.stepCpu(), "execute misaligned LDC1 with TLB enabled");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 4U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400004U,
+                "misaligned LDC1 raises Address Load before a TLB miss");
+    }
+    {
+        N64Machine machine;
+        prepare(machine, memoryInstruction(0x3DU, 8U, 2U, 0U), 0x00400004U);
+        require(machine.stepCpu(), "execute misaligned SDC1 with TLB enabled");
+        require(machine.cpu().hasLastException() &&
+                    machine.cpu().lastExceptionCode() == 5U &&
+                    machine.cpu().lastExceptionBadVAddr() == 0x00400004U,
+                "misaligned SDC1 raises Address Store before a TLB miss");
+    }
+}
+
+
 void testCpuCop1BranchConditionAndLikelyDelaySlot() {
     const auto transfer = [](unsigned move, unsigned rt, unsigned fs) {
         return (0x11U << 26U) | (move << 21U) | (rt << 16U) | (fs << 11U);
@@ -6689,6 +6767,7 @@ int main() {
     testCpuCop1CvtWRoundModesPositiveAndNegativeTies();
     testCpuCop1WordRegisterTransfers();
     testCpuCop1MemoryTransfers();
+    testCpuCop1MemoryTransfersRespectTlbAndAlignmentFaults();
     testCpuCop1BranchConditionAndLikelyDelaySlot();
     testCpuCop0RequiresKernelPrivilege();
     testCpuCop0PrivilegedOperationsRequireKernelPrivilege();
