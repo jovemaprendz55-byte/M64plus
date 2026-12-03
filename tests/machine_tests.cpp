@@ -5900,19 +5900,21 @@ void testCp0RandomCyclesWithinWiredBoundary() {
     require(cp0.read(m64plus::n64::Cp0::kRandom) == 31U,
             "Random remains at 31 when all lower entries are wired");
 
+    require(cp0.write(m64plus::n64::Cp0::kWired, 0U),
+            "clear Wired before testing Random software bit");
     require(cp0.write(m64plus::n64::Cp0::kRandom, 0x20U),
             "software can write the VR4300 Random bit 5");
     require(cp0.read(m64plus::n64::Cp0::kRandom) == 0x3FU,
             "Random bit 5 is writable while hardware-owned low bits are preserved");
     cp0.tickRandom();
-    require(cp0.read(m64plus::n64::Cp0::kRandom) == 0x3FU,
-            "Random tick preserves software-owned bit 5 and wraps low bits at Wired");
+    require(cp0.read(m64plus::n64::Cp0::kRandom) == 0x3EU,
+            "Random tick preserves bit 5 while decrementing the low index");
     require(cp0.write(m64plus::n64::Cp0::kRandom, 0x07U),
             "software can clear Random bit 5");
-    require(cp0.read(m64plus::n64::Cp0::kRandom) == 31U,
+    require(cp0.read(m64plus::n64::Cp0::kRandom) == 30U,
             "writes to Random cannot alter the hardware-owned TLB index bits");
     cp0.tickRandom();
-    require(cp0.read(m64plus::n64::Cp0::kRandom) == 30U,
+    require(cp0.read(m64plus::n64::Cp0::kRandom) == 29U,
             "Random low bits continue cycling after bit 5 is cleared");
 }
 
