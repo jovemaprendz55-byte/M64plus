@@ -1056,7 +1056,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                           (fpFunction == 0x21U || fpFunction == 0x25U) &&
                           (fd & 1U) != 0U) ||
                          ((fpFunction >= 0x08U && fpFunction <= 0x0BU) &&
-                          (fd & 1U) != 0U))))
+                          (fd & 1U) != 0U) ||
+                         (fpFunction == 0x25U && (fd & 1U) != 0U))))
                 return takeException(ExceptionCode::ReservedInstruction);
             const auto readSingle = [&](unsigned index) {
                 std::uint32_t bits = static_cast<std::uint32_t>(fpr_[index]);
