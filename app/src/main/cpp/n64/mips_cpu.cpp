@@ -1721,7 +1721,14 @@ bool MipsCpu::stepMemory(Memory& memory) {
     }
     // Integer loads use the selected physical memory interface; optional TLB
     // translation is applied before the bus or RDRAM access.
-    case 0x1A: case 0x1B: case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x30: case 0x34: case 0x37: {
+    case 0x1A: case 0x1B: case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x30: case 0x31: case 0x34: case 0x35: case 0x37: {
+        if ((opcode == 0x31 || opcode == 0x35) &&
+            (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu1) == 0U)
+            return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 1U);
+        const bool cop1DoubleLoad = opcode == 0x35;
+        const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
+        if (cop1DoubleLoad && !fr && (rt & 1U) != 0U)
+            return takeException(ExceptionCode::ReservedInstruction);
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
         std::uint32_t physicalReadAddress = address;
@@ -1732,9 +1739,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
         // Address errors have priority over TLB faults for data accesses.
         if ((opcode == 0x21 || opcode == 0x25) && (effective & 1U))
             return takeException(ExceptionCode::AddressLoad, effective);
-        if ((opcode == 0x23 || opcode == 0x27 || opcode == 0x30) && (effective & 3U))
+        if ((opcode == 0x23 || opcode == 0x27 || opcode == 0x30 || opcode == 0x31) && (effective & 3U))
             return takeException(ExceptionCode::AddressLoad, effective);
-        if ((opcode == 0x34 || opcode == 0x37) && (effective & 7U))
+        if ((opcode == 0x34 || opcode == 0x35 || opcode == 0x37) && (effective & 7U))
             return takeException(ExceptionCode::AddressLoad, effective);
         const bool inDirectSegment = address >= 0x80000000U && address < 0xC0000000U;
         const bool inSupervisorSegment = address >= 0xC0000000U && address < 0xE0000000U;
@@ -1813,6 +1820,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationAddress_ = address;
                 reservationWriteEpoch_ = memoryWriteEpoch(memory, address);
             }
+        } else if (opcode == 0x31) { // LWC1
+            std::uint32_t value = 0;
+            if (!memory.read32(address, value)) return takeException(ExceptionCode::BusData, effective);
+            fpr_[rt] = (fpr_[rt] & 0xFFFFFFFF00000000ULL) | value;
+        } else if (opcode == 0x35) { // LDC1
+            std::uint64_t value = 0;
+            if (!memory.read64(address, value)) return takeException(ExceptionCode::BusData, effective);
+            if (fr) fpr_[rt] = value;
+            else {
+                fpr_[rt] = (fpr_[rt] & 0xFFFFFFFF00000000ULL) | static_cast<std::uint32_t>(value >> 32U);
+                fpr_[rt + 1U] = (fpr_[rt + 1U] & 0xFFFFFFFF00000000ULL) | static_cast<std::uint32_t>(value);
+            }
         } else {
             if (!memory.read64(address, result)) return takeException(ExceptionCode::BusData, effective);
             if (opcode == 0x34) {
@@ -1821,14 +1840,23 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 reservationWriteEpoch_ = memoryWriteEpoch(memory, address);
             }
         }
-        recordMemoryRead(pc_, instruction, static_cast<std::uint32_t>(effective),
-                         physicalReadAddress, rs, a, rt, result);
-        destination = rt;
-        writeRegister = true;
+        if (opcode != 0x31 && opcode != 0x35) {
+            recordMemoryRead(pc_, instruction, static_cast<std::uint32_t>(effective),
+                             physicalReadAddress, rs, a, rt, result);
+            destination = rt;
+            writeRegister = true;
+        }
         break;
     }
     // Integer stores.
-    case 0x28: case 0x29: case 0x2A: case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x38: case 0x3C: case 0x3F: {
+    case 0x28: case 0x29: case 0x2A: case 0x2B: case 0x2C: case 0x2D: case 0x2E: case 0x38: case 0x39: case 0x3C: case 0x3D: case 0x3F: {
+        if ((opcode == 0x39 || opcode == 0x3D) &&
+            (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu1) == 0U)
+            return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 1U);
+        const bool cop1DoubleStore = opcode == 0x3D;
+        const bool fr = (cp0_.read(Cp0::kStatus) & Cp0::kStatusFr) != 0U;
+        if (cop1DoubleStore && !fr && (rt & 1U) != 0U)
+            return takeException(ExceptionCode::ReservedInstruction);
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
         if (effective > 0xFFFFFFFFULL &&
@@ -1838,9 +1866,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
         // Address errors have priority over TLB faults for data accesses.
         if (opcode == 0x29 && (effective & 1U))
             return takeException(ExceptionCode::AddressStore, effective);
-        if ((opcode == 0x2B || opcode == 0x38) && (effective & 3U))
+        if ((opcode == 0x2B || opcode == 0x38 || opcode == 0x39) && (effective & 3U))
             return takeException(ExceptionCode::AddressStore, effective);
-        if ((opcode == 0x3F || opcode == 0x3C) && (effective & 7U))
+        if ((opcode == 0x3F || opcode == 0x3C || opcode == 0x3D) && (effective & 7U))
             return takeException(ExceptionCode::AddressStore, effective);
         const bool inDirectSegment = address >= 0x80000000U && address < 0xC0000000U;
         const bool inSupervisorSegment = address >= 0xC0000000U && address < 0xE0000000U;
@@ -1863,7 +1891,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         }
         const std::uint32_t storeAddress = address;
         const unsigned storeWidth = (opcode == 0x28 ? 1U : opcode == 0x29 ? 2U :
-                opcode == 0x38 || opcode == 0x2B || opcode == 0x2A || opcode == 0x2E ? 4U : 8U);
+                opcode == 0x38 || opcode == 0x2B || opcode == 0x2A || opcode == 0x2E || opcode == 0x39 ? 4U : 8U);
         bool stored = false;
         if (opcode == 0x38 || opcode == 0x3C) { // SC / SCD
             const bool reservationMatches = reservationValid_ && reservationAddress_ == address &&
@@ -1878,6 +1906,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
             destination = rt;
             result = reservationMatches ? 1U : 0U;
             writeRegister = true;
+        }
+        else if (opcode == 0x39) stored = memory.write32(address, static_cast<std::uint32_t>(fpr_[rt]));
+        else if (opcode == 0x3D) {
+            const std::uint64_t value = fr ? fpr_[rt] :
+                ((static_cast<std::uint64_t>(static_cast<std::uint32_t>(fpr_[rt])) << 32U) |
+                 static_cast<std::uint32_t>(fpr_[rt + 1U]));
+            stored = memory.write64(address, value);
         }
         else if (opcode == 0x28) stored = memory.write8(address, static_cast<std::uint8_t>(b));
         else if (opcode == 0x29) stored = memory.write16(address, static_cast<std::uint16_t>(b));
