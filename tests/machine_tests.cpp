@@ -3513,7 +3513,17 @@ void testCpuCop1WordConversionInvalidRangeAndSpecialValues() {
     require(minimumBus.write32(0U, transfer(4U, 8U, 1U)), "load INT32_MIN float");
     require(minimumBus.write32(4U, convertWord(1U, 2U)), "encode endpoint CVT.W.S");
     require(minimumBus.write32(8U, cfc1Fcr31), "read endpoint FCR31");
-    require(minimumMachine.runCpuInstructions(3U) == 3U,
+    const std::size_t minimumExecuted = minimumMachine.runCpuInstructions(3U);
+    if (minimumExecuted != 3U || minimumCpu.hasLastException()) {
+        std::cerr << "CVT.W.S INT32_MIN diagnostic: executed=" << minimumExecuted
+                  << " pc=0x" << std::hex << minimumCpu.pc()
+                  << " exception=" << minimumCpu.hasLastException()
+                  << " code=" << static_cast<unsigned>(minimumCpu.lastExceptionCode())
+                  << " cause=0x" << minimumCpu.lastExceptionCause()
+                  << " instruction=0x" << minimumCpu.lastExceptionInstruction()
+                  << std::dec << '\\n';
+    }
+    require(minimumExecuted == 3U,
             "execute valid INT32_MIN conversion");
     require(!minimumCpu.hasLastException() &&
                 static_cast<std::uint32_t>(minimumCpu.reg(2U)) == 0U,
