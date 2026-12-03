@@ -1717,7 +1717,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                                 // Exact cancellation has a rounding-mode-dependent
                                 // zero sign: roundTowardNegative produces -0.0.
                                 if (value == 0.0 && left != 0.0 &&
-                                    exactLeft == -exactRight) {
+                                    (fpFunction == 0x00U
+                                        ? exactLeft == -exactRight
+                                        : exactLeft == exactRight)) {
                                     value = roundingMode == 3U ? -0.0 : 0.0;
                                 }
                                 if (residual != 0.0) {
