@@ -51,6 +51,9 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[kRandom] = 31;
         return true;
     case kBadVAddr:
+        // BadVAddr is hardware-written by address/TLB exceptions and is
+        // architecturally read-only to software.
+        return false;
     case kEpc:
     case kErrorEpc:
         registers_[index] = value;
