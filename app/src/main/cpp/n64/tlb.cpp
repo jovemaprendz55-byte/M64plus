@@ -95,6 +95,7 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
 
 int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
                bool address64Bit, bool* multipleMatches) const noexcept {
+    if (multipleMatches) *multipleMatches = false;
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
     if (address64Bit && !valid64BitMappedAddress(virtualAddress)) return -1;
     if (!address64Bit) {
@@ -103,7 +104,6 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
         if (virtualAddress != address && virtualAddress != canonical) return -1;
     }
 
-    if (multipleMatches) *multipleMatches = false;
     int firstMatch = -1;
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& entry = entries_[i];
@@ -132,6 +132,7 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
 TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
                          bool store, std::uint32_t& physicalAddress,
                          bool address64Bit, bool* multipleMatches) const noexcept {
+    if (multipleMatches) *multipleMatches = false;
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
 
     // xkphys is the VR4300's 64-bit Kernel unmapped physical window. Its
