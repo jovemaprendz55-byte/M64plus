@@ -3626,6 +3626,32 @@ void testCpuCop1LongIntegerConversions() {
                 pairCpu.reg(10U) == 0xBFF0000000000000ULL,
             "FR=0 CVT.D.L reads the even/odd pair as signed -1");
 
+    // CVT.L writes a 64-bit integer destination and requires an even FPR
+    // destination in FR=0 mode, just like ROUND.L/TRUNC.L/CEIL.L/FLOOR.L.
+    N64Machine oddDestinationMachine;
+    Bus& oddDestinationBus = oddDestinationMachine.bus();
+    auto& oddDestinationCpu = oddDestinationMachine.cpu();
+    oddDestinationCpu.reset(0U);
+    require(oddDestinationCpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1),
+            "enable CU1 with FR=0 for CVT.L destination validation");
+    oddDestinationCpu.setRegister(8U, 0x3FF00000U); // high word of 1.0
+    oddDestinationCpu.setRegister(9U, 0U);           // low word of 1.0
+    require(oddDestinationBus.write32(0U, transfer(4U, 8U, 0U)),
+            "write CVT.L source high word");
+    require(oddDestinationBus.write32(4U, transfer(4U, 9U, 1U)),
+            "write CVT.L source low word");
+    require(oddDestinationBus.write32(8U, fp(17U, 0U, 3U, 0x25U)),
+            "encode CVT.L with odd destination");
+    require(oddDestinationMachine.runCpuInstructions(3U) == 3U,
+            "execute CVT.L odd-destination validation");
+    require(oddDestinationCpu.hasLastException() &&
+                oddDestinationCpu.lastExceptionCode() ==
+                    static_cast<std::uint8_t>(
+                        m64plus::n64::ExceptionCode::ReservedInstruction),
+            "FR=0 CVT.L rejects an odd destination FPR");
+
     // CVT.L is a MIPS III operation: 32-bit User mode must reject it.
     N64Machine user32Machine;
     Bus& user32Bus = user32Machine.bus();
