@@ -14,6 +14,8 @@ struct TlbEntryData {
     std::uint8_t asid = 0;
     std::uint32_t evenPfn = 0;
     std::uint32_t oddPfn = 0;
+    std::uint8_t evenCache = 0;
+    std::uint8_t oddCache = 0;
     bool evenValid = false;
     bool oddValid = false;
     bool evenDirty = false;
@@ -59,6 +61,7 @@ private:
         std::uint32_t pageMask = 0;
         std::uint8_t asid = 0;
         std::uint32_t pfn[2]{};
+        std::uint8_t cache[2]{};
         bool valid[2]{};
         bool dirty[2]{};
         bool global[2]{};
