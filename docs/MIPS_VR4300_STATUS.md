@@ -134,3 +134,12 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - This change is deliberately limited to the translation layer. The CPU fetch/load/store paths still reject non-canonical 32-bit effective addresses before reaching the translator, and the CP0 privilege/segment classifier is not yet integrated. Therefore xkphys is not yet reachable from guest execution and 64-bit virtual addressing is not complete.
 - Based on the NEC VR4300 manual's xkphys description: [VR4300 manual, 64-bit Kernel physical spaces](https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=139).
 - No tests, builds, APKs, or device runs were performed.
+
+
+### VR4300 64-bit TLB segment-shape validation (2026-12-03)
+
+- Added a structural virtual-address check before 64-bit TLB lookup. Regions 00 and 01, plus the 64-bit xkseg form in region 11, require VA[61:40] = 0. Region 11 also accepts the sign-extended 32-bit compatibility form where VA[61:40] = all ones. Region 10 (xkphys) is excluded from TLB lookup because it is translated directly.
+- This prevents addresses with malformed upper segment bits from aliasing a valid TLB entry merely because region and VPN2 happen to match.
+- It does not yet enforce the current privilege mode or UX/SX/KX enable bits. The CPU fetch/load/store classifier remains outstanding.
+- Segment ranges and mode selection follow the NEC VR4300 manual's user/supervisor/kernel segment tables and mode rules: https://datasheets.chipdb.org/NEC/Vr-Series/Vr43xx/U10504EJ7V0UMJ1.pdf#page=131 and #page=132.
+- No tests, builds, APKs, or device runs were performed.
