@@ -4283,7 +4283,13 @@ void testCpuCop1SingleAndDoubleArithmetic() {
     require(cpu.reg(10U) == 0xFFFFFFFFC2280000ULL,
             "CVT.S.W result is read through sign-extending MFC1");
     if (cpu.reg(11U) != 0xC045000000000000ULL) {
-        std::cerr << "CVT.D.W diagnostic: FPR1=0x" << std::hex
+        std::uint32_t dmfc1Instruction = 0;
+        const bool dmfc1Read = bus.read32(16U, dmfc1Instruction);
+        std::cerr << "CVT.D.W diagnostic: DMFC1InstructionRead=" << dmfc1Read
+                  << " DMFC1Instruction=0x" << std::hex << dmfc1Instruction
+                  << " Kernel=" << cpu.cp0().kernelMode()
+                  << " Supports64=" << cpu.cp0().supports64BitMode()
+                  << " FPR1=0x"
                   << cpu.fpr(1U) << " FPR2=0x" << cpu.fpr(2U)
                   << " FPR4=0x" << cpu.fpr(4U)
                   << " DMFC1=0x" << cpu.reg(11U)
