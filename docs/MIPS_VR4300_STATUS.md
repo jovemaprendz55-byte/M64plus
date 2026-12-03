@@ -90,3 +90,11 @@ The current `app/src/main/cpp/n64/mips_cpu.cpp` contains decode/execute paths fo
 - `EventScheduler` has a monotonic abstract time base and deterministic event dispatch, but the machine currently provides no researched conversion from VR4300 CPU cycles to scheduler ticks and does not connect CPU retirement, VI, or device interrupt deadlines to it.
 - Therefore no timing patch is safe yet: substituting a guessed cycle cost would make Count/Compare, VI timing, and interrupt delivery inconsistent. This is an integration gap, not a completed CPU feature.
 - No MIPS execution code changed in this checkpoint. No tests, builds, APKs, or device runs were performed.
+
+
+## 64-bit virtual-address TLB limitation identified (2026-12-03)
+
+- The NEC VR4300 manual defines a 40-bit virtual address space (with 64-bit canonical address representation) and distinct 32-bit/64-bit TLB EntryHi formats. In 64-bit mode, EntryHi includes the region field R and VPN2[39:13].
+- Current `TlbEntryData::virtualPairBase` and internal `Entry::vpn2` are only `uint32_t`; `Tlb::probe()`/`translate()` reject addresses other than zero-extended or sign-extended 32-bit values. The COP0 TLBWI path also truncates EntryHi to 32 bits, and TLBR reconstructs EntryHi from that truncated value.
+- This is a concrete missing VR4300 64-bit addressing capability, not a speculative timing adjustment. A correct fix must preserve and compare the 64-bit EntryHi region/VPN2 fields, retain the 32-bit compatibility format, and integrate 64-bit address-segment validation and exception register updates. It is intentionally not patched as a narrow cast change because that would still leave virtual-segment checks and CP0 fault updates inconsistent.
+- Next implementation target: complete the TLB/EntryHi 64-bit address path end-to-end, including TLBP/TLBR/TLBWI/TLBWR and fetch/load/store translation. No tests, builds, APKs, or device runs were performed.
