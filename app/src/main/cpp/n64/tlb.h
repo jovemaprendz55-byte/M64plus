@@ -18,6 +18,8 @@ struct TlbEntryData {
     bool oddValid = false;
     bool evenDirty = false;
     bool oddDirty = false;
+    bool evenGlobal = false;
+    bool oddGlobal = false;
     bool global = false;
 };
 
@@ -35,6 +37,12 @@ public:
                     std::uint32_t oddPfn, bool evenValid, bool oddValid,
                     bool evenDirty, bool oddDirty, bool global,
                     std::uint32_t pageMask = 0, bool address64Bit = false) noexcept;
+    bool writeEntryWithGlobalBits(std::size_t index, std::uint64_t entryHi,
+                    std::uint8_t asid, std::uint32_t evenPfn,
+                    std::uint32_t oddPfn, bool evenValid, bool oddValid,
+                    bool evenDirty, bool oddDirty, bool evenGlobal,
+                    bool oddGlobal, std::uint32_t pageMask = 0,
+                    bool address64Bit = false) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
     int probe(std::uint64_t virtualAddress, std::uint8_t asid,
               bool address64Bit = false,
@@ -53,7 +61,7 @@ private:
         std::uint32_t pfn[2]{};
         bool valid[2]{};
         bool dirty[2]{};
-        bool global = false;
+        bool global[2]{};
         bool occupied = false;
     };
     std::array<Entry, kEntryCount> entries_{};
