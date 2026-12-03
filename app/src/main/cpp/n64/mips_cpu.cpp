@@ -1900,7 +1900,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 doExceptionReturn = true;
             } else if (function == 0x08) { // TLBP
                 const int found = tlb_.probe(cp0_.read(Cp0::kEntryHi),
-                    static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU));
+                    static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU),
+                    cp0_.supports64BitMode());
                 cp0_.write(Cp0::kIndex, found < 0 ? 0x80000000ULL : static_cast<std::uint64_t>(found));
                 recordTlbOperation(1U, found < 0 ? 0xFFFFFFFFULL : static_cast<std::uint64_t>(found));
             } else if (function == 0x01) { // TLBR
