@@ -94,7 +94,7 @@ bool Tlb::readEntry(std::size_t index, TlbEntryData& output) const noexcept {
 }
 
 int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
-               bool address64Bit) const noexcept {
+               bool address64Bit, bool* multipleMatches) const noexcept {
     const std::uint32_t address = static_cast<std::uint32_t>(virtualAddress);
     if (address64Bit && !valid64BitMappedAddress(virtualAddress)) return -1;
     if (!address64Bit) {
@@ -103,6 +103,8 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
         if (virtualAddress != address && virtualAddress != canonical) return -1;
     }
 
+    if (multipleMatches) *multipleMatches = false;
+    int firstMatch = -1;
     for (std::size_t i = 0; i < entries_.size(); ++i) {
         const Entry& entry = entries_[i];
         const std::uint32_t pairMask = pairAddressMask(entry.pageMask);
@@ -110,17 +112,21 @@ int Tlb::probe(std::uint64_t virtualAddress, std::uint8_t asid,
             (!entry.global && entry.asid != asid))
             continue;
 
+        bool matches = false;
         if (address64Bit) {
             const std::uint64_t addressTag =
                 (virtualAddress & (kRegionMask64 | kVpn2Mask64)) &
                 ~static_cast<std::uint64_t>(pairMask);
-            if (addressTag == entry.vpn2) return static_cast<int>(i);
-        } else if ((address & ~pairMask) ==
-                   static_cast<std::uint32_t>(entry.vpn2)) {
-            return static_cast<int>(i);
+            matches = addressTag == entry.vpn2;
+        } else {
+            matches = (address & ~pairMask) ==
+                      static_cast<std::uint32_t>(entry.vpn2);
         }
+        if (!matches) continue;
+        if (firstMatch < 0) firstMatch = static_cast<int>(i);
+        else if (multipleMatches) *multipleMatches = true;
     }
-    return -1;
+    return firstMatch;
 }
 
 TlbResult Tlb::translate(std::uint64_t virtualAddress, std::uint8_t asid,
