@@ -202,3 +202,12 @@ No tests, builds, APKs or device runs were performed in this checkpoint.
 - Implementation commit: `8705cf9b3c8473410a944ab2d2a2dbbdf41de673`.
 - Based on the NEC VR4300 User's Manual, Status Register format and Table 4-3, pages 98-100: https://bitsavers.trailing-edge.com/components/nec/mips/1995_NEC_VR4300_MIPS_RISC_Microprocessor_Users_Manual.pdf#page=123.
 - No tests, builds, APKs or device runs were performed.
+
+
+## CP0 Status TS preservation correction (2026-12-03)
+
+- Follow-up to the writable-field mask change: CP0 Status writes now preserve the existing hardware-owned TS bit (bit 21) while replacing only the writable fields selected by `0xFF54FFFF`.
+- This prevents software writes from clearing a TLB-shutdown indication. The prior mask alone excluded TS from the incoming value but did not preserve the old TS value; this commit closes that gap.
+- Implementation commit: `2b3be13d26ed7759774a0a2f023eac6768b38287`.
+- The NEC VR4300 manual states that all Diagnostic Status fields except TS are software-readable/writable, and TS is read-only: https://hack64.net/docs/VR43XX.pdf#page=167.
+- No tests, builds, APKs or device runs were performed.
