@@ -9,7 +9,7 @@ enum class TlbResult : std::uint8_t { Success, Miss, Invalid, Modified };
 
 struct TlbEntryData {
     bool occupied = false;
-    std::uint32_t virtualPairBase = 0;
+    std::uint64_t virtualPairBase = 0;
     std::uint32_t pageMask = 0;
     std::uint8_t asid = 0;
     std::uint32_t evenPfn = 0;
@@ -30,20 +30,20 @@ public:
 
     Tlb() noexcept;
     void reset() noexcept;
-    bool writeEntry(std::size_t index, std::uint32_t virtualPairBase,
+    bool writeEntry(std::size_t index, std::uint64_t entryHi,
                     std::uint8_t asid, std::uint32_t evenPfn,
                     std::uint32_t oddPfn, bool evenValid, bool oddValid,
                     bool evenDirty, bool oddDirty, bool global,
-                    std::uint32_t pageMask = 0) noexcept;
+                    std::uint32_t pageMask = 0, bool address64Bit = false) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
-    int probe(std::uint64_t virtualAddress, std::uint8_t asid) const noexcept;
+    int probe(std::uint64_t virtualAddress, std::uint8_t asid,\n              bool address64Bit = false) const noexcept;
     TlbResult translate(std::uint64_t virtualAddress, std::uint8_t asid,
-                        bool store, std::uint32_t& physicalAddress) const noexcept;
+                        bool store, std::uint32_t& physicalAddress,\n                        bool address64Bit = false) const noexcept;
     std::size_t size() const noexcept;
 
 private:
     struct Entry {
-        std::uint32_t vpn2 = 0;
+        std::uint64_t vpn2 = 0;\n        bool address64Bit = false;
         std::uint32_t pageMask = 0;
         std::uint8_t asid = 0;
         std::uint32_t pfn[2]{};
