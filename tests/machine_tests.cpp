@@ -3740,15 +3740,20 @@ void testCpuCop1LongIntegerConversions() {
     require(user32Cpu.setCp0Register(
                 m64plus::n64::Cp0::kStatus,
                 m64plus::n64::Cp0::kStatusCu1 |
-                    m64plus::n64::Cp0::kStatusFr | (2ULL << 3U)),
-            "configure 32-bit User mode for CVT.L privilege test");
+                    m64plus::n64::Cp0::kStatusFr),
+            "enable CU1 in kernel mode before entering User mode");
     user32Cpu.setRegister(8U, 0x3FF0000000000000ULL); // 1.0
     require(user32Bus.write32(0U, transfer(5U, 8U, 1U)),
-            "load 32-bit User CVT.L source");
+            "encode kernel-mode CVT.L source load");
     require(user32Bus.write32(4U, fp(17U, 1U, 2U, 0x25U)),
             "encode 32-bit User CVT.L");
     require(user32Machine.runCpuInstructions(1U) == 1U,
-            "load 32-bit User CVT.L source");
+            "load CVT.L source while still in kernel mode");
+    require(user32Cpu.setCp0Register(
+                m64plus::n64::Cp0::kStatus,
+                m64plus::n64::Cp0::kStatusCu1 |
+                    m64plus::n64::Cp0::kStatusFr | (2ULL << 3U)),
+            "enter 32-bit User mode before CVT.L");
     require(user32Machine.stepCpu(),
             "execute 32-bit User CVT.L privilege check");
     require(user32Cpu.hasLastException() &&
