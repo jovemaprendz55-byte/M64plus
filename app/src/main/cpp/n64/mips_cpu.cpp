@@ -25,6 +25,78 @@ std::uint64_t signExtend16(std::uint16_t value) {
     return static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int16_t>(value)));
 }
 
+enum class VirtualAddressKind : std::uint8_t { Invalid, TlbMapped, Direct };
+struct VirtualAddressInfo {
+    VirtualAddressKind kind = VirtualAddressKind::Invalid;
+    bool forceTlb = false;
+};
+
+VirtualAddressInfo classifyVirtualAddress(std::uint64_t address,
+                                           const Cp0& cp0) noexcept {
+    const bool kernel = cp0.kernelMode();
+    const bool supervisor = cp0.supervisorMode();
+    const bool address64 = cp0.supports64BitMode();
+
+    if (!address64) {
+        const std::uint32_t low = static_cast<std::uint32_t>(address);
+        const std::uint64_t canonical = signExtend32(low);
+        if (address != low && address != canonical) return {};
+        if (low < 0x80000000U)
+            return {VirtualAddressKind::TlbMapped, false};
+        if (low < 0xC0000000U)
+            return kernel ? VirtualAddressInfo{VirtualAddressKind::Direct, true}
+                          : VirtualAddressInfo{};
+        if (low < 0xE0000000U)
+            return (kernel || supervisor)
+                ? VirtualAddressInfo{VirtualAddressKind::TlbMapped, true}
+                : VirtualAddressInfo{};
+        return kernel ? VirtualAddressInfo{VirtualAddressKind::TlbMapped, true}
+                      : VirtualAddressInfo{};
+    }
+
+    constexpr std::uint64_t regionMask = 0xC000000000000000ULL;
+    constexpr std::uint64_t upperMask = 0x3FFFFF0000000000ULL; // VA[61:40]
+    constexpr std::uint64_t xkphysReservedMask = 0x07FFFFFF00000000ULL; // VA[58:32]
+    const std::uint64_t region = address & regionMask;
+    const std::uint64_t upper = address & upperMask;
+    const std::uint32_t low = static_cast<std::uint32_t>(address);
+
+    if (kernel) {
+        if (region == 0x8000000000000000ULL) {
+            if ((address & xkphysReservedMask) != 0ULL) return {};
+            return {VirtualAddressKind::Direct, true};
+        }
+        if ((region == 0x0000000000000000ULL ||
+             region == 0x4000000000000000ULL ||
+             region == 0xC000000000000000ULL) && upper == 0ULL)
+            return {VirtualAddressKind::TlbMapped,
+                    region != 0x0000000000000000ULL};
+        if (region == 0xC000000000000000ULL &&
+            upper == upperMask && low >= 0x80000000U) {
+            return low < 0xC0000000U
+                ? VirtualAddressInfo{VirtualAddressKind::Direct, true}
+                : VirtualAddressInfo{VirtualAddressKind::TlbMapped, true};
+        }
+        return {};
+    }
+
+    if (supervisor) {
+        if ((region == 0x0000000000000000ULL ||
+             region == 0x4000000000000000ULL) && upper == 0ULL)
+            return {VirtualAddressKind::TlbMapped,
+                    region == 0x4000000000000000ULL};
+        if (region == 0xC000000000000000ULL && upper == upperMask &&
+            low >= 0xC0000000U && low < 0xE0000000U)
+            return {VirtualAddressKind::TlbMapped, true};
+        return {};
+    }
+
+    // User mode has only xuseg when UX=1: VA[63:40] must be zero.
+    if (region == 0x0000000000000000ULL && upper == 0ULL)
+        return {VirtualAddressKind::TlbMapped, false};
+    return {};
+}
+
 double roundNearestEven(double value) noexcept {
     if (!std::isfinite(value)) return value;
     const double lower = std::floor(value);
@@ -571,21 +643,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
     if (!inDelaySlot && cp0_.interruptRequested())
         return takeException(ExceptionCode::Interrupt);
     if ((pc_ & 3U) != 0) return takeException(ExceptionCode::AddressLoad, pc_);
-    if (pc_ > 0xFFFFFFFFULL &&
-        pc_ != static_cast<std::uint64_t>(static_cast<std::int64_t>(
-            static_cast<std::int32_t>(instructionAddress))))
+    const VirtualAddressInfo pcAddressInfo = classifyVirtualAddress(pc_, cp0_);
+    if (pcAddressInfo.kind == VirtualAddressKind::Invalid)
         return takeException(ExceptionCode::AddressLoad, pc_);
-    const std::uint32_t pc32 = static_cast<std::uint32_t>(pc_);
-    const bool pcInDirectSegment = pc32 >= 0x80000000U && pc32 < 0xC0000000U;
-    const bool pcInSupervisorSegment = pc32 >= 0xC0000000U && pc32 < 0xE0000000U;
-    const bool pcInKernelSegment3 = pc32 >= 0xE0000000U;
-    if ((pcInDirectSegment || pcInKernelSegment3) && !cp0_.kernelMode())
-        return takeException(ExceptionCode::AddressLoad, pc_);
-    if (pcInSupervisorSegment && !cp0_.supervisorMode())
-        return takeException(ExceptionCode::AddressLoad, pc_);
-    // KSEG0/KSEG1 are unmapped segments: their direct mapping applies even
-    // while the software-managed TLB is disabled.
-    if (tlbEnabled_ || pcInDirectSegment || pcInSupervisorSegment || pcInKernelSegment3) {
+    // Direct aliases and privileged high segments are always translated;
+    // ordinary user segments retain the core's optional TLB switch.
+    if (tlbEnabled_ || pcAddressInfo.forceTlb ||
+        pcAddressInfo.kind == VirtualAddressKind::Direct) {
         std::uint32_t translated = 0;
         faultTlbChecked = true;
         faultTlbAsid = static_cast<std::uint8_t>(cp0_.read(Cp0::kEntryHi) & 0xFFU);
@@ -2011,21 +2075,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (!cp0_.kernelMode() &&
             (cp0_.read(Cp0::kStatus) & Cp0::kStatusCu0) == 0U)
             return takeException(ExceptionCode::CoprocessorUnusable, 0, false, 0, false, 0U);
-        if (effective > 0xFFFFFFFFULL &&
-            effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
-                static_cast<std::int32_t>(static_cast<std::uint32_t>(effective)))))
+        const VirtualAddressInfo addressInfo = classifyVirtualAddress(effective, cp0_);
+        if (addressInfo.kind == VirtualAddressKind::Invalid)
             return takeException(ExceptionCode::AddressLoad, effective);
-        const std::uint32_t virtualAddress = static_cast<std::uint32_t>(effective);
-        const bool inDirectSegment =
-            virtualAddress >= 0x80000000U && virtualAddress < 0xC0000000U;
-        const bool inSupervisorSegment =
-            virtualAddress >= 0xC0000000U && virtualAddress < 0xE0000000U;
-        const bool inKernelSegment3 = virtualAddress >= 0xE0000000U;
-        if ((inDirectSegment || inKernelSegment3) && !cp0_.kernelMode())
-            return takeException(ExceptionCode::AddressLoad, effective);
-        if (inSupervisorSegment && !cp0_.supervisorMode())
-            return takeException(ExceptionCode::AddressLoad, effective);
-        if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
+        if (tlbEnabled_ || addressInfo.forceTlb ||
+            addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t physicalAddress = 0;
             const auto translation = tlb_.translate(
                 effective, static_cast<std::uint8_t>(
@@ -2055,10 +2109,6 @@ bool MipsCpu::stepMemory(Memory& memory) {
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
         std::uint32_t physicalReadAddress = address;
-        if (effective > 0xFFFFFFFFULL &&
-            effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
-                static_cast<std::int32_t>(address))))
-            return takeException(ExceptionCode::AddressLoad, effective);
         // Address errors have priority over TLB faults for data accesses.
         if ((opcode == 0x21 || opcode == 0x25) && (effective & 1U))
             return takeException(ExceptionCode::AddressLoad, effective);
@@ -2066,17 +2116,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
             return takeException(ExceptionCode::AddressLoad, effective);
         if ((opcode == 0x34 || opcode == 0x35 || opcode == 0x37) && (effective & 7U))
             return takeException(ExceptionCode::AddressLoad, effective);
-        const bool inDirectSegment = address >= 0x80000000U && address < 0xC0000000U;
-        const bool inSupervisorSegment = address >= 0xC0000000U && address < 0xE0000000U;
-        const bool inKernelSegment3 = address >= 0xE0000000U;
-        if ((inDirectSegment || inKernelSegment3) && !cp0_.kernelMode())
+        const VirtualAddressInfo addressInfo = classifyVirtualAddress(effective, cp0_);
+        if (addressInfo.kind == VirtualAddressKind::Invalid)
             return takeException(ExceptionCode::AddressLoad, effective);
-        if (inSupervisorSegment && !cp0_.supervisorMode())
-            return takeException(ExceptionCode::AddressLoad, effective);
-        // Route direct segments through translate(): it performs the
-        // unmapped KSEG0/KSEG1 physical alias (address & 0x1FFFFFFF).
-        // Mapped segments use the software-managed TLB when enabled.
-        if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
+        // Direct segments always translate; mapped segments use the TLB
+        // when enabled or when their architectural segment requires it.
+        if (tlbEnabled_ || addressInfo.forceTlb ||
+            addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t translated = 0;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), false, translated,
@@ -2183,10 +2229,6 @@ bool MipsCpu::stepMemory(Memory& memory) {
             return takeException(ExceptionCode::ReservedInstruction);
         const std::uint64_t effective = a + signExtend16(immediate);
         std::uint32_t address = static_cast<std::uint32_t>(effective);
-        if (effective > 0xFFFFFFFFULL &&
-            effective != static_cast<std::uint64_t>(static_cast<std::int64_t>(
-                static_cast<std::int32_t>(address))))
-            return takeException(ExceptionCode::AddressStore, effective);
         // Address errors have priority over TLB faults for data accesses.
         if (opcode == 0x29 && (effective & 1U))
             return takeException(ExceptionCode::AddressStore, effective);
@@ -2194,14 +2236,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
             return takeException(ExceptionCode::AddressStore, effective);
         if ((opcode == 0x3F || opcode == 0x3C || opcode == 0x3D) && (effective & 7U))
             return takeException(ExceptionCode::AddressStore, effective);
-        const bool inDirectSegment = address >= 0x80000000U && address < 0xC0000000U;
-        const bool inSupervisorSegment = address >= 0xC0000000U && address < 0xE0000000U;
-        const bool inKernelSegment3 = address >= 0xE0000000U;
-        if ((inDirectSegment || inKernelSegment3) && !cp0_.kernelMode())
+        const VirtualAddressInfo addressInfo = classifyVirtualAddress(effective, cp0_);
+        if (addressInfo.kind == VirtualAddressKind::Invalid)
             return takeException(ExceptionCode::AddressStore, effective);
-        if (inSupervisorSegment && !cp0_.supervisorMode())
-            return takeException(ExceptionCode::AddressStore, effective);
-        if (tlbEnabled_ || inDirectSegment || inSupervisorSegment || inKernelSegment3) {
+        if (tlbEnabled_ || addressInfo.forceTlb ||
+            addressInfo.kind == VirtualAddressKind::Direct) {
             std::uint32_t translated = 0;
             const auto translation = tlb_.translate(effective, static_cast<std::uint8_t>(
                 cp0_.read(Cp0::kEntryHi) & 0xFFU), true, translated,
