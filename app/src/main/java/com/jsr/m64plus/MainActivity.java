@@ -20,7 +20,7 @@ import android.widget.Toast;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-/** Android entry point; the triangle remains the visible graphics smoke test. */
+/** Android entry point with live VI video output and CPU/RSP/RDP runtime telemetry. */
 public final class MainActivity extends Activity {
     private static final int REQUEST_OPEN_ROM = 6401;
     private static final int MAX_ROM_BYTES = 64 * 1024 * 1024;
@@ -184,9 +184,9 @@ public final class MainActivity extends Activity {
             framebuffer = nativeGetFramebufferDiagnostic(nativeMachineHandle);
         }
         if (cpuStatusView == null) return;
-        cpuStatusView.setText(cartridgeBooted
-                ? "M64PLUS • CPU / RSP / RDP ATIVOS"
-                : "M64PLUS • AGUARDANDO ROM");
+        cpuStatusView.setText(!cartridgeBooted
+                ? "M64PLUS • AGUARDANDO ROM"
+                : (cpuExecutionRequested ? "M64PLUS • PIPELINE EM EXECUÇÃO" : "M64PLUS • EXECUÇÃO PAUSADA"));
         cpuRuntimeView.setText(diagnosticLine(diagnostic, "CPU PC=", "CPU: sem dados"));
         rspRuntimeView.setText(diagnosticLine(diagnostic, "RSP halted=", "RSP: sem dados")
                 + " • total da sessão=" + rspInstructionsTotal);
@@ -234,6 +234,8 @@ public final class MainActivity extends Activity {
 
     private void loadRomInBackground(Uri uri) {
         stopCpuExecution();
+        rspInstructionsTotal = 0L;
+        rdpCommandsTotal = 0L;
         synchronized (nativeMachineLock) {
             if (nativeMachineHandle != 0L) nativeClearMachine(nativeMachineHandle);
         }
