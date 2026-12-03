@@ -2999,6 +2999,20 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
                 "read FCR31 after single arithmetic");
         require(machine.runCpuInstructions(4U) == 4U,
                 "execute operands, MUL.S and FCR31 readback");
+        if (cpu.hasLastException() ||
+            cpu.reg(2U) != (0xFFFFFFFF00000000ULL | expectedFlags)) {
+            std::cerr << "COP1 arithmetic diagnostic: left=0x" << std::hex
+                      << leftBits << " right=0x" << rightBits
+                      << " expected=0x" << expectedFlags
+                      << " GPR2=0x" << cpu.reg(2U)
+                      << " FPR1=0x" << cpu.fpr(1U)
+                      << " FPR2=0x" << cpu.fpr(2U)
+                      << " FPR3=0x" << cpu.fpr(3U)
+                      << " PC=0x" << cpu.pc()
+                      << " Exception=" << std::dec << cpu.hasLastException()
+                      << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
+                      << '\\n';
+        }
         require(!cpu.hasLastException() &&
                     cpu.reg(2U) == (0xFFFFFFFF00000000ULL | expectedFlags),
                 description);
