@@ -44,7 +44,8 @@ public:
                     std::uint32_t oddPfn, bool evenValid, bool oddValid,
                     bool evenDirty, bool oddDirty, bool evenGlobal,
                     bool oddGlobal, std::uint32_t pageMask = 0,
-                    bool address64Bit = false) noexcept;
+                    bool address64Bit = false, std::uint8_t evenCache = 0,
+                    std::uint8_t oddCache = 0) noexcept;
     bool readEntry(std::size_t index, TlbEntryData& entry) const noexcept;
     int probe(std::uint64_t virtualAddress, std::uint8_t asid,
               bool address64Bit = false,
