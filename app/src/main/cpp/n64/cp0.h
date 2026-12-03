@@ -69,6 +69,8 @@ public:
                                  bool tlbRefill = false,
                                  bool extendedTlbRefill = false,
                                  unsigned coprocessorNumber = 0) noexcept;
+    // Hardware NMI entry; bypasses EXL/ERL/IE masking and uses ErrorEPC.
+    std::uint64_t raiseNmi(std::uint64_t restartPc) noexcept;
     std::uint64_t exceptionReturn() noexcept;
     bool exceptionLevel() const noexcept;
     void setTlbShutdown() noexcept;
