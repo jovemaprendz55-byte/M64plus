@@ -1704,6 +1704,53 @@ void testCpuLoadLinkedStoreConditionalDetectsPiDmaWrite() {
 }
 
 
+void testCpuLoadLinkedStoreConditionalDetectsSpDmaWrite() {
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    auto& cpu = machine.cpu();
+    constexpr std::uint32_t target = 0x340U;
+    constexpr std::uint32_t spSource = Bus::kSpDmemBase + 0x80U;
+
+    const std::uint32_t program[] = {
+        0xC1090000U, // LL t1,0(t0)
+        0xE1090000U  // SC t1,0(t0)
+    };
+    require(bus.write32(0x000U, program[0]), "write LL before SP DMA");
+    require(bus.write32(0x004U, program[1]), "write SC after SP DMA");
+    require(bus.write32(target, 0x11223344U),
+            "initialize LL/SC target before SP DMA");
+    require(bus.write8(spSource + 0U, 0xA1U), "seed SP DMEM byte 0");
+    require(bus.write8(spSource + 1U, 0xB2U), "seed SP DMEM byte 1");
+    require(bus.write8(spSource + 2U, 0xC3U), "seed SP DMEM byte 2");
+    require(bus.write8(spSource + 3U, 0xD4U), "seed SP DMEM byte 3");
+    require(bus.write8(spSource + 4U, 0xE5U), "seed SP DMEM byte 4");
+    require(bus.write8(spSource + 5U, 0xF6U), "seed SP DMEM byte 5");
+    require(bus.write8(spSource + 6U, 0x17U), "seed SP DMEM byte 6");
+    require(bus.write8(spSource + 7U, 0x28U), "seed SP DMEM byte 7");
+
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    cpu.setRegister(8U, target);
+    require(machine.stepCpu(), "LL establishes reservation before SP DMA");
+
+    require(bus.write32(Bus::kSpMemAddr, 0x80U),
+            "set SP DMA source to DMEM");
+    require(bus.write32(Bus::kSpDramAddr, target),
+            "set SP DMA destination to reserved RDRAM granule");
+    require(bus.write32(Bus::kSpWriteLength, 0U),
+            "SP DMA copies one aligned eight-byte block to RDRAM");
+
+    std::uint32_t dmaValue = 0U;
+    require(bus.read32(target, dmaValue) && dmaValue == 0xA1B2C3D4U,
+            "SP DMA changes the reserved RDRAM word");
+
+    require(machine.stepCpu(), "SC executes after SP DMA changed its reservation");
+    require(cpu.reg(9U) == 0U,
+            "SC fails after SP DMA writes within the reserved 16-byte granule");
+    require(bus.read32(target, dmaValue) && dmaValue == 0xA1B2C3D4U,
+            "failed SC does not overwrite the SP DMA payload");
+}
+
+
 void testCpuLoadLinkedStoreConditionalIgnoresUnrelatedBusWrites() {
     N64Machine machine;
     Bus& bus = machine.bus();
@@ -7034,6 +7081,7 @@ int main() {
     testCpuWordMultiplyBoundaryCases();
     testCpuLoadLinkedStoreConditional();
     testCpuLoadLinkedStoreConditionalDetectsPiDmaWrite();
+    testCpuLoadLinkedStoreConditionalDetectsSpDmaWrite();
     testCpuLoadLinkedStoreConditionalIgnoresUnrelatedBusWrites();
     testCpuLoadLinkedStoreConditionalDetectsWritesInSameGranule();
     testCpuLoadLinkedStoreConditionalDetectsBusWrites();
