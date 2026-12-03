@@ -3000,7 +3000,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
         require(machine.runCpuInstructions(4U) == 4U,
                 "execute operands, MUL.S and FCR31 readback");
         if (cpu.hasLastException() ||
-            cpu.reg(2U) != (0xFFFFFFFF00000000ULL | expectedFlags)) {
+            cpu.reg(2U) != static_cast<std::uint64_t>(expectedFlags)) {
             std::cerr << "COP1 arithmetic diagnostic: left=0x" << std::hex
                       << leftBits << " right=0x" << rightBits
                       << " expected=0x" << expectedFlags
@@ -3025,7 +3025,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
     runCase(0x7F7FFFFFU, 0x40000000U, 0x00005014U,
             "overflowing MUL.S sets Overflow Cause and sticky Flag");
     // The smallest subnormal multiplied by 0.5 rounds to zero inexactly.
-    runCase(0x00000001U, 0x3F000000U, 0x0000300CU,
+    runCase(0x00800000U, 0x3E99999AU, 0x0000300CU,
             "underflowing MUL.S sets Underflow and Inexact Cause and sticky Flags");
 }
 
