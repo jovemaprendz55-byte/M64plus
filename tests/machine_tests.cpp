@@ -7964,6 +7964,46 @@ void testTlbEntriesRemainModeIndependentAcrossAddressWidths() {
             "64-bit-installed xuseg entry remains valid in canonical 32-bit mode");
 }
 
+
+void testCpuCop0TlbRoundTripsIndependentGlobalBits() {
+    using m64plus::n64::Cp0;
+    N64Machine machine;
+    Bus& bus = machine.bus();
+    require(bus.write32(0U, 0x42000002U), "write TLBWI for independent Global bits");
+    require(bus.write32(4U, 0x42000001U), "write TLBR for independent Global bits");
+
+    auto& cpu = machine.cpu();
+    cpu.reset(0xFFFFFFFF80000000ULL);
+    constexpr std::uint64_t entryHi = 0x0040002AU;
+    constexpr std::uint64_t evenLo = (0x123ULL << 6U) | 0x7ULL;
+    constexpr std::uint64_t oddLo = (0x124ULL << 6U) | 0x6ULL;
+    require(cpu.setCp0Register(Cp0::kIndex, 9U), "select index for asymmetric Global test");
+    require(cpu.setCp0Register(Cp0::kEntryHi, entryHi), "set EntryHi for asymmetric Global test");
+    require(cpu.setCp0Register(Cp0::kEntryLo0, evenLo), "set even EntryLo with G=1");
+    require(cpu.setCp0Register(Cp0::kEntryLo1, oddLo), "set odd EntryLo with G=0");
+    require(machine.stepCpu(), "execute TLBWI with different G bits");
+
+    m64plus::n64::TlbEntryData entry{};
+    require(cpu.readTlbEntry(9U, entry), "read installed asymmetric Global entry");
+    require(entry.evenGlobal && !entry.oddGlobal && !entry.global,
+            "TLB stores both EntryLo G bits separately and is not globally matched");
+
+    require(cpu.setCp0Register(Cp0::kEntryHi, 0U), "clear EntryHi before asymmetric TLBR");
+    require(cpu.setCp0Register(Cp0::kEntryLo0, 0U), "clear EntryLo0 before asymmetric TLBR");
+    require(cpu.setCp0Register(Cp0::kEntryLo1, 0U), "clear EntryLo1 before asymmetric TLBR");
+    require(machine.stepCpu(), "execute TLBR for asymmetric Global entry");
+    require(cpu.cp0().read(Cp0::kEntryHi) == entryHi &&
+            cpu.cp0().read(Cp0::kEntryLo0) == evenLo &&
+            cpu.cp0().read(Cp0::kEntryLo1) == oddLo,
+            "TLBR restores each original G bit independently");
+
+    require(cpu.setCp0Register(Cp0::kEntryHi, entryHi ^ 1ULL),
+            "change ASID to ensure asymmetric G entry is not global");
+    require(machine.stepCpu(), "probe asymmetric Global entry with different ASID");
+    require((cpu.cp0().read(Cp0::kIndex) & 0x80000000ULL) != 0U,
+            "TLBP requires ASID match unless both EntryLo G bits are set");
+}
+
 int main() {
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
@@ -8080,6 +8120,7 @@ int main() {
     testCpuNestedTlbExceptionUpdatesFaultAddressRegisters();
     testCpuXContextWritesOnlyPteBaseField();
     testCpuCop0TlbInstructionsWriteProbeAndReadEntry();
+    testCpuCop0TlbRoundTripsIndependentGlobalBits();
     testCpuCop0TlbProbeDuplicateMatchSetsShutdownFlag();
     testCpuTlbLoadDuplicateMatchSetsShutdownFlag();
     testCpuCop0TlbInstructionsRoundTripSixteenMiBPageMask();
