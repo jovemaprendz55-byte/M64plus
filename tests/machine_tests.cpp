@@ -4043,8 +4043,10 @@ void testCpuCop1DoubleArithmeticInexactFlags() {
                 "read directed double result");
         require(bus.write32(20U, cfc1Fcr31),
                 "read directed double FCR31 flags");
-        require(machine.runCpuInstructions(6U) == 6U,
-                "execute directed double arithmetic and inspect result/flags");
+        for (unsigned instruction = 0U; instruction < 6U; ++instruction) {
+            require(machine.stepCpu(),
+                    "step directed double arithmetic and inspect result/flags");
+        }
         require(!cpu.hasLastException() && cpu.reg(11U) == expectedBits &&
                     static_cast<std::uint32_t>(cpu.reg(2U)) == expectedFlags,
                 description);
