@@ -8416,6 +8416,7 @@ int main() {
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
     testHleBootEnablesKusegTlbTranslation();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
+    testCartridgeIpl3HleExecutesRealDmemBootBlockWithoutPreloadingPayload();
     testHleBootUsesDetectedCicAndTvProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
