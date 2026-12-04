@@ -8,6 +8,51 @@ namespace m64plus::n64 {
 
 N64Machine::N64Machine() { reset(); }
 
+bool N64Machine::bootCartridgeIpl3Hle() noexcept {
+    constexpr std::size_t kBootBlockSize = 0x1000U;
+    constexpr std::uint64_t kBootStatus = 0x34000000ULL;
+
+    // IPL3 occupies ROM offsets 0x40..0xFFF. Do not copy the game payload,
+    // initialize final OS boot parameters, or jump to the cartridge entry point:
+    // those are responsibilities of the IPL3 that we are about to execute.
+    if (bus_.cartridgeSize() < kBootBlockSize) return false;
+
+    std::vector<std::uint8_t> bootBlock;
+    try {
+        bootBlock.resize(kBootBlockSize);
+    } catch (...) {
+        return false;
+    }
+    for (std::size_t i = 0; i < bootBlock.size(); ++i) {
+        if (!bus_.read8(Bus::kCartridgeBase + static_cast<std::uint32_t>(i),
+                        bootBlock[i])) return false;
+    }
+
+    const CicInfo cicInfo = detectCicFromIpl3(bootBlock.data(), bootBlock.size());
+    const TvType tvType = detectTvType(bootBlock[0x3EU]);
+
+    // HLE replaces the internal PIF boot ROM handoff. The inserted cartridge
+    // remains present across reset; only its first 4 KiB are staged in SP DMEM.
+    reset();
+    for (std::uint32_t i = 0; i < kBootBlockSize; ++i) {
+        if (!bus_.write8(Bus::kSpDmemBase + i, bootBlock[i])) return false;
+    }
+
+    // The VR4300 fetches the real IPL3 at A4000040 through the SP DMEM bus map.
+    // Keep the boot arguments consistent with the IPL2-to-IPL3 handoff profile.
+    const std::uint64_t bootPc = 0xFFFFFFFFA4000040ULL;
+    cpu_.reset(bootPc);
+    cpu_.setTlbEnabled(true);
+    cpu_.setRegister(11U, bootPc);                  // t3: IPL3 entry
+    cpu_.setRegister(19U, 0U);                      // s3: cartridge ROM
+    cpu_.setRegister(20U, static_cast<std::uint64_t>(tvType)); // s4: TV type
+    cpu_.setRegister(21U, 0U);                      // s5: cold reset
+    cpu_.setRegister(22U, cicInfo.seed);            // s6: CIC seed
+    cpu_.setRegister(23U, 0U);                      // s7: IPL2 version
+    cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL);   // sp: SP DMEM stack
+    return cpu_.setCp0Register(Cp0::kStatus, kBootStatus);
+}
+
 bool N64Machine::bootCartridgeHle() noexcept {
     constexpr std::uint32_t kRomPayloadOffset = 0x1000U;
     constexpr std::size_t kMaxBootPayload = 0x100000U;
