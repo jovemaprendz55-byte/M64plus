@@ -8369,7 +8369,6 @@ int main() {
     testHleBootUsesDetectedCicAndTvProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
-    std::cout << "N64 machine CPU/RSP integration tests passed.
-";
+    std::cout << "N64 machine CPU/RSP integration tests passed.\n";
     return 0;
 }
