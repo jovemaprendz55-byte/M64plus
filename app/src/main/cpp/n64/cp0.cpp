@@ -20,7 +20,6 @@ constexpr std::uint64_t kEntryHiMask = 0xC00000FFFFFFE0FFULL;
 constexpr std::uint64_t kPageMaskMask = 0x01FFE000ULL;
 constexpr std::uint64_t kContextMask = 0xFFFFFFFFFF800000ULL;
 constexpr std::uint64_t kXContextMask = 0xFFFFFFFE00000000ULL;
-constexpr unsigned kConfig = 16;
 constexpr std::uint64_t kWatchLoMask = 0xFFFFFFFBULL; // PAddr[31:3], R, W; bit 2 is reserved.
 constexpr std::uint64_t kWatchHiMask = 0xFULL; // Compatibility PAddr[35:32] field.
 constexpr std::uint64_t kConfigEc = 0x7ULL << 28U;
@@ -41,7 +40,7 @@ void Cp0::reset() noexcept {
     registers_[kPrId] = 0x00000B00ULL; // VR4300 implementation ID; revision 0 is unspecified.
     // N64 VR4300 clock-ratio profile (EC=111); BE defaults to big-endian.
     // CU and K0 are software-configurable and start deterministically at zero.
-    registers_[kConfig] = kConfigResetFields;
+    registers_[Cp0::kConfig] = kConfigResetFields;
 }
 
 std::uint64_t Cp0::read(unsigned index) const noexcept {
