@@ -45,6 +45,19 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    // A first-level TLB miss must preserve the CP0 fault registers before
+    // the guest refill handler has a chance to overwrite them.
+    cpu.reset(0x000000007F000BD0ULL);
+    cpu.setTlbEnabled(true);
+    if (!cpu.step(bus) || !cpu.hasFirstNonInterruptException() ||
+        cpu.firstFaultCode() != 2U ||
+        cpu.firstFaultBadVAddr() != 0x000000007F000BD0ULL ||
+        cpu.firstFaultEntryHi() != 0x000000007F000000ULL ||
+        cpu.firstFaultContext() == 0ULL) {
+        std::cerr << "FAIL: first TLB miss did not preserve its CP0 fault snapshot\\n";
+        return EXIT_FAILURE;
+    }
+
     std::cout << "MIPS BEQ self-branch and delay-slot test passed.\n";
     return EXIT_SUCCESS;
 }
