@@ -900,7 +900,33 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " sp=0x" << instruction.sp
                << " ra=0x" << instruction.ra;
     }
-    report << "\n";
+    // The first-instruction trace is useful for boot, but it becomes stale
+    // after 64 instructions. Also expose the newest ring-buffer entries so
+    // diagnostics can follow IPL3 progress and identify repeated guest PCs.
+    std::size_t instructionHistoryCount = 0;
+    m64plus::n64::InstructionSnapshot recentInstruction{};
+    while (instructionHistoryCount < m64plus::n64::MipsCpu::kInstructionHistoryCount &&
+           cpu.readInstruction(instructionHistoryCount, recentInstruction)) {
+        ++instructionHistoryCount;
+    }
+    const std::size_t recentInstructionStart =
+            instructionHistoryCount > 32U ? instructionHistoryCount - 32U : 0U;
+    report << std::dec << "\nCPU últimas instruções ("
+           << (instructionHistoryCount - recentInstructionStart) << " de "
+           << instructionHistoryCount << " capturadas):";
+    for (std::size_t i = recentInstructionStart; i < instructionHistoryCount; ++i) {
+        if (!cpu.readInstruction(i, recentInstruction)) break;
+        report << "\n  #" << std::dec << i
+               << " PC=0x" << std::hex << recentInstruction.pc
+               << " instr=0x" << recentInstruction.instruction
+               << " t0=0x" << recentInstruction.t0
+               << " t1=0x" << recentInstruction.t1
+               << " a0=0x" << recentInstruction.a0
+               << " s6=0x" << recentInstruction.s6
+               << " sp=0x" << recentInstruction.sp
+               << " ra=0x" << recentInstruction.ra;
+    }
+    report << std::dec << "\n";
     m64plus::n64::InstructionSnapshot refillInstruction{};
     std::size_t refillInstructionCount = 0;
     while (refillInstructionCount < m64plus::n64::MipsCpu::kRefillTraceCount &&
