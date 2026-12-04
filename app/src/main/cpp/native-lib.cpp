@@ -1306,6 +1306,25 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         << " failureCode=" << std::dec << bus.piDmaLastFailure()
         << " (0=success,1=dram-align,2=cart-align,3=odd-length,4=cart-below-rom,"
            "5=dram-start-range,6=dram-end-range,7=rom-range,8=rdram-write)";
+    out << "\nPI DMA history (oldest to newest):";
+    for (std::size_t i = 0; i < bus.piDmaHistorySize(); ++i) {
+        m64plus::n64::PiDmaSnapshot dma{};
+        if (!bus.readPiDmaHistory(i, dma)) continue;
+        out << "\n  #" << std::dec << i
+            << " DRAM=0x" << std::hex << std::setw(8) << dma.dramAddress
+            << " CART=0x" << std::setw(8) << dma.cartridgeAddress
+            << " requested=0x" << std::setw(8) << dma.requestedBytes
+            << " copied=0x" << std::setw(8) << dma.copiedBytes
+            << " failure=" << std::dec << dma.failureCode;
+    }
+    out << "\nRDRAM sample around first-fault physical page (0x00340BC0-0x00340BE0):";
+    for (std::uint32_t address = 0x00340BC0U; address <= 0x00340BE0U; address += 4U) {
+        std::uint32_t word = 0;
+        const bool readable = bus.rdram().read32(address, word);
+        out << "\n  [0x" << std::hex << std::setw(8) << address << "]="
+            << (readable ? "0x" : "unreadable");
+        if (readable) out << std::setw(8) << word;
+    }
     append("SI_STATUS", Bus::kSiStatus);
     return env->NewStringUTF(out.str().c_str());
 }
