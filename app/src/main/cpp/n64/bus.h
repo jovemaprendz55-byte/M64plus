@@ -235,7 +235,8 @@ private:
     bool readMiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool readRiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool readRdramRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
-    bool writeRdramRegister(std::uint32_t address, std::uint32_t value) noexcept;
+    bool writeRdramRegister(std::uint32_t address, std::uint32_t value,
+                            std::uint8_t repeatLength = 0U) noexcept;
     bool writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -263,6 +264,11 @@ private:
         std::uint32_t rasInterval = 0;
         std::uint32_t minInterval = 0;
         std::uint32_t addressSelect = 0;
+        bool present = false;
+        bool enabled = false;
+        std::uint16_t decodedDeviceId = 0;
+        std::uint8_t writeDelay = 1;
+        std::uint8_t ccInternal = 0x20;
     };
     Rdram rdram_{};
     std::array<RdramModuleRegisters, kRdramModuleCount> rdramModules_{};
@@ -279,6 +285,9 @@ private:
     std::uint32_t riRefresh_ = 0;
     std::uint32_t riLatency_ = 0;
     std::uint32_t riReadError_ = 0;
+    std::uint32_t riBankStatus_ = 0;
+    bool riCurrentLoaded_ = false;
+    bool repeatNextRdramWrite_ = false;
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
     std::array<std::uint32_t, 14> viRegisters_{};
