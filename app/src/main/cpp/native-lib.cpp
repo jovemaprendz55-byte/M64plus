@@ -918,6 +918,11 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     for (std::size_t i = 0; i < 32U; ++i) {
         m64plus::n64::TlbEntryData entry{};
         if (!cpu.readTlbEntry(i, entry) || !entry.occupied) continue;
+        const bool meaningfulEntry = entry.evenValid || entry.oddValid ||
+                entry.evenPfn != 0U || entry.oddPfn != 0U ||
+                entry.pageMask != 0U ||
+                entry.virtualPairBase != 0xC00000FF80000000ULL;
+        if (!meaningfulEntry) continue;
         report << "\n  index=" << std::dec << i
                << " VPN2=0x" << std::hex << entry.virtualPairBase
                << " ASID=0x" << static_cast<unsigned>(entry.asid)
