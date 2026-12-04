@@ -800,7 +800,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
         report << ((miInterruptMask & (1U << source)) != 0U ? '1' : '0');
     report << " CP0_Status=0x" << cpu.cp0().read(m64plus::n64::Cp0::kStatus)
            << " CP0_Cause=0x" << cpu.cp0().read(m64plus::n64::Cp0::kCause)
-           << std::dec << "\\n";
+           << std::dec << "\
+";
     report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
            << " instrucoes=" << cpu.instructionsExecuted() << "\
 ";
@@ -819,8 +820,10 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " TLBResult=" << static_cast<unsigned>(eret.tlbResult)
                << " Physical=0x" << std::hex << eret.physicalAddress;
     }
-    report << std::dec << "\n";
-    report << "CPU exception/ERET chronology:\n";
+    report << std::dec << "
+";
+    report << "CPU exception/ERET chronology:
+";
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionHistoryCount; ++i) {
         m64plus::n64::ExceptionEventSnapshot event{};
         if (!cpu.readExceptionEvent(i, event)) break;
@@ -838,7 +841,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " MI_MASK=0x" << event.miInterruptMask
                    << " MI_PENDING=0x" << (event.miInterrupt & event.miInterruptMask);
         }
-        report << "\\n";
+        report << "\
+";
     }
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionReturnHistoryCount; ++i) {
         m64plus::n64::ExceptionReturnSnapshot ret{};
@@ -849,7 +853,8 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " Status=0x" << ret.status
                << " TLBProbe=" << std::dec << ret.tlbProbeIndex
                << " TLBResult=" << static_cast<unsigned>(ret.tlbResult)
-               << " Physical=0x" << std::hex << ret.physicalAddress << "\n";
+               << " Physical=0x" << std::hex << ret.physicalAddress << "
+";
     }
     report << "CPU exception: present=" << (cpu.hasLastException() ? "true" : "false")
            << " code=" << std::dec << static_cast<unsigned>(cpu.lastExceptionCode())
@@ -980,7 +985,8 @@ CPU TLB refill memory-read trace (oldest to newest):";
         }
         report << std::dec << "\
 CPU CP0 write history (oldest to newest):";
-        report << std::dec << "\\nCPU refill page-table stores to physical 0x0005DBF0-0x0005DBF7:";
+        report << std::dec << "\
+CPU refill page-table stores to physical 0x0005DBF0-0x0005DBF7:";
         std::size_t refillPteStoreCount = 0;
         m64plus::n64::MemoryWriteSnapshot refillPteStore{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
@@ -988,7 +994,8 @@ CPU CP0 write history (oldest to newest):";
             if (refillPteStore.physicalAddress < 0x0005DBF0U ||
                 refillPteStore.physicalAddress >= 0x0005DBF8U) continue;
             ++refillPteStoreCount;
-            report << "\\n  STORE#" << std::dec << refillPteStoreCount
+            report << "\
+  STORE#" << std::dec << refillPteStoreCount
                    << " PC=0x" << std::hex << refillPteStore.pc
                    << " instr=0x" << refillPteStore.instruction
                    << " vaddr=0x" << refillPteStore.virtualAddress
@@ -1000,7 +1007,8 @@ CPU CP0 write history (oldest to newest):";
                    << " sourceValue=0x" << std::hex << refillPteStore.sourceValue;
             for (std::size_t k = 0; k < refillPteStore.instructionContextCount; ++k) {
                 const std::size_t base = k * 14U;
-                report << "\\n    CTX PC=0x" << std::hex
+                report << "\
+    CTX PC=0x" << std::hex
                        << refillPteStore.instructionContext[base]
                        << " instr=0x" << refillPteStore.instructionContext[base + 1U]
                        << " t0=0x" << refillPteStore.instructionContext[base + 2U]
@@ -1014,7 +1022,8 @@ CPU CP0 write history (oldest to newest):";
             }
         }
         if (refillPteStoreCount == 0U) report << " none captured";
-        report << std::dec << "\\nCPU page-table stores for VPN 0x7F0BC000 (physical PTE 0x0005E1D0-0x0005E1D7):";
+        report << std::dec << "\
+CPU page-table stores for VPN 0x7F0BC000 (physical PTE 0x0005E1D0-0x0005E1D7):";
         std::size_t targetPteStoreCount = 0;
         m64plus::n64::MemoryWriteSnapshot targetPteStore{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
@@ -1022,7 +1031,8 @@ CPU CP0 write history (oldest to newest):";
             if (targetPteStore.physicalAddress < 0x0005E1D0U ||
                 targetPteStore.physicalAddress >= 0x0005E1D8U) continue;
             ++targetPteStoreCount;
-            report << "\\n  STORE#" << std::dec << targetPteStoreCount
+            report << "\
+  STORE#" << std::dec << targetPteStoreCount
                    << " PC=0x" << std::hex << targetPteStore.pc
                    << " instr=0x" << targetPteStore.instruction
                    << " vaddr=0x" << targetPteStore.virtualAddress
@@ -1034,7 +1044,8 @@ CPU CP0 write history (oldest to newest):";
                    << " sourceValue=0x" << std::hex << targetPteStore.sourceValue;
             for (std::size_t k = 0; k < targetPteStore.instructionContextCount; ++k) {
                 const std::size_t base = k * 14U;
-                report << "\\n    CTX PC=0x" << std::hex
+                report << "\
+    CTX PC=0x" << std::hex
                        << targetPteStore.instructionContext[base]
                        << " instr=0x" << targetPteStore.instructionContext[base + 1U]
                        << " t0=0x" << targetPteStore.instructionContext[base + 2U]
@@ -1074,15 +1085,19 @@ CPU CP0 write history (oldest to newest):";
            << " Index=0x" << cpu.cp0().read(m64plus::n64::Cp0::kIndex)
            << " Random=0x" << cpu.cp0().read(m64plus::n64::Cp0::kRandom) << std::dec << "\
 ";
-    report << "\nCPU GPR atuais (r0-r31):";
+    report << "
+CPU GPR atuais (r0-r31):";
     for (unsigned i = 0; i < 32U; ++i) {
-        report << "\n  r" << std::dec << i << "=0x" << std::hex << cpu.reg(i);
+        report << "
+  r" << std::dec << i << "=0x" << std::hex << cpu.reg(i);
     }
-    report << std::dec << "\nCPU TLB atual (entradas ocupadas):";
+    report << std::dec << "
+CPU TLB atual (entradas ocupadas):";
     for (std::size_t i = 0; i < 32U; ++i) {
         m64plus::n64::TlbEntryData entry{};
         if (!cpu.readTlbEntry(i, entry) || !entry.occupied) continue;
-        report << "\n  index=" << std::dec << i
+        report << "
+  index=" << std::dec << i
                << " VPN2=0x" << std::hex << entry.virtualPairBase
                << " ASID=0x" << static_cast<unsigned>(entry.asid)
                << " PageMask=0x" << entry.pageMask
@@ -1092,11 +1107,13 @@ CPU CP0 write history (oldest to newest):";
                << " D0=" << entry.evenDirty << " D1=" << entry.oddDirty
                << " G=" << entry.global;
     }
-    report << std::dec << "\nCPU últimas instruções (histórico circular):";
+    report << std::dec << "
+CPU últimas instruções (histórico circular):";
     m64plus::n64::InstructionSnapshot currentInstruction{};
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
         if (!cpu.readInstruction(i, currentInstruction)) break;
-        report << "\n  PC=0x" << std::hex << currentInstruction.pc
+        report << "
+  PC=0x" << std::hex << currentInstruction.pc
                << " instr=0x" << currentInstruction.instruction
                << " t0=0x" << currentInstruction.t0
                << " t1=0x" << currentInstruction.t1
@@ -1111,7 +1128,8 @@ CPU CP0 write history (oldest to newest):";
                << " ra=0x" << currentInstruction.ra
                << " a1=0x" << currentInstruction.a1;
     }
-    report << std::dec << "\n";
+    report << std::dec << "
+";
     std::uint32_t cartridgeEntry = 0;
     if (machine->bus().read32(m64plus::n64::Bus::kCartridgeBase + 8U, cartridgeEntry)) {
         report << "ROM entrypoint=0x" << std::hex << cartridgeEntry
@@ -1212,7 +1230,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     out << std::hex << std::setfill('0');
     const auto append = [&](const char* name, std::uint32_t address) {
         std::uint32_t value = 0;
-        out << "\n" << name << "[0x" << std::setw(8) << address << "]=0x";
+        out << "
+" << name << "[0x" << std::setw(8) << address << "]=0x";
         if (bus.read32(address, value)) out << std::setw(8) << value;
         else out << "UNMAPPED";
     };
@@ -1223,7 +1242,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         << " | SP_PC count=" << std::dec << bus.spPcWriteCount()
         << " | MEM_ADDR count=" << bus.spMemAddrWriteCount()
         << " | READ_LENGTH count=" << bus.spReadLengthWriteCount()
-        << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "\n";
+        << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "
+";
     std::size_t spStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
@@ -1235,7 +1255,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (!isSpRegister) continue;
         if (spStoreCount == 0) out << "CPU SP store history:";
         ++spStoreCount;
-        out << "\n  #" << std::dec << spStoreCount
+        out << "
+  #" << std::dec << spStoreCount
             << " PC=0x" << std::hex << std::setw(16) << write.pc
             << " instr=0x" << std::setw(8) << write.instruction
             << " vaddr=0x" << std::setw(8) << write.virtualAddress
@@ -1253,9 +1274,11 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         const bool touchesPiStatus = write.physicalAddress == Bus::kPiStatus;
         if (!touchesViCurrent && !touchesPiStatus) continue;
         if (interruptAckStoreCount == 0)
-            out << "\\nCPU VI/PI interrupt acknowledgement stores:";
+            out << "\
+CPU VI/PI interrupt acknowledgement stores:";
         ++interruptAckStoreCount;
-        out << "\\n  #" << std::dec << interruptAckStoreCount
+        out << "\
+  #" << std::dec << interruptAckStoreCount
             << " device=" << (touchesViCurrent ? "VI_CURRENT" : "PI_STATUS")
             << " PC=0x" << std::hex << std::setw(16) << write.pc
             << " instr=0x" << std::setw(8) << write.instruction
@@ -1265,7 +1288,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " sourceValue=0x" << std::setw(16) << write.sourceValue;
     }
     if (interruptAckStoreCount == 0)
-        out << "\\nCPU VI/PI interrupt acknowledgement stores: none captured";
+        out << "\
+CPU VI/PI interrupt acknowledgement stores: none captured";
     std::size_t piRegisterStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
@@ -1273,7 +1297,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (write.physicalAddress < Bus::kPiDramAddr ||
             write.physicalAddress > Bus::kPiDomain2Release) continue;
         if (piRegisterStoreCount == 0)
-            out << "\\nCPU PI DMA register write history:";
+            out << "\
+CPU PI DMA register write history:";
         ++piRegisterStoreCount;
         const char* registerName = "PI_REGISTER";
         switch (write.physicalAddress) {
@@ -1284,7 +1309,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         case Bus::kPiStatus: registerName = "PI_STATUS"; break;
         default: break;
         }
-        out << "\\n  #" << std::dec << piRegisterStoreCount
+        out << "\
+  #" << std::dec << piRegisterStoreCount
             << " " << registerName
             << " PC=0x" << std::hex << std::setw(16) << write.pc
             << " instr=0x" << std::setw(8) << write.instruction
@@ -1294,7 +1320,8 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " readback=0x" << std::setw(8) << write.observedWord;
     }
     if (piRegisterStoreCount == 0)
-        out << "\\nCPU PI DMA register write history: none captured";
+        out << "\
+CPU PI DMA register write history: none captured";
     std::vector<m64plus::n64::InstructionSnapshot> recentInstructions;
     recentInstructions.reserve(m64plus::n64::MipsCpu::kInstructionHistoryCount);
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
@@ -1333,13 +1360,16 @@ CPU instructions captured at first idle-loop entry:";
     }
     out << "\
 Estado MMIO no momento da parada:"
-        << "\nMI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
+        << "
+MI interruptMask=0x" << std::setw(8) << bus.miInterruptMask()
         << " pending=" << (bus.miInterruptPending() ? 1 : 0)
-        << "\nRSP pc=0x" << std::setw(8) << rsp.pc()
+        << "
+RSP pc=0x" << std::setw(8) << rsp.pc()
         << " halted=" << (rsp.halted() ? 1 : 0)
         << " faulted=" << (rsp.faulted() ? 1 : 0)
         << " instructions=" << std::dec << rsp.instructionsExecuted() << std::hex
-        << "\nCPU CP0 Status=0x" << std::setw(16) << cpu.cp0().read(12U)
+        << "
+CPU CP0 Status=0x" << std::setw(16) << cpu.cp0().read(12U)
         << " Cause=0x" << std::setw(16) << cpu.cp0().read(13U)
         << " Count=0x" << std::setw(16) << cpu.cp0().read(9U);
     append("SP_PC", Bus::kSpPc);
@@ -1362,19 +1392,33 @@ Estado MMIO no momento da parada:"
     append("PI_CART_ADDR", Bus::kPiCartAddr);
     append("PI_RD_LEN", Bus::kPiReadLength);
     append("PI_WR_LEN", Bus::kPiWriteLength);
+    out << "\\nPI DMA execution trace:"
+        << " attempts=" << std::dec << bus.piDmaAttemptCount()
+        << " successes=" << bus.piDmaSuccessCount()
+        << " lastDram=0x" << std::hex << std::setw(8) << bus.piDmaLastDramAddress()
+        << " lastCart=0x" << std::setw(8) << bus.piDmaLastCartAddress()
+        << " requestedBytes=0x" << std::setw(8) << bus.piDmaLastLength()
+        << " copiedBytes=0x" << std::setw(8) << bus.piDmaLastBytesCopied()
+        << " failureCode=" << std::dec << bus.piDmaLastFailure()
+        << " (0=success,1=dram-align,2=cart-align,3=odd-length,4=cart-below-rom,"
+           "5=dram-start-range,6=dram-end-range,7=rom-range,8=rdram-write)";
     append("SI_STATUS", Bus::kSiStatus);
-    out << "\nRDRAM físico da página TLB do primeiro destino (VPN 0x7f000000 -> PFN 0x340):";
+    out << "
+RDRAM físico da página TLB do primeiro destino (VPN 0x7f000000 -> PFN 0x340):";
     for (std::uint32_t offset = 0x0BC0U; offset <= 0x0C00U; offset += 4U) {
         std::uint32_t word = 0;
         const std::uint32_t address = 0x00340000U + offset;
-        out << "\n  [0x" << std::setw(8) << address << "]=0x";
+        out << "
+  [0x" << std::setw(8) << address << "]=0x";
         if (bus.read32(address, word)) out << std::setw(8) << word;
         else out << "UNREADABLE";
     }
-    out << "\nRDRAM físico no início da página mapeada:";
+    out << "
+RDRAM físico no início da página mapeada:";
     for (std::uint32_t offset = 0U; offset < 0x40U; offset += 4U) {
         std::uint32_t word = 0;
-        out << "\n  [0x" << std::setw(8) << offset << "]=0x";
+        out << "
+  [0x" << std::setw(8) << offset << "]=0x";
         if (bus.read32(0x00340000U + offset, word)) out << std::setw(8) << word;
         else out << "UNREADABLE";
     }
