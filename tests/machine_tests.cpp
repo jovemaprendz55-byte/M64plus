@@ -20,17 +20,19 @@ void require(bool condition, const char* message);
 
 void testCicDetectionUsesCanonicalBigEndianIpl3Words() {
     std::vector<std::uint8_t> rom(0x1000U, 0U);
-    // CIC-X101 known IPL3 checksum 0x000000D0027FDF31,
-    // represented as two big-endian 32-bit words.
-    rom[0x40U] = 0xD0U;
-    rom[0x41U] = 0x02U;
-    rom[0x42U] = 0x7FU;
-    rom[0x43U] = 0xDFU;
-    rom[0x44U] = 0x00U;
-    rom[0x45U] = 0x00U;
-    rom[0x46U] = 0x00U;
-    rom[0x47U] = 0x31U;
-
+    // Distribute the known CIC-X101 IPL3 word sum across big-endian words.
+    std::uint64_t remaining = 0x000000D0027FDF31ULL;
+    for (std::size_t i = 0; i < 0xFC0U / 4U && remaining != 0U; ++i) {
+        const std::uint32_t word = remaining > 0xFFFFFFFFULL
+            ? 0xFFFFFFFFU : static_cast<std::uint32_t>(remaining);
+        remaining -= word;
+        const std::size_t offset = 0x40U + i * 4U;
+        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
+        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(word);
+    }
+    require(remaining == 0U, "CIC-X101 checksum fits in IPL3");
     const auto cic = m64plus::n64::detectCicFromIpl3(rom.data(), rom.size());
     require(cic.recognized &&
                 cic.type == m64plus::n64::CicType::X101 &&
