@@ -62,8 +62,8 @@ void testRiRegisterWindowAndCurrentControlLatch() {
             bus.read32(Bus::kRiConfig, value) && value == 0x40U,
             "RI_CONFIG stores the automatic current-control setting");
     require(bus.write32(Bus::kRiCurrentLoad, 0U) &&
-            bus.read32(Bus::kRiCurrentLoad, value) && value == 0U,
-            "RI_CURRENT_LOAD accepts a write-triggered latch operation");
+            bus.read32(Bus::kRiCurrentLoad, value) && value == 0x6U,
+            "RI_CURRENT_LOAD exposes the hardware mixed-bit readback");
     require(bus.write32(Bus::kRiSelect, 0x14U) &&
             bus.read32(Bus::kRiSelect, value) && value == 0x14U,
             "RI_SELECT stores receive and transmit selection");
