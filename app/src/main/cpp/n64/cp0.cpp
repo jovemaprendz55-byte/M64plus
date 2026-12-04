@@ -89,9 +89,10 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         registers_[index] = value & kWatchHiMask;
         return true;
     case kTagLo:
-        // TagLo is a 32-bit software-readable/writable cache tag register.
-        // MTC0/DMTC0 can write all 32 bits; CACHE tag operations apply their
-        // own architectural field rules separately.
+    case kTagHi:
+        // VR4300 TagLo and TagHi are 32-bit software-readable/writable
+        // registers. TagHi is unused by the N64 cache implementation but
+        // MTC0/MFC0 access remains architecturally supported.
         registers_[index] = static_cast<std::uint32_t>(value);
         return true;
     case kBadVAddr:
