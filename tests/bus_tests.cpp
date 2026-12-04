@@ -540,6 +540,15 @@ void testPiCartridgeToRdramDmaAndInterrupt() {
             "PI DMA copies second big-endian word into RDRAM");
     require(bus.rdram().writeEpoch() > epochBeforePiDma,
             "PI cartridge DMA advances RDRAM reservation generation");
+    require(bus.piDmaHistorySize() == 1U,
+            "PI DMA history records the first transfer");
+    m64plus::n64::PiDmaSnapshot firstPiDma{};
+    require(bus.readPiDmaHistory(0U, firstPiDma) &&
+            firstPiDma.dramAddress == 0x200U &&
+            firstPiDma.cartridgeAddress == Bus::kCartridgeBase + 0x40U &&
+            firstPiDma.requestedBytes == 8U &&
+            firstPiDma.copiedBytes == 8U && firstPiDma.failureCode == 0U,
+            "PI DMA history preserves source, destination, length, and result");
     require(bus.read32(Bus::kPiDramAddr, copied) && copied == 0x208U,
             "PI DRAM address advances by transferred byte count");
     require(bus.read32(Bus::kPiCartAddr, copied) &&
