@@ -520,13 +520,16 @@ bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const n
         cci |= ((mode >> 23U) & 1U) << 5U;
         cci ^= 0x3FU;
         if ((mode & (1U << 31U)) != 0U) cci = selected->ccInternal;
+        // Ares encodeCCI() inverts the six active-low CC bits before placing
+        // them back into RDRAM_MODE. Keep register readback identical to IPL3.
+        const std::uint32_t encodedCci = cci ^ 0x3FU;
         std::uint32_t encoded = 0U;
-        encoded |= ((cci >> 0U) & 1U) << 6U;
-        encoded |= ((cci >> 1U) & 1U) << 14U;
-        encoded |= ((cci >> 2U) & 1U) << 22U;
-        encoded |= ((cci >> 3U) & 1U) << 7U;
-        encoded |= ((cci >> 4U) & 1U) << 15U;
-        encoded |= ((cci >> 5U) & 1U) << 23U;
+        encoded |= ((encodedCci >> 0U) & 1U) << 6U;
+        encoded |= ((encodedCci >> 1U) & 1U) << 14U;
+        encoded |= ((encodedCci >> 2U) & 1U) << 22U;
+        encoded |= ((encodedCci >> 3U) & 1U) << 7U;
+        encoded |= ((encodedCci >> 4U) & 1U) << 15U;
+        encoded |= ((encodedCci >> 5U) & 1U) << 23U;
         value = ((mode & ~0x00C0C0C0U) | encoded) ^ 0xC0C0C0C0U;
         return true;
     }
