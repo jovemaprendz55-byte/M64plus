@@ -164,6 +164,12 @@ public:
     std::uint64_t firstFaultCause() const noexcept;
     std::uint64_t firstFaultEpc() const noexcept;
     std::uint64_t firstFaultBadVAddr() const noexcept;
+    std::uint64_t firstFaultEntryHi() const noexcept;
+    std::uint64_t firstFaultContext() const noexcept;
+    std::uint64_t firstFaultXContext() const noexcept;
+    std::uint64_t firstFaultPageMask() const noexcept;
+    std::uint64_t firstFaultEntryLo0() const noexcept;
+    std::uint64_t firstFaultEntryLo1() const noexcept;
     bool firstFaultTlbChecked() const noexcept;
     int firstFaultTlbProbeIndex() const noexcept;
     std::uint8_t firstFaultTlbAsid() const noexcept;
@@ -277,6 +283,12 @@ private:
     std::uint64_t firstFaultCause_ = 0;
     std::uint64_t firstFaultEpc_ = 0;
     std::uint64_t firstFaultBadVAddr_ = 0;
+    std::uint64_t firstFaultEntryHi_ = 0;
+    std::uint64_t firstFaultContext_ = 0;
+    std::uint64_t firstFaultXContext_ = 0;
+    std::uint64_t firstFaultPageMask_ = 0;
+    std::uint64_t firstFaultEntryLo0_ = 0;
+    std::uint64_t firstFaultEntryLo1_ = 0;
     bool firstFaultTlbChecked_ = false;
     int firstFaultTlbProbeIndex_ = -2;
     std::uint8_t firstFaultTlbAsid_ = 0;
