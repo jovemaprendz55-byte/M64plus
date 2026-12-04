@@ -5941,23 +5941,23 @@ void testHleBootEnablesKusegTlbTranslation() {
 
 
 
-void testHleBootUsesLegacyFixedNtscCicProfile() {
+void testHleBootUsesDetectedCicAndTvProfile() {
     N64Machine machine;
     std::vector<std::uint8_t> rom(0x1008U, 0U);
     rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
     rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
     rom[0x3EU] = static_cast<std::uint8_t>('P'); // PAL region
-    // Build an IPL3 whose 1008 little-endian 32-bit words sum to CIC-X103.
+    // Build canonical big-endian IPL3 words whose sum identifies CIC-X103.
     std::uint64_t remaining = 0x000000D6497E414BULL;
     for (std::size_t i = 0; i < 0xFC0U / 4U && remaining != 0U; ++i) {
         const std::uint32_t word = remaining > 0xFFFFFFFFULL
             ? 0xFFFFFFFFU : static_cast<std::uint32_t>(remaining);
         remaining -= word;
         const std::size_t offset = 0x40U + i * 4U;
-        rom[offset] = static_cast<std::uint8_t>(word);
-        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 8U);
-        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 16U);
-        rom[offset + 3U] = static_cast<std::uint8_t>(word >> 24U);
+        rom[offset] = static_cast<std::uint8_t>(word >> 24U);
+        rom[offset + 1U] = static_cast<std::uint8_t>(word >> 16U);
+        rom[offset + 2U] = static_cast<std::uint8_t>(word >> 8U);
+        rom[offset + 3U] = static_cast<std::uint8_t>(word);
     }
     require(remaining == 0U, "synthetic IPL3 checksum fits the bootcode area");
     const std::uint32_t program[] = {0x24081234U, 0x25090001U};
@@ -5973,14 +5973,14 @@ void testHleBootUsesLegacyFixedNtscCicProfile() {
             "load synthetic CIC-X103 PAL cartridge");
     require(machine.bootCartridgeHle(), "HLE boots with detected CIC-X103 and PAL");
     std::uint32_t value = 0;
-    require(machine.cpu().reg(20U) == 1U,
-            "restored legacy HLE profile uses its fixed NTSC boot argument");
-    require(machine.cpu().reg(22U) == 0x3FU,
-            "restored legacy HLE profile uses the CIC-6102 seed");
-    require(machine.bus().read32(0x300U, value) && value == 1U,
-            "restored legacy HLE profile publishes NTSC boot parameter");
-    require(machine.bus().read32(0x310U, value) && value == 0U,
-            "restored legacy HLE profile does not publish a detected CIC ID");
+    require(machine.cpu().reg(20U) == 0U,
+            "HLE passes detected PAL TV type in s4");
+    require(machine.cpu().reg(22U) == 0x78U,
+            "HLE passes detected CIC-X103 seed in s6");
+    require(machine.bus().read32(0x300U, value) && value == 0U,
+            "HLE publishes detected PAL TV type");
+    require(machine.bus().read32(0x310U, value) && value == 6103U,
+            "HLE publishes detected CIC-X103 OS ID");
 }
 
 
@@ -8362,7 +8362,7 @@ int main() {
     testHleBootAcceptsPayloadEndingExactlyAtRdramBoundary();
     testHleBootEnablesKusegTlbTranslation();
     testCartridgeHleBootInitializesRdramDmemAndCpuState();
-    testHleBootUsesLegacyFixedNtscCicProfile();
+    testHleBootUsesDetectedCicAndTvProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
     std::cout << "N64 machine CPU/RSP integration tests passed.\n";
