@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
     static native int[] nativeGetFramebufferSnapshot(long handle);
     private static native boolean nativeLoadCartridge(long handle, byte[] romData);
     private static native boolean nativeBootCartridgeHle(long handle);
+    private static native boolean nativeBootCartridgeIpl3Hle(long handle);
     private static native int nativeRunCpuSlice(long handle, int instructionBudget);
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
@@ -265,13 +266,13 @@ public final class MainActivity extends Activity {
                 synchronized (nativeMachineLock) {
                     loaded = nativeMachineHandle != 0L &&
                             nativeLoadCartridge(nativeMachineHandle, romData);
-                    if (loaded) booted = nativeBootCartridgeHle(nativeMachineHandle);
+                    if (loaded) booted = nativeBootCartridgeIpl3Hle(nativeMachineHandle);
                 }
                 cartridgeBooted = loaded && booted;
                 message = !loaded
                         ? "ROM inválida. Use uma ROM .z64 big-endian."
                         : (booted
-                            ? "ROM carregada e boot HLE iniciado. A execução completa do jogo ainda está em desenvolvimento."
+                            ? "ROM carregada e IPL3 real iniciado por HLE. A execução completa do jogo ainda está em desenvolvimento."
                             : "ROM carregada, mas o boot HLE não aceitou o cabeçalho.");
             } catch (IOException exception) {
                 message = "Erro ao abrir ROM: " + exception.getMessage();
