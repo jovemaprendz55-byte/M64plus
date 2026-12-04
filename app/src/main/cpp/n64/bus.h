@@ -45,7 +45,8 @@ public:
     static constexpr std::uint32_t kRdramRegisterBase = 0x03F00000U;
     static constexpr std::uint32_t kRdramRegisterSize = 0x00100000U;
     static constexpr std::uint32_t kRdramGlobalConfig = 0x00080000U;
-    static constexpr std::uint32_t kRdramModuleStride = 0x00000400U;
+    static constexpr std::uint32_t kRdramModuleStride = 0x00000800U;
+    static constexpr std::uint32_t kRdramModuleWindowSize = 0x00000400U;
     static constexpr std::uint32_t kRdramDeviceType = 0x00U;
     static constexpr std::uint32_t kRdramDeviceId = 0x04U;
     static constexpr std::uint32_t kRdramDelay = 0x08U;
