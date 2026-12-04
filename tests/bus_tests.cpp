@@ -1008,6 +1008,54 @@ void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
             "out-of-range SI DMA sets DMA error");
 }
 
+
+void testSiDmaUsesRdramMappingAndCurrentControl() {
+    Bus bus;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U;
+    require(bus.write32(Bus::kRiCurrentLoad, 0U),
+            "latch RI current control for SI CC test");
+    require(bus.write32(Bus::kRiSelect, 0x14U),
+            "activate RI for SI CC test");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm repeated delay write for SI CC test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
+                        0x00080000U),
+            "initialize RDRAM delay for SI CC test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId,
+                        0x80000000U),
+            "broadcast initial device ID for SI CC test");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign device ID zero for SI CC test");
+
+    const std::uint32_t ccZeroMode = 1U << 25U;
+    require(bus.write32(base + Bus::kRdramMode, ccZeroMode),
+            "enable first chip with CC zero for SI DMA test");
+
+    for (std::uint32_t i = 0; i < Bus::kSiDmaSize; ++i) {
+        require(bus.write8(Bus::kPifRamBase + i,
+                           static_cast<std::uint8_t>(0xA0U + i)),
+                "seed PIF data for SI CC test");
+    }
+    require(bus.write32(Bus::kSiDramAddr, 0U),
+            "set SI DRAM address for PIF-to-RDRAM test");
+    require(bus.write32(Bus::kSiPifAddrRd64b, 0U),
+            "transfer PIF data through SI DMA at CC zero");
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.read32(0U, value) && value == 0U,
+            "SI DMA writes are visible through CC-degraded RDRAM reads");
+
+    for (std::uint32_t i = 0; i < Bus::kSiDmaSize; ++i) {
+        require(bus.rdram().write8(i, static_cast<std::uint8_t>(0x30U + i)),
+                "seed raw RDRAM for RDRAM-to-PIF SI test");
+    }
+    require(bus.write32(Bus::kSiPifAddrWr64b, 0U),
+            "transfer RDRAM through SI DMA at CC zero");
+    std::uint8_t pifValue = 0xFFU;
+    require(bus.read8(Bus::kPifRamBase, pifValue) && pifValue == 0U,
+            "SI DMA reads apply RDRAM current-control degradation");
+}
+
 } // namespace
 
 int main() {
@@ -1016,6 +1064,7 @@ int main() {
     testRdramRegisterWindowsAndMiReadGate();
     testRdramCurrentControlAffectsMemoryReadback();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
+    testSiDmaUsesRdramMappingAndCurrentControl();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
     testMiInterruptRegisterReflectsSourcesAndIsReadOnly();
