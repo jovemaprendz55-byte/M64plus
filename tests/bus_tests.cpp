@@ -15,6 +15,41 @@ void require(bool condition, const char* message) {
 }
 
 
+void testMiInitAndRdramModeCommands() {
+    Bus bus;
+    std::uint32_t value = 0U;
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "MI_SET_INIT enters init mode with length 15");
+    require(bus.read32(Bus::kMiMode, value) &&
+            value == (Bus::kMiInitMode | 15U),
+            "MI_MODE exposes init state and init length");
+
+    require(bus.write32(Bus::kMiMode, Bus::kMiClearRdram),
+            "MI_CLR_RDRAM selects normal register access");
+    require(bus.read32(Bus::kMiMode, value) &&
+            (value & Bus::kMiRdramMode) == 0U,
+            "MI_CLR_RDRAM clears readable RDRAM mode");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram),
+            "MI_SET_RDRAM selects RDRAM register access");
+    require(bus.read32(Bus::kMiMode, value) &&
+            (value & Bus::kMiRdramMode) != 0U,
+            "MI_SET_RDRAM sets readable RDRAM mode");
+
+    require(bus.write32(Bus::kMiMode, Bus::kMiClearEbus),
+            "MI_CLR_EBUS clears EBUS test mode");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetEbus),
+            "MI_SET_EBUS enables EBUS test mode");
+    require(bus.read32(Bus::kMiMode, value) &&
+            (value & Bus::kMiEbusMode) != 0U,
+            "MI_MODE exposes EBUS test state");
+
+    require(bus.write32(Bus::kMiMode, Bus::kMiInitMode),
+            "MI_CLR_INIT exits init mode");
+    require(bus.read32(Bus::kMiMode, value) &&
+            (value & Bus::kMiInitMode) == 0U,
+            "MI_CLR_INIT clears init state");
+}
+
 void testMiVersionRegisterReportsRcpRevision() {
     Bus bus;
     std::uint32_t value = 0U;
@@ -810,6 +845,7 @@ void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
 } // namespace
 
 int main() {
+    testMiInitAndRdramModeCommands();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
