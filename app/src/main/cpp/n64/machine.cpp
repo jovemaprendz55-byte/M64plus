@@ -70,7 +70,7 @@ bool N64Machine::bootCartridgeHle() noexcept {
         !writeBootWord(0x304U, 0U) ||       // osRomType: cartridge
         !writeBootWord(0x308U, 0xB0000000U) || // osRomBase
         !writeBootWord(0x30CU, 0U) ||       // osResetType: cold
-        !writeBootWord(0x310U, cicInfo.osCicId) || // detected CIC ID, zero if unknown
+        !writeBootWord(0x310U, cicInfo.osCicId) || // detected CIC ID; CIC-6102 fallback if unknown
         !writeBootWord(0x314U, 0U) ||       // IPL2 version
         !writeBootWord(0x318U, static_cast<std::uint32_t>(Rdram::kSize)))
         return false;
