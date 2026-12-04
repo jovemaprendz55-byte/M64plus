@@ -61,7 +61,11 @@ public:
     static constexpr std::uint32_t kDdAbsentRead = 0x05000508U;
     static constexpr std::uint32_t kPifRamBase = 0x1FC007C0U;
     static constexpr std::size_t kPifRamSize = 64U;
+    static constexpr std::uint32_t kSiDramAddr = kSiBase + 0x00U;
+    static constexpr std::uint32_t kSiPifAddrRd64b = kSiBase + 0x04U;
+    static constexpr std::uint32_t kSiPifAddrWr64b = kSiBase + 0x10U;
     static constexpr std::uint32_t kSiStatus = kSiBase + 0x18U;
+    static constexpr std::size_t kSiDmaSize = kPifRamSize;
     static constexpr std::uint32_t kSiStatusDmaBusy = 1U << 0U;
     static constexpr std::uint32_t kSiStatusReadBusy = 1U << 1U;
     static constexpr std::uint32_t kSiStatusDmaError = 1U << 3U;
@@ -190,6 +194,7 @@ private:
     bool writePiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readSiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept;
+    bool performSiDma(bool pifToRdram) noexcept;
     bool performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept;
     bool performSpDma(std::uint32_t lengthRegister, bool dramToSp) noexcept;
     bool writeByte(std::uint32_t address, std::uint8_t value) noexcept;
@@ -240,6 +245,7 @@ private:
     std::uint32_t piDmaLastDramAddress_ = 0;
     std::uint32_t piDmaLastCartAddress_ = kCartridgeBase;
     std::uint32_t piDmaLastLength_ = 0;
+    std::uint32_t siDramAddr_ = 0;
     std::uint32_t siStatus_ = 0;
     std::array<std::uint32_t, 8> piDomainTiming_{};
 };
