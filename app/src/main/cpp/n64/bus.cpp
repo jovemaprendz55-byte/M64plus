@@ -46,6 +46,13 @@ void Bus::reset() noexcept {
     piReadLength_ = 0;
     piWriteLength_ = 0;
     piStatus_ = 0;
+    piDmaAttemptCount_ = 0;
+    piDmaSuccessCount_ = 0;
+    piDmaLastFailure_ = 0;
+    piDmaLastBytesCopied_ = 0;
+    piDmaLastDramAddress_ = 0;
+    piDmaLastCartAddress_ = kCartridgeBase;
+    piDmaLastLength_ = 0;
     siStatus_ = 0;
     piDomainTiming_.fill(0);
 }
