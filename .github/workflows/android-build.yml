@@ -15,6 +15,24 @@ jobs:
         run: cmake --build build-host --parallel
       - name: Run native tests
         run: ctest --test-dir build-host --output-on-failure
+  native-sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure native sanitizer tests
+        run: >-
+          cmake -S . -B build-sanitized -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build native sanitizer tests
+        run: cmake --build build-sanitized --parallel
+      - name: Run native sanitizer tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-sanitized --output-on-failure
+
   assemble-debug:
     runs-on: ubuntu-latest
     steps:
