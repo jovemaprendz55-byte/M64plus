@@ -49,8 +49,7 @@ void testCicDetectionRejectsIncompleteIpl3() {
 
 void require(bool condition, const char* message) {
     if (!condition) {
-        std::cerr << "FAIL: " << message << '
-';
+        std::cerr << "FAIL: " << message << '\n';
         std::exit(1);
     }
 }
@@ -3258,8 +3257,7 @@ void testCpuCop1InexactConversionUpdatesFcr31() {
                   << " PC=0x" << cpu.pc()
                   << " Exception=" << std::dec << cpu.hasLastException()
                   << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
-                  << '
-';
+                  << '\n';
     }
     require(!cpu.hasLastException() &&
                 cpu.reg(2U) == static_cast<std::uint64_t>(kInexactCauseAndFlag),
@@ -3312,8 +3310,7 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
                       << " PC=0x" << cpu.pc()
                       << " Exception=" << std::dec << cpu.hasLastException()
                       << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
-                      << '
-';
+                      << '\n';
         }
         require(!cpu.hasLastException() &&
                     cpu.reg(2U) == static_cast<std::uint64_t>(expectedFlags),
@@ -3534,8 +3531,7 @@ void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
                       << " actual=0x" << actualFcr31
                       << " pc=0x" << cpu.pc()
                       << " exception=" << std::dec << cpu.lastExceptionCode()
-                      << '
-';
+                      << '\n';
         }
         require(!cpu.hasLastException() &&
                     actualFcr31 == static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expectedFcr31))),
@@ -4662,21 +4658,18 @@ void testCpuCop1SingleAndDoubleArithmetic() {
                   << " Exception=" << cpu.hasLastException()
                   << " ExceptionCode=" << static_cast<unsigned>(cpu.lastExceptionCode())
                   << " ExceptionInstruction=0x" << cpu.lastExceptionInstruction()
-                  << " PC=0x" << cpu.pc() << '
-';
+                  << " PC=0x" << cpu.pc() << '\n';
         for (std::size_t step = 0; step < dmfc1StepValues.size(); ++step) {
             std::cerr << "DMFC1Step" << std::dec << (step + 1U)
                       << " GPR11=0x" << std::hex << dmfc1StepValues[step]
-                      << '
-';
+                      << '\n';
         }
         for (std::size_t index = 0; index < 8U; ++index) {
             m64plus::n64::InstructionSnapshot snapshot{};
             if (!cpu.readInstruction(index, snapshot)) break;
             std::cerr << "InstructionHistory" << std::dec << index
                       << " PC=0x" << std::hex << snapshot.pc
-                      << " Instruction=0x" << snapshot.instruction << '
-';
+                      << " Instruction=0x" << snapshot.instruction << '\n';
         }
     }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
