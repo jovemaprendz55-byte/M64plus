@@ -800,6 +800,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
         report << ((miInterruptMask & (1U << source)) != 0U ? '1' : '0');
     report << " CP0_Status=0x" << cpu.cp0().read(m64plus::n64::Cp0::kStatus)
            << " CP0_Cause=0x" << cpu.cp0().read(m64plus::n64::Cp0::kCause)
+           << " CP0_Config=0x" << cpu.cp0().read(m64plus::n64::Cp0::kConfig)
            << std::dec << "\n";
     report << "CPU PC=0x" << std::hex << cpu.pc() << std::dec
            << " instrucoes=" << cpu.instructionsExecuted() << "\n";
