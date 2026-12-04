@@ -1028,7 +1028,9 @@ void testSiDmaUsesRdramMappingAndCurrentControl() {
     require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
             "assign device ID zero for SI CC test");
 
-    const std::uint32_t ccZeroMode = (1U << 25U) | (1U << 6U) |\n        (1U << 14U) | (1U << 22U) | (1U << 7U) |\n        (1U << 15U) | (1U << 23U);
+    const std::uint32_t ccZeroMode = (1U << 25U) | (1U << 6U) |
+        (1U << 14U) | (1U << 22U) | (1U << 7U) |
+        (1U << 15U) | (1U << 23U);
     require(bus.write32(base + Bus::kRdramMode, ccZeroMode),
             "enable first chip with CC zero for SI DMA test");
 
