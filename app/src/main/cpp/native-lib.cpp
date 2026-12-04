@@ -877,6 +877,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                    << " D0=" << faultEntry.evenDirty << " D1=" << faultEntry.oddDirty
                    << " G=" << faultEntry.global;
         }
+    }
     report << std::dec << "\nCPU primeiras instruções após reset (até 64):";
     if (cpu.initialInstructionTraceCount() == 0U) report << " nenhuma capturada";
     for (std::size_t i = 0; i < cpu.initialInstructionTraceCount(); ++i) {
@@ -892,8 +893,20 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " sp=0x" << instruction.sp
                << " ra=0x" << instruction.ra;
     }
-    }
     report << "\n";
+    report << "\nTLB refill handler instructions (up to 16):";
+    m64plus::n64::InstructionSnapshot refillInstruction{};
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount && i < 16U; ++i) {
+        if (!cpu.readRefillInstruction(i, refillInstruction)) break;
+        report << "\n  PC=0x" << std::hex << refillInstruction.pc
+               << " instr=0x" << refillInstruction.instruction
+               << " t0=0x" << refillInstruction.t0
+               << " t1=0x" << refillInstruction.t1
+               << " v0=0x" << refillInstruction.v0
+               << " a0=0x" << refillInstruction.a0
+               << " sp=0x" << refillInstruction.sp
+               << " ra=0x" << refillInstruction.ra;
+    }
     report << "CPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
            << " EntryLo0=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0)
