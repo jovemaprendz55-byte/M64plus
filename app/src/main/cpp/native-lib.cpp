@@ -1032,6 +1032,24 @@ CPU CP0 write history (oldest to newest):";
                    << " baseValue=0x" << std::hex << targetPteStore.baseValue
                    << " source=r" << std::dec << targetPteStore.sourceRegister
                    << " sourceValue=0x" << std::hex << targetPteStore.sourceValue;
+            for (std::size_t k = 0; k < targetPteStore.instructionContextCount; ++k) {
+                const std::size_t base = k * 14U;
+                report << "\\n    CTX PC=0x" << std::hex
+                       << targetPteStore.instructionContext[base]
+                       << " instr=0x" << targetPteStore.instructionContext[base + 1U]
+                       << " t0=0x" << targetPteStore.instructionContext[base + 2U]
+                       << " t1=0x" << targetPteStore.instructionContext[base + 3U]
+                       << " v0=0x" << targetPteStore.instructionContext[base + 4U]
+                       << " v1=0x" << targetPteStore.instructionContext[base + 5U]
+                       << " a0=0x" << targetPteStore.instructionContext[base + 6U]
+                       << " k0=0x" << targetPteStore.instructionContext[base + 7U]
+                       << " k1=0x" << targetPteStore.instructionContext[base + 8U]
+                       << " t2=0x" << targetPteStore.instructionContext[base + 9U]
+                       << " t8=0x" << targetPteStore.instructionContext[base + 10U]
+                       << " sp=0x" << targetPteStore.instructionContext[base + 11U]
+                       << " ra=0x" << targetPteStore.instructionContext[base + 12U]
+                       << " a1=0x" << targetPteStore.instructionContext[base + 13U];
+            }
         }
         if (targetPteStoreCount == 0U) report << " none captured";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
