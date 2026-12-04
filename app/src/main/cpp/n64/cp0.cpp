@@ -88,6 +88,12 @@ bool Cp0::write(unsigned index, std::uint64_t value) noexcept {
         // VR4300 physical addresses are 32-bit; retain the four compatibility bits.
         registers_[index] = value & kWatchHiMask;
         return true;
+    case kTagLo:
+        // TagLo is a 32-bit software-readable/writable cache tag register.
+        // MTC0/DMTC0 can write all 32 bits; CACHE tag operations apply their
+        // own architectural field rules separately.
+        registers_[index] = static_cast<std::uint32_t>(value);
+        return true;
     case kBadVAddr:
         // BadVAddr is hardware-written by address/TLB exceptions and is
         // architecturally read-only to software.
