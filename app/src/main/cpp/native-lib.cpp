@@ -904,8 +904,26 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " t1=0x" << refillInstruction.t1
                << " v0=0x" << refillInstruction.v0
                << " a0=0x" << refillInstruction.a0
+               << " a1=0x" << refillInstruction.a1
+               << " k0=0x" << refillInstruction.k0
+               << " k1=0x" << refillInstruction.k1
+               << " t2=0x" << refillInstruction.t2
+               << " t8=0x" << refillInstruction.t8
                << " sp=0x" << refillInstruction.sp
                << " ra=0x" << refillInstruction.ra;
+    }
+    report << "\nTLB refill memory reads (up to 24):";
+    m64plus::n64::MemoryReadSnapshot refillRead{};
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryReadHistoryCount && i < 24U; ++i) {
+        if (!cpu.readMemoryRead(i, refillRead)) break;
+        report << "\n  PC=0x" << std::hex << refillRead.pc
+               << " instr=0x" << refillRead.instruction
+               << " VA=0x" << refillRead.virtualAddress
+               << " PA=0x" << refillRead.physicalAddress
+               << " base=r" << std::dec << refillRead.baseRegister
+               << ":0x" << std::hex << refillRead.baseValue
+               << " target=r" << std::dec << refillRead.targetRegister
+               << " value=0x" << std::hex << refillRead.loadedValue;
     }
     report << "\nCPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
