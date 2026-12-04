@@ -219,6 +219,8 @@ void MipsCpu::reset(std::uint64_t pc) {
     cp0WriteHistoryNext_ = 0;
     cp0WriteHistorySize_ = 0;
     instructionHistory_ = {};
+    initialInstructionTrace_ = {};
+    initialInstructionTraceSize_ = 0;
     instructionHistoryNext_ = 0;
     instructionHistorySize_ = 0;
     waitLoopTrace_ = {};
@@ -439,6 +441,9 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.sp = gpr_[29];
     item.ra = gpr_[31];
     item.a1 = gpr_[5];
+    if (initialInstructionTraceSize_ < kInitialInstructionTraceCount) {
+        initialInstructionTrace_[initialInstructionTraceSize_++] = item;
+    }
     if (captureWaitLoop) {
         waitLoopTrace_[waitLoopPreviousCount] = item;
         waitLoopTraceSize_ = waitLoopPreviousCount + 1U;
@@ -454,6 +459,15 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
         refillHistoryNext_ = (refillHistoryNext_ + 1U) % kRefillTraceCount;
         if (refillHistorySize_ < kRefillTraceCount) ++refillHistorySize_;
     }
+}
+std::size_t MipsCpu::initialInstructionTraceCount() const noexcept {
+    return initialInstructionTraceSize_;
+}
+bool MipsCpu::readInitialInstruction(std::size_t index,
+                                     InstructionSnapshot& output) const noexcept {
+    if (index >= initialInstructionTraceSize_) return false;
+    output = initialInstructionTrace_[index];
+    return true;
 }
 bool MipsCpu::readRefillInstruction(std::size_t chronologicalIndex,
                                     InstructionSnapshot& output) const noexcept {
