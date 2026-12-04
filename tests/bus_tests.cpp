@@ -93,56 +93,56 @@ void testRdramRegisterWindowsAndMiReadGate() {
     constexpr std::uint32_t base = Bus::kRdramRegisterBase;
     require(bus.region(base) == m64plus::n64::BusRegion::RdramRegisters,
             "RDRAM register window has a dedicated bus region");
-    require(!bus.read32(base + Bus::kRdramDeviceType, value),
-            "per-module RDRAM reads require MI_SET_RDRAM");
-    require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram),
-            "enable RDRAM register read mode");
+
+    // RDRAM register access is controlled by the RI current-load/select handshake.
+    require(bus.write32(Bus::kRiCurrentLoad, 0U), "latch RI current control");
+    require(bus.write32(Bus::kRiSelect, 0x14U), "select active RDRAM interface");
+
+    // The first disabled chip accepts its mode write and becomes visible only
+    // after DEVICE_ENABLE (bit 25) is set.
+    require(bus.write32(base + Bus::kRdramMode, 1U << 25U),
+            "enable first physical RDRAM chip");
     require(bus.read32(base + Bus::kRdramDeviceType, value) &&
-            value == Bus::kRdramDeviceType2MiB,
-            "module zero reports a 2 MiB RDRAM device type");
+            value == 0xB4190010U,
+            "enabled chip reports full RDRAM device type");
     require(bus.read32(base + Bus::kRdramDeviceManufacturer, value) &&
             value == Bus::kRdramManufacturerNec,
-            "module zero reports the configured NEC manufacturer ID");
-    require(bus.read32(base + 0x400U + Bus::kRdramDeviceType, value) && value == 0U,
-            "RCP 2.0 reserved half-window does not alias a RDRAM module");
-    require(bus.read32(base + Bus::kRdramDeviceType + Bus::kRdramModuleStride, value) &&
-            value == Bus::kRdramDeviceType2MiB,
-            "module one follows the RCP 2.0 0x800-byte scan stride");
-    require(bus.read32(base + Bus::kRdramDeviceType + 2U * Bus::kRdramModuleStride, value) &&
-            value == Bus::kRdramDeviceType2MiB,
-            "module two occupies the third RCP 2.0 register window");
-    require(bus.read32(base + Bus::kRdramDeviceType + 3U * Bus::kRdramModuleStride, value) &&
-            value == Bus::kRdramDeviceType2MiB,
-            "module three occupies the fourth RCP 2.0 register window");
-    require(bus.read32(base + Bus::kRdramDeviceType + 4U * Bus::kRdramModuleStride, value) &&
-            value == 0U,
-            "module slots beyond the 8 MiB backing store are absent");
-    require(bus.write32(base + Bus::kRdramMode, 0x81200040U),
-            "write module zero RDRAM mode");
-    require(bus.read32(base + Bus::kRdramMode, value) && value == 0x81200040U,
-            "read back module zero RDRAM mode");
-    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay, 0x12345678U),
-            "write global RDRAM delay register");
-    require(bus.read32(base + Bus::kRdramDelay, value) && value == 0x12345678U,
-            "global delay write broadcasts to module zero");
-    require(bus.read32(base + Bus::kRdramModuleStride + Bus::kRdramDelay, value) &&
-            value == 0x12345678U,
-            "global delay write broadcasts to module one");
-    require(bus.write32(Bus::kMiMode, Bus::kMiClearRdram),
-            "disable RDRAM register read mode");
-    require(!bus.read32(base + Bus::kRdramDeviceType, value),
-            "MI_CLR_RDRAM closes per-module register reads");
-    require(bus.read32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay, value) &&
-            value == 0x12345678U,
-            "global configuration remains readable outside per-module mode");
-    require(bus.rdram().size() == 8U * 1024U * 1024U,
-            "RDRAM register mapping does not change the 8 MiB backing store");
-    bus.reset();
-    require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram), "re-enable RDRAM reads after reset");
-    require(bus.read32(base + Bus::kRdramMode, value) && value == 0U,
-            "RDRAM module registers reset to their initial state");
-}
+            "enabled chip reports NEC manufacturer ID");
 
+    // MI_SET_INIT | 15 repeats the following 32-bit write over a 16-byte
+    // transfer, which is required while the chip's writeDelay is greater than 1.
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm 16-byte initialization write");
+    require(bus.write32(base + Bus::kRdramDelay, 0x12345678U),
+            "accept repeated RDRAM delay initialization write");
+    require(bus.read32(base + Bus::kRdramDelay, value) &&
+            value == ((0x56781234U & 0x38381838U) | 0x03030203U),
+            "RDRAM delay register exposes masked timing fields");
+
+    // The second physical chip is addressed by DEVICE_ID 2 (select field 2).
+    constexpr std::uint32_t secondChip = base + 0x800U;
+    require(bus.write32(secondChip + Bus::kRdramDeviceId, 0x08000000U),
+            "assign DEVICE_ID 2 to second physical chip");
+    require(bus.write32(secondChip + Bus::kRdramMode, 1U << 25U),
+            "enable second physical RDRAM chip");
+    require(bus.read32(secondChip + Bus::kRdramDeviceType, value) &&
+            value == 0xB4190010U,
+            "second chip responds through its decoded DEVICE_ID selection");
+    require(bus.read32(base + 4U * Bus::kRdramModuleStride +
+                       Bus::kRdramDeviceType, value) && value == 0U,
+            "unpopulated chip slots do not respond");
+
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramRefRow, 0x55U),
+            "broadcast RDRAM row register write");
+    require(bus.read32(base + Bus::kRdramDeviceType, value) &&
+            value == 0xB4190010U,
+            "broadcast configuration does not disable selected chips");
+    require(bus.rdram().size() == 8U * 1024U * 1024U,
+            "RDRAM backing store remains 8 MiB for current expansion-capable model");
+    bus.reset();
+    require(bus.read32(base + Bus::kRdramDeviceType, value) && value == 0U,
+            "RDRAM chips return disabled after reset");
+}
 void testMiVersionRegisterReportsRcpRevision() {
     Bus bus;
     std::uint32_t value = 0U;
