@@ -53,6 +53,9 @@ void Bus::reset() noexcept {
     piDmaLastDramAddress_ = 0;
     piDmaLastCartAddress_ = kCartridgeBase;
     piDmaLastLength_ = 0;
+    piDmaHistory_ = {};
+    piDmaHistoryNext_ = 0;
+    piDmaHistorySize_ = 0;
     siDramAddr_ = 0;
     siStatus_ = 0;
     piDomainTiming_.fill(0);
@@ -740,11 +743,15 @@ bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
     else if (piDramAddr_ >= Rdram::kSize) piDmaLastFailure_ = 5U;
     else if (static_cast<std::uint64_t>(piDramAddr_) + length > Rdram::kSize)
         piDmaLastFailure_ = 6U;
-    if (piDmaLastFailure_ != 0U) return false;
+    if (piDmaLastFailure_ != 0U) {
+        recordPiDmaHistory();
+        return false;
+    }
     const std::uint64_t cartridgeOffset =
         static_cast<std::uint64_t>(piCartAddr_) - kCartridgeBase;
     if (cartridgeOffset + length > cartridge_.size()) {
         piDmaLastFailure_ = 7U;
+        recordPiDmaHistory();
         return false;
     }
 
@@ -754,6 +761,7 @@ bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
                            cartridge_[static_cast<std::size_t>(cartridgeOffset + i)])) {
             piStatus_ &= ~(kPiStatusDmaBusy | kPiStatusIoBusy);
             piDmaLastFailure_ = 8U;
+            recordPiDmaHistory();
             return false;
         }
         ++piDmaLastBytesCopied_;
@@ -766,6 +774,24 @@ bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
     piStatus_ |= kPiStatusInterrupt;
     ++piDmaSuccessCount_;
     setMiInterrupt(4U, true);
+    recordPiDmaHistory();
+    return true;
+}
+
+void Bus::recordPiDmaHistory() noexcept {
+    piDmaHistory_[piDmaHistoryNext_] = PiDmaSnapshot{
+        piDmaLastDramAddress_, piDmaLastCartAddress_, piDmaLastLength_,
+        piDmaLastBytesCopied_, piDmaLastFailure_};
+    piDmaHistoryNext_ = (piDmaHistoryNext_ + 1U) % kPiDmaHistoryCount;
+    if (piDmaHistorySize_ < kPiDmaHistoryCount) ++piDmaHistorySize_;
+}
+
+bool Bus::readPiDmaHistory(std::size_t index, PiDmaSnapshot& output) const noexcept {
+    if (index >= piDmaHistorySize_) return false;
+    const std::size_t oldest =
+        (piDmaHistoryNext_ + kPiDmaHistoryCount - piDmaHistorySize_) %
+        kPiDmaHistoryCount;
+    output = piDmaHistory_[(oldest + index) % kPiDmaHistoryCount];
     return true;
 }
 
