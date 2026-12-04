@@ -87,6 +87,51 @@ void testRiRegisterWindowAndCurrentControlLatch() {
             "RI reset clears selected device state");
 }
 
+void testRdramRegisterWindowsAndMiReadGate() {
+    Bus bus;
+    std::uint32_t value = 0U;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    require(bus.region(base) == m64plus::n64::BusRegion::RdramRegisters,
+            "RDRAM register window has a dedicated bus region");
+    require(!bus.read32(base + Bus::kRdramDeviceType, value),
+            "per-module RDRAM reads require MI_SET_RDRAM");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram),
+            "enable RDRAM register read mode");
+    require(bus.read32(base + Bus::kRdramDeviceType, value) &&
+            value == Bus::kRdramDeviceType2MiB,
+            "module zero reports a 2 MiB RDRAM device type");
+    require(bus.read32(base + Bus::kRdramDeviceManufacturer, value) &&
+            value == Bus::kRdramManufacturerNec,
+            "module zero reports the configured NEC manufacturer ID");
+    require(bus.read32(base + Bus::kRdramDeviceType + Bus::kRdramModuleStride, value) &&
+            value == Bus::kRdramDeviceType2MiB,
+            "module one has an independent 0x400-byte register window");
+    require(bus.write32(base + Bus::kRdramMode, 0x81200040U),
+            "write module zero RDRAM mode");
+    require(bus.read32(base + Bus::kRdramMode, value) && value == 0x81200040U,
+            "read back module zero RDRAM mode");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay, 0x12345678U),
+            "write global RDRAM delay register");
+    require(bus.read32(base + Bus::kRdramDelay, value) && value == 0x12345678U,
+            "global delay write broadcasts to module zero");
+    require(bus.read32(base + Bus::kRdramModuleStride + Bus::kRdramDelay, value) &&
+            value == 0x12345678U,
+            "global delay write broadcasts to module one");
+    require(bus.write32(Bus::kMiMode, Bus::kMiClearRdram),
+            "disable RDRAM register read mode");
+    require(!bus.read32(base + Bus::kRdramDeviceType, value),
+            "MI_CLR_RDRAM closes per-module register reads");
+    require(bus.read32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay, value) &&
+            value == 0x12345678U,
+            "global configuration remains readable outside per-module mode");
+    require(bus.rdram().size() == 8U * 1024U * 1024U,
+            "RDRAM register mapping does not change the 8 MiB backing store");
+    bus.reset();
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram), "re-enable RDRAM reads after reset");
+    require(bus.read32(base + Bus::kRdramMode, value) && value == 0U,
+            "RDRAM module registers reset to their initial state");
+}
+
 void testMiVersionRegisterReportsRcpRevision() {
     Bus bus;
     std::uint32_t value = 0U;
@@ -884,6 +929,7 @@ void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
 int main() {
     testMiInitAndRdramModeCommands();
     testRiRegisterWindowAndCurrentControlLatch();
+    testRdramRegisterWindowsAndMiReadGate();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
