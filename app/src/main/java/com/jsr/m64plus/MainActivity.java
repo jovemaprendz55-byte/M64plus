@@ -208,10 +208,10 @@ public final class MainActivity extends Activity {
             busDiagnostic = nativeMachineHandle == 0L
                     ? "" : nativeMachineBusDiagnostics(nativeMachineHandle);
         }
-        String report = "M64plus Android diagnostic\\n" +
-                "ROM iniciada: " + cartridgeBooted + "\\n" +
-                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\\n" +
-                (busDiagnostic.isEmpty() ? "" : busDiagnostic + "\\n\\n") +
+        String report = "M64plus Android diagnostic\n" +
+                "ROM iniciada: " + cartridgeBooted + "\n" +
+                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n" +
+                (busDiagnostic.isEmpty() ? "" : busDiagnostic + "\n\n") +
                 (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic);
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
