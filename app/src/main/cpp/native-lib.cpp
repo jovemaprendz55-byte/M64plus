@@ -1099,9 +1099,9 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (operation.operation == 3U || operation.operation == 4U) ++tlbWriteCount;
     }
     if (tlbWriteCount == 0U) {
-        out << "\\nCPU TLB write history: none captured";
+        out << "\nCPU TLB write history: none captured";
     } else {
-        out << "\\nCPU TLB write history (last 8):";
+        out << "\nCPU TLB write history (last 8):";
         const std::size_t firstWriteToPrint =
                 tlbWriteCount > 8U ? tlbWriteCount - 8U : 0U;
         std::size_t writeIndex = 0;
@@ -1111,7 +1111,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             if (!cpu.readTlbOperation(i, operation)) break;
             if (operation.operation != 3U && operation.operation != 4U) continue;
             if (writeIndex++ < firstWriteToPrint) continue;
-            out << "\\n  #" << std::dec << ++printed
+            out << "\n  #" << std::dec << ++printed
                 << " op=" << (operation.operation == 3U ? "TLBWI" : "TLBWR")
                 << " PC=0x" << std::hex << std::setw(16) << operation.pc
                 << " EntryHi=0x" << std::setw(16) << operation.entryHi
