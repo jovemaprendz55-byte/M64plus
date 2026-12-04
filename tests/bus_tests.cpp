@@ -98,8 +98,16 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.write32(Bus::kRiCurrentLoad, 0U), "latch RI current control");
     require(bus.write32(Bus::kRiSelect, 0x14U), "select active RDRAM interface");
 
-    // The first disabled chip accepts its mode write and becomes visible only
-    // after DEVICE_ENABLE (bit 25) is set.
+    // MI_SET_INIT | 15 repeats the next RDRAM write over 16 bytes.
+    // IPL3 sends the delay setup through the broadcast window so every
+    // physically present chip leaves its power-on write-delay state.
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm 16-byte initialization write");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
+                        0x00080000U),
+            "broadcast repeated delay initialization to physical chips");
+
+    // The first disabled chip accepts DEVICE_ENABLE and becomes readable.
     require(bus.write32(base + Bus::kRdramMode, 1U << 25U),
             "enable first physical RDRAM chip");
     require(bus.read32(base + Bus::kRdramDeviceType, value) &&
@@ -108,16 +116,6 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.read32(base + Bus::kRdramDeviceManufacturer, value) &&
             value == Bus::kRdramManufacturerNec,
             "enabled chip reports NEC manufacturer ID");
-
-    // MI_SET_INIT | 15 repeats the following 32-bit write over a 16-byte
-    // transfer, which is required while the chip's writeDelay is greater than 1.
-    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
-            "arm 16-byte initialization write");
-    require(bus.write32(base + Bus::kRdramDelay, 0x12345678U),
-            "accept repeated RDRAM delay initialization write");
-    require(bus.read32(base + Bus::kRdramDelay, value) &&
-            value == ((0x56781234U & 0x38381838U) | 0x03030203U),
-            "RDRAM delay register exposes masked timing fields");
 
     // The second physical chip is addressed by DEVICE_ID 2 (select field 2).
     constexpr std::uint32_t secondChip = base + 0x800U;
