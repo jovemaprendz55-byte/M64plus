@@ -7,6 +7,14 @@
 
 namespace m64plus::n64 {
 
+struct PiDmaSnapshot {
+    std::uint32_t dramAddress = 0;
+    std::uint32_t cartridgeAddress = 0;
+    std::uint32_t requestedBytes = 0;
+    std::uint32_t copiedBytes = 0;
+    std::uint32_t failureCode = 0;
+};
+
 enum class BusRegion : std::uint8_t {
     Rdram,
     SpDmem,
@@ -160,6 +168,9 @@ public:
     std::uint64_t spReadLengthWriteCount() const noexcept { return spReadLengthWriteCount_; }
     std::uint64_t spWriteLengthWriteCount() const noexcept { return spWriteLengthWriteCount_; }
     std::uint32_t lastSpStatusCommand() const noexcept { return lastSpStatusCommand_; }
+    static constexpr std::size_t kPiDmaHistoryCount = 8U;
+    std::size_t piDmaHistorySize() const noexcept { return piDmaHistorySize_; }
+    bool readPiDmaHistory(std::size_t index, PiDmaSnapshot& output) const noexcept;
     std::uint64_t piDmaAttemptCount() const noexcept { return piDmaAttemptCount_; }
     std::uint64_t piDmaSuccessCount() const noexcept { return piDmaSuccessCount_; }
     std::uint32_t piDmaLastFailure() const noexcept { return piDmaLastFailure_; }
@@ -196,6 +207,7 @@ private:
     bool writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool performSiDma(bool pifToRdram) noexcept;
     bool performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept;
+    void recordPiDmaHistory() noexcept;
     bool performSpDma(std::uint32_t lengthRegister, bool dramToSp) noexcept;
     bool writeByte(std::uint32_t address, std::uint8_t value) noexcept;
 
@@ -245,6 +257,9 @@ private:
     std::uint32_t piDmaLastDramAddress_ = 0;
     std::uint32_t piDmaLastCartAddress_ = kCartridgeBase;
     std::uint32_t piDmaLastLength_ = 0;
+    std::array<PiDmaSnapshot, kPiDmaHistoryCount> piDmaHistory_{};
+    std::size_t piDmaHistoryNext_ = 0;
+    std::size_t piDmaHistorySize_ = 0;
     std::uint32_t siDramAddr_ = 0;
     std::uint32_t siStatus_ = 0;
     std::array<std::uint32_t, 8> piDomainTiming_{};
