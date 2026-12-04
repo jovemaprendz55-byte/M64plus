@@ -907,7 +907,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " sp=0x" << refillInstruction.sp
                << " ra=0x" << refillInstruction.ra;
     }
-    report << "CPU TLB: EntryHi=0x" << std::hex
+    report << "\nCPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
            << " EntryLo0=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo0)
            << " EntryLo1=0x" << cpu.cp0().read(m64plus::n64::Cp0::kEntryLo1)
