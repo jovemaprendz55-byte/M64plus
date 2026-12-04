@@ -39,6 +39,8 @@ void Bus::reset() noexcept {
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
     viRegisters_.fill(0);
+    aiRegisters_.fill(0);
+    aiStatus_ = 0;
     viClockRemainder_ = 0;
     viLineClock_ = 0;
     spMemAddr_ = 0;
@@ -133,6 +135,8 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         return BusRegion::RiRegisters;
     if (address >= kViBase && address < kViBase + 0x38U)
         return BusRegion::ViRegisters;
+    if (address >= kAiBase && address < kAiBase + 0x18U)
+        return BusRegion::AiRegisters;
     if (address >= kDpRegBase && address < kDpRegBase + 0x20U)
         return BusRegion::DpRegisters;
     if (address >= kPiBase && address < kPiBase + 0x34U)
@@ -216,6 +220,7 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     case BusRegion::RiRegisters:
     case BusRegion::RdramRegisters:
     case BusRegion::ViRegisters:
+    case BusRegion::AiRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
@@ -248,6 +253,7 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
     case BusRegion::RiRegisters:
     case BusRegion::RdramRegisters:
     case BusRegion::ViRegisters:
+    case BusRegion::AiRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
     case BusRegion::PiRegisters:
@@ -319,6 +325,7 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
              : selected == BusRegion::RiRegisters ? readRiRegister(address, value)
             : selected == BusRegion::RdramRegisters ? readRdramRegister(address, value)
             : selected == BusRegion::ViRegisters ? readViRegister(address, value)
+            : selected == BusRegion::AiRegisters ? readAiRegister(address, value)
             : selected == BusRegion::SpRegisters ? readSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? readDpRegister(address, value)
             : selected == BusRegion::PiRegisters ? readPiRegister(address, value)
@@ -369,6 +376,7 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
             ? writeMiRegister(address, value)
             : selected == BusRegion::RiRegisters ? writeRiRegister(address, value)
             : selected == BusRegion::ViRegisters ? writeViRegister(address, value)
+            : selected == BusRegion::AiRegisters ? writeAiRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
             : selected == BusRegion::PiRegisters ? writePiRegister(address, value)
@@ -615,6 +623,47 @@ bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value,
     }
     if (selected != nullptr) writeChip(*selected);
     return true;
+}
+
+bool Bus::readAiRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
+    if (address < kAiBase || address >= kAiBase + 0x18U ||
+        ((address - kAiBase) & 3U) != 0U) return false;
+    if (address == kAiStatus) {
+        value = aiStatus_;
+        return true;
+    }
+    value = aiRegisters_[(address - kAiBase) / 4U];
+    return true;
+}
+
+bool Bus::writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    if (address < kAiBase || address >= kAiBase + 0x18U ||
+        ((address - kAiBase) & 3U) != 0U) return false;
+    switch (address) {
+    case kAiDramAddr:
+        aiRegisters_[0] = value & 0x00FFFFF8U;
+        return true;
+    case kAiLength:
+        // Retain the programmed length until the audio DMA engine is implemented.
+        aiRegisters_[1] = value & 0x0003FFF8U;
+        return true;
+    case kAiControl:
+        aiRegisters_[2] = value & 1U;
+        return true;
+    case kAiStatus:
+        // AI_STATUS is write-to-acknowledge, not a writable data register.
+        aiStatus_ &= ~(kAiStatusDmaBusy | kAiStatusFifoFull);
+        setMiInterrupt(2U, false);
+        return true;
+    case kAiDacRate:
+        aiRegisters_[4] = value & 0x3FFFU;
+        return true;
+    case kAiBitRate:
+        aiRegisters_[5] = value & 0xFU;
+        return true;
+    default:
+        return false;
+    }
 }
 
 bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
