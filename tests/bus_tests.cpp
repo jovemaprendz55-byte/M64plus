@@ -91,6 +91,7 @@ void testRdramRegisterWindowsAndMiReadGate() {
     Bus bus;
     std::uint32_t value = 0U;
     constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U; // select 0x20
     require(bus.region(base) == m64plus::n64::BusRegion::RdramRegisters,
             "RDRAM register window has a dedicated bus region");
 
@@ -98,40 +99,47 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.write32(Bus::kRiCurrentLoad, 0U), "latch RI current control");
     require(bus.write32(Bus::kRiSelect, 0x14U), "select active RDRAM interface");
 
-    // MI_SET_INIT | 15 repeats the next RDRAM write over 16 bytes.
-    // IPL3 sends the delay setup through the broadcast window so every
-    // physically present chip leaves its power-on write-delay state.
+    // Match IPL3: configure the power-on write delay using MI's repeated write.
     require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
             "arm 16-byte initialization write");
     require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
                         0x00080000U),
             "broadcast repeated delay initialization to physical chips");
 
-    // The first disabled chip accepts DEVICE_ENABLE and becomes readable.
+    // IPL3 broadcasts DEVICE_ID 0x80000000, which decodes to selector 0x20.
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId,
+                        0x80000000U),
+            "broadcast the initial IPL3 device ID to all present chips");
+
+    // IPL3 selects the first responder at 0x20, moves it to ID 0, then
+    // accesses its module window through selector 0.
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign the first IPL3 device ID through selector 0x20");
     require(bus.write32(base + Bus::kRdramMode, 1U << 25U),
-            "enable first physical RDRAM chip");
+            "enable first physical RDRAM chip through selector zero");
     require(bus.read32(base + Bus::kRdramDeviceType, value) &&
             value == 0xB4190010U,
-            "enabled chip reports full RDRAM device type");
+            "first IPL3-selected chip reports its device type");
     require(bus.read32(base + Bus::kRdramDeviceManufacturer, value) &&
             value == Bus::kRdramManufacturerNec,
             "enabled chip reports NEC manufacturer ID");
 
-    // The second physical chip is addressed by DEVICE_ID 2 (select field 2).
+    // The next IPL3 iteration still selects 0x20, so it reaches the next
+    // disabled chip; that chip is moved to ID 2 and enabled at window +0x800.
     constexpr std::uint32_t secondChip = base + 0x800U;
-    require(bus.write32(base + Bus::kRdramDeviceId, 0x08000000U),
-            "assign DEVICE_ID 2 to next disabled physical chip");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0x08000000U),
+            "assign DEVICE_ID 2 to the next disabled physical chip");
     require(bus.write32(secondChip + Bus::kRdramMode, 1U << 25U),
-            "enable second physical RDRAM chip");
+            "enable second physical RDRAM chip through selector two");
     require(bus.read32(secondChip + Bus::kRdramDeviceType, value) &&
             value == 0xB4190010U,
-            "second chip responds through its decoded DEVICE_ID selection");
+            "second IPL3-selected chip reports its device type");
     require(bus.read32(base + 4U * Bus::kRdramModuleStride +
                        Bus::kRdramDeviceType, value) && value == 0U,
             "unpopulated chip slots do not respond");
 
     require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramRefRow, 0x55U),
-            "broadcast RDRAM row register write");
+            "broadcast RDRAM refresh-row configuration");
     require(bus.read32(base + Bus::kRdramDeviceType, value) &&
             value == 0xB4190010U,
             "broadcast configuration does not disable selected chips");
