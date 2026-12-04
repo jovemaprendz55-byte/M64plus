@@ -1062,6 +1062,46 @@ void testSecondRdramChipMappingAndCurrentControl() {
             "second chip maps its physical backing store and preserves data at stable CC");
 }
 
+void testRdramMemoryIsGatedByActiveRi() {
+    Bus bus;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U;
+    require(bus.write32(Bus::kRiCurrentLoad, 0U),
+            "latch RI current control for active-interface memory test");
+    require(bus.write32(Bus::kRiSelect, 0x14U),
+            "activate RI before initializing RDRAM");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm repeated delay write for active-interface test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
+                        0x00080000U),
+            "initialize physical RDRAM write delay");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId,
+                        0x80000000U),
+            "broadcast initial physical RDRAM device ID");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign first physical RDRAM device ID");
+
+    constexpr std::uint32_t stableMode = (1U << 25U) | (1U << 6U) |
+        (1U << 14U) | (1U << 22U) | (1U << 7U) |
+        (1U << 15U) | (1U << 23U);
+    require(bus.write32(base + Bus::kRdramMode, stableMode),
+            "enable first physical chip with stable current control");
+    require(bus.write32(0U, 0x13579BDFU),
+            "write known pattern while RI is active");
+
+    require(bus.write32(Bus::kRiSelect, 0U),
+            "deactivate RI after writing physical RDRAM");
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.read32(0U, value) && value == 0U,
+            "inactive RI blocks CPU reads from enabled physical RDRAM");
+    require(bus.write32(0U, 0x2468ACE0U),
+            "inactive RI accepts the bus transaction without exposing memory");
+    require(bus.write32(Bus::kRiSelect, 0x14U),
+            "reactivate RI for physical RDRAM access");
+    require(bus.read32(0U, value) && value == 0x13579BDFU,
+            "reactivating RI restores the original physical RDRAM contents");
+}
+
 void testSiDmaUsesRdramMappingAndCurrentControl() {
     Bus bus;
     constexpr std::uint32_t base = Bus::kRdramRegisterBase;
@@ -1120,6 +1160,7 @@ int main() {
     testRdramCurrentControlAffectsMemoryReadback();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSecondRdramChipMappingAndCurrentControl();
+    testRdramMemoryIsGatedByActiveRi();
     testSiDmaUsesRdramMappingAndCurrentControl();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
