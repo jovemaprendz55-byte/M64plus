@@ -35,6 +35,7 @@ void Bus::reset() noexcept {
     riBankStatus_ = 0;
     riCurrentLoaded_ = false;
     repeatNextRdramWrite_ = false;
+    rdramNoiseState_ = 0x6D2B79F5U;
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
     viRegisters_.fill(0);
@@ -161,6 +162,31 @@ bool Bus::rangeFits(std::uint32_t address, std::size_t width,
     return region(last) == selected;
 }
 
+bool Bus::rdramMappingIsIdentity() const noexcept {
+    for (std::size_t i = 0; i < rdramModules_.size(); ++i) {
+        const auto& chip = rdramModules_[i];
+        if (!chip.present) continue;
+        if (!chip.enabled || chip.decodedDeviceId != i * 2U ||
+            chip.ccValue < chip.ccHigh) return false;
+    }
+    return true;
+}
+
+bool Bus::translateRdramAddress(std::uint32_t address, std::uint32_t& mapped,
+                               std::size_t& chipIndex) const noexcept {
+    constexpr std::uint32_t chipSize = 2U * 1024U * 1024U;
+    const std::uint32_t device = address / chipSize;
+    for (std::size_t i = 0; i < rdramModules_.size(); ++i) {
+        const auto& chip = rdramModules_[i];
+        if (!chip.present || !chip.enabled) continue;
+        if ((chip.decodedDeviceId >> 1U) != device) continue;
+        mapped = static_cast<std::uint32_t>(i * chipSize) + (address & (chipSize - 1U));
+        chipIndex = i;
+        return true;
+    }
+    return false;
+}
+
 bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     switch (region(address)) {
     case BusRegion::Rdram:
@@ -235,6 +261,42 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         std::fill(output, output + width, 0xFFU);
         return true;
     }
+    if (selected == BusRegion::Rdram) {
+        std::uint32_t mapped = address;
+        std::size_t chipIndex = 0U;
+        const bool identity = rdramMappingIsIdentity();
+        if (!identity && !translateRdramAddress(address, mapped, chipIndex)) {
+            std::fill(output, output + width, 0U);
+            return true;
+        }
+        std::uint64_t data = 0U;
+        for (std::size_t i = 0; i < width; ++i) {
+            std::uint8_t byte = 0U;
+            if (!rdram_.read8(mapped + static_cast<std::uint32_t>(i), byte)) return false;
+            data = (data << 8U) | byte;
+        }
+        if (!identity) {
+            const auto& chip = rdramModules_[chipIndex];
+            const std::uint32_t progress =
+                (static_cast<std::uint32_t>(chip.ccValue - chip.ccLow) * 256U) /
+                static_cast<std::uint32_t>(chip.ccHigh - chip.ccLow);
+            if (chip.ccValue <= chip.ccLow) {
+                data = 0U;
+            } else if (chip.ccValue < chip.ccHigh) {
+                for (std::size_t bit = 0; bit < width * 8U; ++bit) {
+                    const std::uint64_t mask = std::uint64_t{1} << bit;
+                    if ((data & mask) == 0U) continue;
+                    rdramNoiseState_ ^= rdramNoiseState_ << 13U;
+                    rdramNoiseState_ ^= rdramNoiseState_ >> 17U;
+                    rdramNoiseState_ ^= rdramNoiseState_ << 5U;
+                    if ((rdramNoiseState_ & 0xFFU) >= progress) data &= ~mask;
+                }
+            }
+        }
+        for (std::size_t i = 0; i < width; ++i)
+            output[i] = static_cast<std::uint8_t>(data >> ((width - 1U - i) * 8U));
+        return true;
+    }
     if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
@@ -265,6 +327,16 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
                      std::size_t width) noexcept {
     BusRegion selected = BusRegion::Unmapped;
     if (input == nullptr || !rangeFits(address, width, selected)) return false;
+    if (selected == BusRegion::Rdram) {
+        std::uint32_t mapped = address;
+        std::size_t chipIndex = 0U;
+        if (!rdramMappingIsIdentity() &&
+            !translateRdramAddress(address, mapped, chipIndex)) return true;
+        for (std::size_t i = 0; i < width; ++i)
+            if (!rdram_.write8(mapped + static_cast<std::uint32_t>(i), input[i]))
+                return false;
+        return true;
+    }
     if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         const std::uint32_t value = (static_cast<std::uint32_t>(input[0]) << 24U) |
@@ -484,16 +556,16 @@ bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value,
         case 3U: {
             chip.mode = data;
             chip.enabled = (data & (1U << 25U)) != 0U;
-            if ((data & (1U << 31U)) != 0U) {
-                std::uint32_t cci = 0U;
-                cci |= ((data >> 6U) & 1U) << 0U;
-                cci |= ((data >> 14U) & 1U) << 1U;
-                cci |= ((data >> 22U) & 1U) << 2U;
-                cci |= ((data >> 7U) & 1U) << 3U;
-                cci |= ((data >> 15U) & 1U) << 4U;
-                cci |= ((data >> 23U) & 1U) << 5U;
-                chip.ccInternal = static_cast<std::uint8_t>(cci ^ 0x3FU);
-            }
+            std::uint32_t cci = 0U;
+            cci |= ((data >> 6U) & 1U) << 0U;
+            cci |= ((data >> 14U) & 1U) << 1U;
+            cci |= ((data >> 22U) & 1U) << 2U;
+            cci |= ((data >> 7U) & 1U) << 3U;
+            cci |= ((data >> 15U) & 1U) << 4U;
+            cci |= ((data >> 23U) & 1U) << 5U;
+            chip.ccValue = static_cast<std::uint8_t>(cci ^ 0x3FU);
+            if ((data & (1U << 31U)) != 0U)
+                chip.ccInternal = chip.ccValue;
             break;
         }
         case 4U: chip.refInterval = data; break;
