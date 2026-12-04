@@ -520,9 +520,7 @@ bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const n
         cci |= ((mode >> 23U) & 1U) << 5U;
         cci ^= 0x3FU;
         if ((mode & (1U << 31U)) != 0U) cci = selected->ccInternal;
-        // cci is already decoded from the active-low register representation.
-        // Encode those logical CC bits directly, matching IPL3/Ares readback.
-        const std::uint32_t encodedCci = cci;
+        const std::uint32_t encodedCci = cci ^ 0x3FU;
         std::uint32_t encoded = 0U;
         encoded |= ((encodedCci >> 0U) & 1U) << 6U;
         encoded |= ((encodedCci >> 1U) & 1U) << 14U;
