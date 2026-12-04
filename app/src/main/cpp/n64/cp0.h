@@ -33,6 +33,7 @@ public:
     static constexpr unsigned kWatchLo = 18;
     static constexpr unsigned kWatchHi = 19;
     static constexpr unsigned kTagLo = 28;
+    static constexpr unsigned kTagHi = 29;
     static constexpr unsigned kErrorEpc = 30;
     static constexpr unsigned kXContext = 20;
     static constexpr std::uint64_t kStatusExl = 1ULL << 1U;
