@@ -1266,6 +1266,35 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     }
     if (interruptAckStoreCount == 0)
         out << "\\nCPU VI/PI interrupt acknowledgement stores: none captured";
+    std::size_t piRegisterStoreCount = 0;
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+        m64plus::n64::MemoryWriteSnapshot write{};
+        if (!cpu.readMemoryWrite(i, write)) break;
+        if (write.physicalAddress < Bus::kPiDramAddr ||
+            write.physicalAddress > Bus::kPiDomain2Release) continue;
+        if (piRegisterStoreCount == 0)
+            out << "\\nCPU PI DMA register write history:";
+        ++piRegisterStoreCount;
+        const char* registerName = "PI_REGISTER";
+        switch (write.physicalAddress) {
+        case Bus::kPiDramAddr: registerName = "PI_DRAM_ADDR"; break;
+        case Bus::kPiCartAddr: registerName = "PI_CART_ADDR"; break;
+        case Bus::kPiReadLength: registerName = "PI_RD_LEN"; break;
+        case Bus::kPiWriteLength: registerName = "PI_WR_LEN"; break;
+        case Bus::kPiStatus: registerName = "PI_STATUS"; break;
+        default: break;
+        }
+        out << "\\n  #" << std::dec << piRegisterStoreCount
+            << " " << registerName
+            << " PC=0x" << std::hex << std::setw(16) << write.pc
+            << " instr=0x" << std::setw(8) << write.instruction
+            << " vaddr=0x" << std::setw(8) << write.virtualAddress
+            << " paddr=0x" << std::setw(8) << write.physicalAddress
+            << " sourceValue=0x" << std::setw(16) << write.sourceValue
+            << " readback=0x" << std::setw(8) << write.observedWord;
+    }
+    if (piRegisterStoreCount == 0)
+        out << "\\nCPU PI DMA register write history: none captured";
     std::vector<m64plus::n64::InstructionSnapshot> recentInstructions;
     recentInstructions.reserve(m64plus::n64::MipsCpu::kInstructionHistoryCount);
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
@@ -1331,6 +1360,8 @@ Estado MMIO no momento da parada:"
     append("PI_STATUS", Bus::kPiStatus);
     append("PI_DRAM_ADDR", Bus::kPiDramAddr);
     append("PI_CART_ADDR", Bus::kPiCartAddr);
+    append("PI_RD_LEN", Bus::kPiReadLength);
+    append("PI_WR_LEN", Bus::kPiWriteLength);
     append("SI_STATUS", Bus::kSiStatus);
     out << "\nRDRAM físico da página TLB do primeiro destino (VPN 0x7f000000 -> PFN 0x340):";
     for (std::uint32_t offset = 0x0BC0U; offset <= 0x0C00U; offset += 4U) {
