@@ -172,9 +172,11 @@ bool Bus::rdramMappingIsIdentity() const noexcept {
         if (!chip.enabled || chip.decodedDeviceId != i * 2U ||
             chip.ccValue < chip.ccHigh) allPresentChipsReady = false;
     }
-    // Keep the pre-initialization flat RAM behavior used by the boot path.
-    // Once IPL3 enables any chip, enforce device-ID mapping and CC behavior.
-    return !anyEnabled || allPresentChipsReady;
+    // Keep flat RAM before IPL3 enables any physical chip. Once a chip is
+    // enabled, Ares only exposes mapped RDRAM while RI is active (CURRENT_LOAD
+    // latched and RI_SELECT == 0x14); then enforce IDs and stable CC values.
+    const bool riActive = riCurrentLoaded_ && riSelect_ == 0x14U;
+    return !anyEnabled || (riActive && allPresentChipsReady);
 }
 
 bool Bus::translateRdramAddress(std::uint32_t address, std::uint32_t& mapped,
