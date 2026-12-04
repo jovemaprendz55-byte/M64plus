@@ -112,6 +112,7 @@ public:
     static constexpr std::size_t kTlbHistoryCount = 64;
     static constexpr std::size_t kCp0WriteHistoryCount = 32;
     static constexpr std::size_t kInstructionHistoryCount = 64;
+    static constexpr std::size_t kInitialInstructionTraceCount = 64;
     static constexpr std::size_t kMemoryWriteHistoryCount = 16;
     static constexpr std::size_t kRefillTraceCount = 128;
     static constexpr std::size_t kMemoryReadHistoryCount = 128;
@@ -174,6 +175,9 @@ public:
                       Cp0WriteSnapshot& output) const noexcept;
     bool readInstruction(std::size_t chronologicalIndex,
                          InstructionSnapshot& output) const noexcept;
+    std::size_t initialInstructionTraceCount() const noexcept;
+    bool readInitialInstruction(std::size_t index,
+                                InstructionSnapshot& output) const noexcept;
     std::size_t waitLoopInstructionCount() const noexcept;
     bool readWaitLoopInstruction(std::size_t index,
                                  InstructionSnapshot& output) const noexcept;
@@ -217,6 +221,8 @@ private:
     std::size_t cp0WriteHistoryNext_ = 0;
     std::size_t cp0WriteHistorySize_ = 0;
     std::array<InstructionSnapshot, kInstructionHistoryCount> instructionHistory_{};
+    std::array<InstructionSnapshot, kInitialInstructionTraceCount> initialInstructionTrace_{};
+    std::size_t initialInstructionTraceSize_ = 0;
     std::size_t instructionHistoryNext_ = 0;
     std::size_t instructionHistorySize_ = 0;
     std::array<InstructionSnapshot, kWaitLoopTraceCount> waitLoopTrace_{};
