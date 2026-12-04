@@ -5877,6 +5877,50 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
 }
 
 
+void testCartridgeIpl3HleExecutesRealDmemBootBlockWithoutPreloadingPayload() {
+    N64Machine machine;
+    std::vector<std::uint8_t> rom(0x1008U, 0U);
+    rom[0] = 0x80U; rom[1] = 0x37U; rom[2] = 0x12U; rom[3] = 0x40U;
+    rom[8] = 0x80U; rom[9] = 0x00U; rom[10] = 0x04U; rom[11] = 0x00U;
+
+    // Synthetic IPL3 entry instruction: addiu t0, zero, 0x1234.
+    const std::uint32_t ipl3Instruction = 0x24081234U;
+    rom[0x40U] = static_cast<std::uint8_t>(ipl3Instruction >> 24U);
+    rom[0x41U] = static_cast<std::uint8_t>(ipl3Instruction >> 16U);
+    rom[0x42U] = static_cast<std::uint8_t>(ipl3Instruction >> 8U);
+    rom[0x43U] = static_cast<std::uint8_t>(ipl3Instruction);
+
+    // Distinct game payload at ROM 0x1000 must not be copied by the HLE.
+    const std::uint32_t payloadInstruction = 0x24095678U;
+    rom[0x1000U] = static_cast<std::uint8_t>(payloadInstruction >> 24U);
+    rom[0x1001U] = static_cast<std::uint8_t>(payloadInstruction >> 16U);
+    rom[0x1002U] = static_cast<std::uint8_t>(payloadInstruction >> 8U);
+    rom[0x1003U] = static_cast<std::uint8_t>(payloadInstruction);
+
+    require(machine.bus().loadCartridge(rom.data(), rom.size()),
+            "load synthetic cartridge for real IPL3 handoff test");
+    require(machine.bootCartridgeIpl3Hle(),
+            "HLE prepares the machine to execute cartridge IPL3");
+
+    std::uint32_t value = 0;
+    require(machine.bus().read32(Bus::kSpDmemBase + 0x40U, value) &&
+                value == ipl3Instruction,
+            "the actual IPL3 entry word is staged at SP DMEM offset 0x40");
+    require(machine.bus().read32(0x400U, value) && value == 0U,
+            "IPL3 HLE does not preload the game payload into RDRAM");
+    require(machine.cpu().pc() == 0xFFFFFFFFA4000040ULL,
+            "CPU starts at the real IPL3 entry address");
+    require(machine.cpu().reg(11U) == 0xFFFFFFFFA4000040ULL &&
+                machine.cpu().reg(29U) == 0xFFFFFFFFA4001FF0ULL,
+            "IPL3 handoff provides entry pointer and DMEM stack");
+    require(machine.stepCpu(),
+            "CPU fetches and executes the instruction from SP DMEM");
+    require(machine.cpu().reg(8U) == 0x1234U,
+            "executed IPL3 instruction updates the CPU register");
+    require(machine.cpu().pc() == 0xFFFFFFFFA4000044ULL,
+            "CPU advances from the first IPL3 instruction");
+}
+
 void testHleBootEnablesKusegTlbTranslation() {
     using m64plus::n64::Cp0;
     N64Machine machine;
