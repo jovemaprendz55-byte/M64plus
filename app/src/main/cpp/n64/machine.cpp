@@ -50,6 +50,8 @@ bool N64Machine::bootCartridgeIpl3Hle() noexcept {
     cpu_.setRegister(22U, cicInfo.seed);            // s6: CIC seed
     cpu_.setRegister(23U, 0U);                      // s7: IPL2 version
     cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL);   // sp: SP DMEM stack
+    // IPL2 configures the VR4300 cache algorithm before handing control to IPL3.
+    if (!cpu_.setCp0Register(Cp0::kConfig, 0x0006E463ULL)) return false;
     return cpu_.setCp0Register(Cp0::kStatus, kBootStatus);
 }
 
