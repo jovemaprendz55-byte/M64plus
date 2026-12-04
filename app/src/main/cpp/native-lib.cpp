@@ -1073,6 +1073,21 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " D0=" << entry.evenDirty << " D1=" << entry.oddDirty
                << " G=" << entry.global;
     }
+    report << std::dec << "\nCPU primeiras instruções após reset (até 64):";
+    if (cpu.initialInstructionTraceCount() == 0U) report << " nenhuma capturada";
+    for (std::size_t i = 0; i < cpu.initialInstructionTraceCount(); ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readInitialInstruction(i, instruction)) continue;
+        report << "\n  #" << std::dec << i
+               << " PC=0x" << std::hex << instruction.pc
+               << " instr=0x" << instruction.instruction
+               << " t0=0x" << instruction.t0
+               << " t1=0x" << instruction.t1
+               << " v0=0x" << instruction.v0
+               << " a0=0x" << instruction.a0
+               << " sp=0x" << instruction.sp
+               << " ra=0x" << instruction.ra;
+    }
     report << std::dec << "\nCPU últimas instruções (histórico circular):";
     m64plus::n64::InstructionSnapshot currentInstruction{};
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
