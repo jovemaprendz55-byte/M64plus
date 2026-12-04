@@ -13,6 +13,13 @@ void Bus::reset() noexcept {
     spImem_.fill(0);
     pifRam_.fill(0);
     miMode_ = 0;
+    riMode_ = 0;
+    riConfig_ = 0;
+    riCurrentControl_ = 0;
+    riSelect_ = 0;
+    riRefresh_ = 0;
+    riLatency_ = 0;
+    riReadError_ = 0;
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
     viRegisters_.fill(0);
@@ -103,6 +110,8 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         return BusRegion::SpImem;
     if (address >= kMiBase && address < kMiBase + 0x10U)
         return BusRegion::MiRegisters;
+    if (address >= kRiBase && address < kRiBase + 0x20U)
+        return BusRegion::RiRegisters;
     if (address >= kViBase && address < kViBase + 0x38U)
         return BusRegion::ViRegisters;
     if (address >= kDpRegBase && address < kDpRegBase + 0x20U)
@@ -153,6 +162,7 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
         value = spImem_[address - kSpImemBase];
         return true;
     case BusRegion::MiRegisters:
+    case BusRegion::RiRegisters:
     case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
@@ -183,6 +193,7 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
         spImem_[address - kSpImemBase] = value;
         return true;
     case BusRegion::MiRegisters:
+    case BusRegion::RiRegisters:
     case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
@@ -204,11 +215,12 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         std::fill(output, output + width, 0xFFU);
         return true;
     }
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
             ? readMiRegister(address, value)
+            : selected == BusRegion::RiRegisters ? readRiRegister(address, value)
             : selected == BusRegion::ViRegisters ? readViRegister(address, value)
             : selected == BusRegion::SpRegisters ? readSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? readDpRegister(address, value)
@@ -232,13 +244,14 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
                      std::size_t width) noexcept {
     BusRegion selected = BusRegion::Unmapped;
     if (input == nullptr || !rangeFits(address, width, selected)) return false;
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         const std::uint32_t value = (static_cast<std::uint32_t>(input[0]) << 24U) |
             (static_cast<std::uint32_t>(input[1]) << 16U) |
             (static_cast<std::uint32_t>(input[2]) << 8U) | input[3];
         return selected == BusRegion::MiRegisters
             ? writeMiRegister(address, value)
+            : selected == BusRegion::RiRegisters ? writeRiRegister(address, value)
             : selected == BusRegion::ViRegisters ? writeViRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
@@ -322,6 +335,34 @@ bool Bus::readMiRegister(std::uint32_t address, std::uint32_t& value) const noex
     }
 }
 
+
+bool Bus::readRiRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
+    switch (address) {
+    case kRiMode: value = riMode_; return true;
+    case kRiConfig: value = riConfig_; return true;
+    case kRiCurrentLoad: value = 0U; return true; // Write-triggered latch, no readable data.
+    case kRiSelect: value = riSelect_; return true;
+    case kRiRefresh: value = riRefresh_; return true;
+    case kRiLatency: value = riLatency_; return true;
+    case kRiReadError: value = riReadError_; return true;
+    case kRiWriteError: value = 0U; return true; // Write-only error clear register.
+    default: return false;
+    }
+}
+
+bool Bus::writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    switch (address) {
+    case kRiMode: riMode_ = value & 0x0FU; return true;
+    case kRiConfig: riConfig_ = value & 0x7FU; return true;
+    case kRiCurrentLoad: riCurrentControl_ = riConfig_; return true;
+    case kRiSelect: riSelect_ = value & 0x3FU; return true;
+    case kRiRefresh: riRefresh_ = value & 0x7FFFFU; return true;
+    case kRiLatency: riLatency_ = value & 0x0FU; return true;
+    case kRiWriteError: riReadError_ = 0U; return true;
+    case kRiReadError: return true; // Hardware status is read-only.
+    default: return false;
+    }
+}
 
 bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
     if (address < kViBase || address > kViYScale || ((address - kViBase) & 3U) != 0U)
