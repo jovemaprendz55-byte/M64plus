@@ -156,6 +156,13 @@ public:
     std::uint64_t spReadLengthWriteCount() const noexcept { return spReadLengthWriteCount_; }
     std::uint64_t spWriteLengthWriteCount() const noexcept { return spWriteLengthWriteCount_; }
     std::uint32_t lastSpStatusCommand() const noexcept { return lastSpStatusCommand_; }
+    std::uint64_t piDmaAttemptCount() const noexcept { return piDmaAttemptCount_; }
+    std::uint64_t piDmaSuccessCount() const noexcept { return piDmaSuccessCount_; }
+    std::uint32_t piDmaLastFailure() const noexcept { return piDmaLastFailure_; }
+    std::uint32_t piDmaLastBytesCopied() const noexcept { return piDmaLastBytesCopied_; }
+    std::uint32_t piDmaLastDramAddress() const noexcept { return piDmaLastDramAddress_; }
+    std::uint32_t piDmaLastCartAddress() const noexcept { return piDmaLastCartAddress_; }
+    std::uint32_t piDmaLastLength() const noexcept { return piDmaLastLength_; }
     std::uint32_t spProgramCounter() const noexcept { return spProgramCounter_; }
     void setSpProgramCounter(std::uint32_t pc) noexcept { spProgramCounter_ = pc & 0x0FFCU; }
     void signalSpBreak() noexcept {
@@ -226,6 +233,13 @@ private:
     std::uint32_t piReadLength_ = 0;
     std::uint32_t piWriteLength_ = 0;
     std::uint32_t piStatus_ = 0;
+    std::uint64_t piDmaAttemptCount_ = 0;
+    std::uint64_t piDmaSuccessCount_ = 0;
+    std::uint32_t piDmaLastFailure_ = 0;
+    std::uint32_t piDmaLastBytesCopied_ = 0;
+    std::uint32_t piDmaLastDramAddress_ = 0;
+    std::uint32_t piDmaLastCartAddress_ = kCartridgeBase;
+    std::uint32_t piDmaLastLength_ = 0;
     std::uint32_t siStatus_ = 0;
     std::array<std::uint32_t, 8> piDomainTiming_{};
 };
