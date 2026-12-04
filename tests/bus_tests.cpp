@@ -139,13 +139,14 @@ void testRdramRegisterWindowsAndMiReadGate() {
     expectedCci |= ((autoMode >> 15U) & 1U) << 4U;
     expectedCci |= ((autoMode >> 23U) & 1U) << 5U;
     expectedCci ^= 0x3FU;
+    const std::uint32_t encodedValue = expectedCci ^ 0x3FU;
     std::uint32_t encodedCci = 0U;
-    encodedCci |= ((expectedCci >> 0U) & 1U) << 6U;
-    encodedCci |= ((expectedCci >> 1U) & 1U) << 14U;
-    encodedCci |= ((expectedCci >> 2U) & 1U) << 22U;
-    encodedCci |= ((expectedCci >> 3U) & 1U) << 7U;
-    encodedCci |= ((expectedCci >> 4U) & 1U) << 15U;
-    encodedCci |= ((expectedCci >> 5U) & 1U) << 23U;
+    encodedCci |= ((encodedValue >> 0U) & 1U) << 6U;
+    encodedCci |= ((encodedValue >> 1U) & 1U) << 14U;
+    encodedCci |= ((encodedValue >> 2U) & 1U) << 22U;
+    encodedCci |= ((encodedValue >> 3U) & 1U) << 7U;
+    encodedCci |= ((encodedValue >> 4U) & 1U) << 15U;
+    encodedCci |= ((encodedValue >> 5U) & 1U) << 23U;
     const std::uint32_t expectedMode =
         ((autoMode & ~0x00C0C0C0U) | encodedCci) ^ 0xC0C0C0C0U;
     require(bus.read32(base + Bus::kRdramMode, value) && value == expectedMode,
