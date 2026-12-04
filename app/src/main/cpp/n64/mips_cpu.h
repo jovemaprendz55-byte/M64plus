@@ -55,6 +55,14 @@ struct InstructionSnapshot {
     std::uint64_t sp = 0;
     std::uint64_t ra = 0;
     std::uint64_t a1 = 0;
+    std::uint64_t a2 = 0;
+    std::uint64_t a3 = 0;
+    std::uint64_t gp = 0;
+    std::uint64_t s3 = 0;
+    std::uint64_t s4 = 0;
+    std::uint64_t s5 = 0;
+    std::uint64_t s6 = 0;
+    std::uint64_t s7 = 0;
 };
 
 struct TlbOperationSnapshot {
