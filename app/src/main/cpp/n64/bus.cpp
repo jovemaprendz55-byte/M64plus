@@ -15,8 +15,16 @@ void Bus::reset() noexcept {
     miMode_ = 0;
     rdramModules_.fill(RdramModuleRegisters{});
     rdramGlobalRegisters_.fill(0U);
-    for (std::size_t i = 0; i < rdramModules_.size(); ++i)
-        rdramModules_[i].deviceId = static_cast<std::uint32_t>(i * 2U * 1024U * 1024U) << 6U;
+    for (std::size_t i = 0; i < rdramModules_.size(); ++i) {
+        auto& chip = rdramModules_[i];
+        chip.present = i < 2U; // Base N64 configuration: 4 MiB, two 2 MiB RDRAM chips.
+        chip.deviceId = 0U;
+        chip.decodedDeviceId = 0U;
+        chip.delay = 0x23U;
+        chip.writeDelay = 4U;
+        chip.enabled = false;
+        chip.ccInternal = 0x20U;
+    }
     riMode_ = 0;
     riConfig_ = 0;
     riCurrentControl_ = 0;
@@ -24,6 +32,9 @@ void Bus::reset() noexcept {
     riRefresh_ = 0;
     riLatency_ = 0;
     riReadError_ = 0;
+    riBankStatus_ = 0;
+    riCurrentLoaded_ = false;
+    repeatNextRdramWrite_ = false;
     miInterrupt_ = 0;
     miInterruptMask_ = 0;
     viRegisters_.fill(0);
@@ -259,10 +270,14 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
         const std::uint32_t value = (static_cast<std::uint32_t>(input[0]) << 24U) |
             (static_cast<std::uint32_t>(input[1]) << 16U) |
             (static_cast<std::uint32_t>(input[2]) << 8U) | input[3];
+        if (selected == BusRegion::RdramRegisters) {
+            const std::uint8_t repeatLength = repeatNextRdramWrite_ ? 16U : 0U;
+            repeatNextRdramWrite_ = false;
+            return writeRdramRegister(address, value, repeatLength);
+        }
         return selected == BusRegion::MiRegisters
             ? writeMiRegister(address, value)
             : selected == BusRegion::RiRegisters ? writeRiRegister(address, value)
-            : selected == BusRegion::RdramRegisters ? writeRdramRegister(address, value)
             : selected == BusRegion::ViRegisters ? writeViRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
@@ -351,100 +366,154 @@ bool Bus::readRiRegister(std::uint32_t address, std::uint32_t& value) const noex
     switch (address) {
     case kRiMode: value = riMode_; return true;
     case kRiConfig: value = riConfig_; return true;
-    case kRiCurrentLoad: value = 0U; return true; // Write-triggered latch, no readable data.
+    case kRiCurrentLoad:
+        value = (riReadError_ & 1U) | 0x6U |
+            (riMode_ & 0x8U) | (riSelect_ & 0x10U);
+        return true;
     case kRiSelect: value = riSelect_; return true;
     case kRiRefresh: value = riRefresh_; return true;
     case kRiLatency: value = riLatency_; return true;
     case kRiReadError: value = riReadError_; return true;
-    case kRiWriteError: value = 0U; return true; // Write-only error clear register.
+    case kRiWriteError: value = 0U; return true;
+    case kRiBase + 0x1CU: value = riBankStatus_; return true;
     default: return false;
     }
 }
 
 bool Bus::writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     switch (address) {
-    case kRiMode: riMode_ = value & 0x0FU; return true;
-    case kRiConfig: riConfig_ = value & 0x7FU; return true;
-    case kRiCurrentLoad: riCurrentControl_ = riConfig_; return true;
-    case kRiSelect: riSelect_ = value & 0x3FU; return true;
-    case kRiRefresh: riRefresh_ = value & 0x7FFFFU; return true;
-    case kRiLatency: riLatency_ = value & 0x0FU; return true;
+    case kRiMode: riMode_ = value; return true;
+    case kRiConfig: riConfig_ = value; return true;
+    case kRiCurrentLoad: riCurrentControl_ = value; riCurrentLoaded_ = true; return true;
+    case kRiSelect: riSelect_ = value; return true;
+    case kRiRefresh: riRefresh_ = value; return true;
+    case kRiLatency: riLatency_ = value; return true;
     case kRiWriteError: riReadError_ = 0U; return true;
-    case kRiReadError: return true; // Hardware status is read-only.
+    case kRiReadError: return true;
+    case kRiBase + 0x1CU: riBankStatus_ = 0x00FFU; return true;
     default: return false;
     }
 }
 
 bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
-    const std::uint32_t offset = address - kRdramRegisterBase;
-    const bool global = offset >= kRdramGlobalConfig;
-    const std::uint32_t bankOffset = global ? offset - kRdramGlobalConfig : offset;
-    const std::uint32_t registerOffset = bankOffset & 0x3FFU;
-    if ((registerOffset & 3U) != 0U || registerOffset > kRdramDeviceManufacturer)
-        return false;
-    if (global) {
-        const std::size_t index = registerOffset / 4U;
-        value = rdramGlobalRegisters_[index];
+    if (!riCurrentLoaded_ || riSelect_ != 0x14U) { value = 0U; return true; }
+    const std::uint32_t select = (address >> 10U) & 0x1FFU;
+    const std::uint32_t offset = address & 0x3FFU;
+    if (offset >= 0x200U) { value = 0U; return true; }
+    const std::size_t index = (offset >> 2U) & 0x0FU;
+    if (index >= 10U) { value = 0U; return true; }
+
+    const RdramModuleRegisters* selected = nullptr;
+    bool seenDisabled = false;
+    for (const auto& chip : rdramModules_) {
+        if (!chip.present) continue;
+        const bool match = (chip.decodedDeviceId & ~1U) == (select & ~1U);
+        if (chip.enabled) {
+            if (match) { selected = &chip; break; }
+        } else if (!seenDisabled) {
+            seenDisabled = true;
+            if (match) { selected = &chip; break; }
+        }
+    }
+    if (selected == nullptr || !selected->enabled) { value = 0U; return true; }
+    switch (index) {
+    case 0U: value = 0xB4190010U; return true;
+    case 1U: value = selected->deviceId; return true;
+    case 2U: value = (selected->delay & 0x38381838U) | 0x03030203U; return true;
+    case 3U: {
+        const std::uint32_t mode = selected->mode;
+        std::uint32_t cci = 0U;
+        cci |= ((mode >> 6U) & 1U) << 0U;
+        cci |= ((mode >> 14U) & 1U) << 1U;
+        cci |= ((mode >> 22U) & 1U) << 2U;
+        cci |= ((mode >> 7U) & 1U) << 3U;
+        cci |= ((mode >> 15U) & 1U) << 4U;
+        cci |= ((mode >> 23U) & 1U) << 5U;
+        cci ^= 0x3FU;
+        if ((mode & (1U << 31U)) != 0U) cci = selected->ccInternal;
+        std::uint32_t encoded = 0U;
+        encoded |= ((cci >> 0U) & 1U) << 6U;
+        encoded |= ((cci >> 1U) & 1U) << 14U;
+        encoded |= ((cci >> 2U) & 1U) << 22U;
+        encoded |= ((cci >> 3U) & 1U) << 7U;
+        encoded |= ((cci >> 4U) & 1U) << 15U;
+        encoded |= ((cci >> 5U) & 1U) << 23U;
+        value = ((mode & ~0x00C0C0C0U) | encoded) ^ 0xC0C0C0C0U;
         return true;
     }
-    const std::uint32_t moduleWindowOffset = bankOffset % kRdramModuleStride;
-    if (moduleWindowOffset >= kRdramModuleWindowSize) {
-        value = 0U; // The alternate half-window is not a module register bank on RCP 2.0.
-        return true;
-    }
-    const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
-    if (moduleIndex >= rdramModules_.size()) {
-        value = 0U; // Unpopulated module slots do not acknowledge a device read.
-        return true;
-    }
-    if ((miMode_ & kMiRdramMode) == 0U) return false;
-    const auto& module = rdramModules_[moduleIndex];
-    switch (registerOffset) {
-    case kRdramDeviceType: value = kRdramDeviceType2MiB; return true;
-    case kRdramDeviceId: value = module.deviceId; return true;
-    case kRdramDelay: value = module.delay; return true;
-    case kRdramMode: value = module.mode; return true;
-    case kRdramRefInterval: value = module.refInterval; return true;
-    case kRdramRefRow: value = module.refRow; return true;
-    case kRdramRasInterval: value = module.rasInterval; return true;
-    case kRdramMinInterval: value = module.minInterval; return true;
-    case kRdramAddressSelect: value = module.addressSelect; return true;
-    case kRdramDeviceManufacturer: value = kRdramManufacturerNec; return true;
-    default: return false;
+    case 4U: value = selected->refInterval; return true;
+    case 5U: value = selected->refRow; return true;
+    case 6U: value = selected->rasInterval; return true;
+    case 7U: value = selected->minInterval; return true;
+    case 8U: value = selected->addressSelect; return true;
+    case 9U: value = 0x500U; return true;
+    default: value = 0U; return true;
     }
 }
 
-bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value) noexcept {
-    const std::uint32_t offset = address - kRdramRegisterBase;
-    const bool global = offset >= kRdramGlobalConfig;
-    const std::uint32_t bankOffset = global ? offset - kRdramGlobalConfig : offset;
-    const std::uint32_t registerOffset = bankOffset & 0x3FFU;
-    if ((registerOffset & 3U) != 0U || registerOffset > kRdramDeviceManufacturer)
-        return false;
-    auto writeModule = [registerOffset, value](RdramModuleRegisters& module) noexcept {
-        switch (registerOffset) {
-        case kRdramDeviceId: module.deviceId = value; return true;
-        case kRdramDelay: module.delay = value; return true;
-        case kRdramMode: module.mode = value; return true;
-        case kRdramRefInterval: module.refInterval = value; return true;
-        case kRdramRefRow: module.refRow = value; return true;
-        case kRdramRasInterval: module.rasInterval = value; return true;
-        case kRdramMinInterval: module.minInterval = value; return true;
-        case kRdramAddressSelect: module.addressSelect = value; return true;
-        default: return registerOffset == kRdramDeviceType ||
-                        registerOffset == kRdramDeviceManufacturer;
+bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value,
+                             std::uint8_t repeatLength) noexcept {
+    if (!riCurrentLoaded_ || riSelect_ != 0x14U) return true;
+    const bool broadcast = ((address >> 19U) & 1U) != 0U;
+    const std::uint32_t select = (address >> 10U) & 0x1FFU;
+    const std::uint32_t offset = address & 0x3FFU;
+    if (offset >= 0x200U) return true;
+    const std::size_t index = (offset >> 2U) & 0x0FU;
+    if (index >= 10U) return true;
+
+    auto writeChip = [index, value, repeatLength](RdramModuleRegisters& chip) noexcept {
+        if (!chip.present) return;
+        std::uint32_t data = value;
+        if (chip.writeDelay != 1U) {
+            if (repeatLength < 16U) return;
+            data = (data << 16U) | (data >> 16U);
+        }
+        switch (index) {
+        case 0U: break;
+        case 1U: {
+            chip.deviceId = data;
+            const std::uint32_t id = data;
+            chip.decodedDeviceId = static_cast<std::uint16_t>(
+                ((id >> 26U) & 0x3FU) | (((id >> 23U) & 1U) << 6U) |
+                (((id >> 8U) & 0xFFU) << 7U) | (((id >> 7U) & 1U) << 15U));
+            break;
+        }
+        case 2U:
+            chip.delay = data & 0x38381838U;
+            chip.writeDelay = static_cast<std::uint8_t>((chip.delay >> 3U) & 7U);
+            break;
+        case 3U:
+            chip.mode = data;
+            chip.enabled = (data & (1U << 25U)) != 0U;
+            break;
+        case 4U: chip.refInterval = data; break;
+        case 5U: chip.refRow = data; break;
+        case 6U: chip.rasInterval = data; break;
+        case 7U: chip.minInterval = data; break;
+        case 8U: chip.addressSelect = data; break;
+        default: break;
         }
     };
-    if (global) {
-        rdramGlobalRegisters_[registerOffset / 4U] = value;
-        for (auto& module : rdramModules_) (void)writeModule(module);
+
+    if (broadcast) {
+        for (auto& chip : rdramModules_) writeChip(chip);
         return true;
     }
-    const std::uint32_t moduleWindowOffset = bankOffset % kRdramModuleStride;
-    if (moduleWindowOffset >= kRdramModuleWindowSize) return true; // Reserved half-window.
-    const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
-    if (moduleIndex >= rdramModules_.size()) return true; // No physical module at this slot.
-    return writeModule(rdramModules_[moduleIndex]);
+
+    RdramModuleRegisters* selected = nullptr;
+    bool seenDisabled = false;
+    for (auto& chip : rdramModules_) {
+        if (!chip.present) continue;
+        const bool match = (chip.decodedDeviceId & ~1U) == (select & ~1U);
+        if (chip.enabled) {
+            if (match) { selected = &chip; break; }
+        } else if (!seenDisabled) {
+            seenDisabled = true;
+            if (match) { selected = &chip; break; }
+        }
+    }
+    if (selected != nullptr) writeChip(*selected);
+    return true;
 }
 
 bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
@@ -476,7 +545,10 @@ bool Bus::writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept {
         // Keep the seven-bit init length, while translating write-one commands
         // into the corresponding readable mode bits.
         miMode_ = (miMode_ & ~kMiInitLengthMask) | (value & kMiInitLengthMask);
-        if ((value & kMiSetInit) != 0U) miMode_ |= kMiInitMode;
+        if ((value & kMiSetInit) != 0U) {
+            miMode_ |= kMiInitMode;
+            if ((value & kMiInitLengthMask) == 15U) repeatNextRdramWrite_ = true;
+        }
         if ((value & kMiClearEbus) != 0U) miMode_ &= ~kMiEbusMode;
         if ((value & kMiSetEbus) != 0U) miMode_ |= kMiEbusMode;
         if ((value & kMiClearRdram) != 0U) miMode_ &= ~kMiRdramMode;
