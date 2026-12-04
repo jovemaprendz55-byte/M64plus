@@ -57,7 +57,7 @@ CPU recent instruction trace (oldest to newest):
 Estado MMIO no momento da parada:
 MI interruptMask=0x0000003f pending=0
 RSP pc=0x00000000 halted=0 faulted=0 instructions=0
-CPU CP0 Status=0x000000000000ff01 Cause=0x0000000000000000 Count=0x00000000009da800
+CPU CP0 Status=0x000000000000ff01 Cause=0x0000000000000000 Count=0x00000000009d2800
 SP_PC[0x04080000]=0x00000000
 SP_MEM_ADDR[0x04040000]=0x00000000
 SP_DRAM_ADDR[0x04040004]=0x00000000
@@ -66,7 +66,7 @@ SP_WRITE_LENGTH[0x0404000c]=0x00000000
 MI_MODE[0x04300000]=0x00000000
 MI_VERSION[0x04300004]=0x02020102
 MI_INTR[0x04300008]=0x00000000
-VI_CURRENT[0x04400010]=0x0000008c
+VI_CURRENT[0x04400010]=0x00000076
 VI_INTR[0x0440000c]=0x00000002
 SP_STATUS[0x04040010]=0x00000001
 SP_DMA_BUSY[0x04040018]=0x00000000
@@ -79,10 +79,26 @@ PI_CART_ADDR[0x04600004]=0x100f2b30
 PI_RD_LEN[0x04600008]=0x00000000
 PI_WR_LEN[0x0460000c]=0x00001fff
 PI DMA execution trace: attempts=5 successes=5 lastDram=0x0036e000 lastCart=0x100f0b30 requestedBytes=0x00002000 copiedBytes=0x00002000 failureCode=0 (0=success,1=dram-align,2=cart-align,3=odd-length,4=cart-below-rom,5=dram-start-range,6=dram-end-range,7=rom-range,8=rdram-write)
-SI_STATUS[0x75497496]=0x00000000
+PI DMA history (oldest to newest):
+  #0 DRAM=0x00340000 CART=0x10034b30 requested=0x00002000 copied=0x00002000 failure=0
+  #1 DRAM=0x00398000 CART=0x100e6b30 requested=0x00002000 copied=0x00002000 failure=0
+  #2 DRAM=0x0037a000 CART=0x10102b30 requested=0x00002000 copied=0x00002000 failure=0
+  #3 DRAM=0x0039a000 CART=0x10104b30 requested=0x00002000 copied=0x00002000 failure=0
+  #4 DRAM=0x0036e000 CART=0x100f0b30 requested=0x00002000 copied=0x00002000 failure=0
+RDRAM sample around first-fault physical page (0x00340BC0-0x00340BE0):
+  [0x00340bc0]=0x03e00008
+  [0x00340bc4]=0x00000000
+  [0x00340bc8]=0x00000000
+  [0x00340bcc]=0x00000000
+  [0x00340bd0]=0x3c048005
+  [0x00340bd4]=0x24829300
+  [0x00340bd8]=0x8c4e0000
+  [0x00340bdc]=0x3c0100ff
+  [0x00340be0]=0x3421ffff
+SI_STATUS[0x04800018]=0x00000000
 
 MI interrupt=0x0 mask=0x3f pending=0x0 sources[SP,SI,AI,VI,PI,DP]=000000 enabled=111111 CP0_Status=0xff01 CP0_Cause=0x0
-CPU PC=0x7000071c instrucoes=10332105
+CPU PC=0x7000071c instrucoes=10299337
 CPU ERET snapshot: present=true instructionPC=0x70010a7c targetPC=0x7000071c Status=0xff01 Cause=0x0 EPC=0x7000071c EntryHi=0x7f0bc000 Index=0x80000000 ASID=0x0 TLBProbe=1 TLBResult=0 Physical=0x71c
 CPU exception: present=true code=0 tlbRefill=false halted=false
 CPU exception detail: PC=0x70018e54 instruction=0x0 fetchAddress=0x70018e54 Cause=0x400 EPC=0x70018e54 Status=0xff03 BadVAddr=0x7f0bcc28
@@ -227,7 +243,7 @@ CPU SI/PIF memory reads (last 24 of 3):
   PC=0x7001f724 instr=0x8dc40018 VA=0xa4800018 PA=0x4800018 base=r14:0xffffffffa4800000 target=r4 value=0x0
   PC=0x70017b74 instr=0x8df80000 VA=0xbfc007fc PA=0x1fc007fc base=r15:0xffffffffbfc007fc target=r24 value=0x0
   PC=0x7001f724 instr=0x8dc40018 VA=0xa4800018 PA=0x4800018 base=r14:0xffffffffa4800000 target=r4 value=0x0
-CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0x14
+CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0x1c
 
 CPU TLB atual (entradas ocupadas):
   index=0 VPN2=0xc00000ffc0000000 ASID=0x0 PageMask=0x0 PFN0=0x80000 PFN1=0x0 V0=1 V1=0 D0=1 D1=0 G=1
