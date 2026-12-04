@@ -755,13 +755,13 @@ bool Bus::performSpDma(std::uint32_t lengthRegister, bool dramToSp) noexcept {
             auto& spMemory = (spAddress & 0x1000U) != 0U ? spImem_ : spDmem_;
             if (dramToSp) {
                 std::uint8_t value = 0;
-                if (!rdram_.read8(dramStart + byte, value)) {
+                if (!read8(dramStart + byte, value)) {
                     spDmaBusy_ = false;
                     return false;
                 }
                 spMemory[spOffset] = value;
             } else {
-                if (!rdram_.write8(dramStart + byte, spMemory[spOffset])) {
+                if (!write8(dramStart + byte, spMemory[spOffset])) {
                     spDmaBusy_ = false;
                     return false;
                 }
@@ -793,7 +793,7 @@ bool Bus::peekDpCommand(std::uint64_t& command) const noexcept {
             kSpDmemBase + (dpCurrent_ & 0x0FF8U);
         return read64(dmemAddress, command);
     }
-    return rdram_.read64(dpCurrent_, command);
+    return read64(dpCurrent_, command);
 }
 
 bool Bus::readDpCommandWords(std::uint64_t* words, std::size_t count) noexcept {
@@ -1048,8 +1048,8 @@ bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
 
     piStatus_ |= kPiStatusDmaBusy | kPiStatusIoBusy;
     for (std::uint64_t i = 0; i < length; ++i) {
-        if (!rdram_.write8(piDramAddr_ + static_cast<std::uint32_t>(i),
-                           cartridge_[static_cast<std::size_t>(cartridgeOffset + i)])) {
+        if (!write8(piDramAddr_ + static_cast<std::uint32_t>(i),
+                    cartridge_[static_cast<std::size_t>(cartridgeOffset + i)])) {
             piStatus_ &= ~(kPiStatusDmaBusy | kPiStatusIoBusy);
             piDmaLastFailure_ = 8U;
             recordPiDmaHistory();
