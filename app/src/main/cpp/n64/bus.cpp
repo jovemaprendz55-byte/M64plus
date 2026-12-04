@@ -317,7 +317,7 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
             output[i] = static_cast<std::uint8_t>(data >> ((width - 1U - i) * 8U));
         return true;
     }
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::AiRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
@@ -362,7 +362,7 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
                 return false;
         return true;
     }
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::AiRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         const std::uint32_t value = (static_cast<std::uint32_t>(input[0]) << 24U) |
             (static_cast<std::uint32_t>(input[1]) << 16U) |
