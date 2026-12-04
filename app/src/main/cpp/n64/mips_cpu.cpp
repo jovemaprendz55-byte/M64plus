@@ -441,6 +441,14 @@ void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noe
     item.sp = gpr_[29];
     item.ra = gpr_[31];
     item.a1 = gpr_[5];
+    item.a2 = gpr_[6];
+    item.a3 = gpr_[7];
+    item.gp = gpr_[28];
+    item.s3 = gpr_[19];
+    item.s4 = gpr_[20];
+    item.s5 = gpr_[21];
+    item.s6 = gpr_[22];
+    item.s7 = gpr_[23];
     if (initialInstructionTraceSize_ < kInitialInstructionTraceCount) {
         initialInstructionTrace_[initialInstructionTraceSize_++] = item;
     }
