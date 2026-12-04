@@ -108,6 +108,15 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.read32(base + Bus::kRdramDeviceType + Bus::kRdramModuleStride, value) &&
             value == Bus::kRdramDeviceType2MiB,
             "module one follows the RCP 2.0 0x800-byte scan stride");
+    require(bus.read32(base + Bus::kRdramDeviceType + 2U * Bus::kRdramModuleStride, value) &&
+            value == Bus::kRdramDeviceType2MiB,
+            "module two occupies the third RCP 2.0 register window");
+    require(bus.read32(base + Bus::kRdramDeviceType + 3U * Bus::kRdramModuleStride, value) &&
+            value == Bus::kRdramDeviceType2MiB,
+            "module three occupies the fourth RCP 2.0 register window");
+    require(bus.read32(base + Bus::kRdramDeviceType + 4U * Bus::kRdramModuleStride, value) &&
+            value == 0U,
+            "module slots beyond the 8 MiB backing store are absent");
     require(bus.write32(base + Bus::kRdramMode, 0x81200040U),
             "write module zero RDRAM mode");
     require(bus.read32(base + Bus::kRdramMode, value) && value == 0x81200040U,
