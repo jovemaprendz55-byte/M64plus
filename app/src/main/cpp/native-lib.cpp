@@ -1014,6 +1014,26 @@ CPU CP0 write history (oldest to newest):";
             }
         }
         if (refillPteStoreCount == 0U) report << " none captured";
+        report << std::dec << "\\nCPU page-table stores for VPN 0x7F0BC000 (physical PTE 0x0005E1D0-0x0005E1D7):";
+        std::size_t targetPteStoreCount = 0;
+        m64plus::n64::MemoryWriteSnapshot targetPteStore{};
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+            if (!cpu.readMemoryWrite(i, targetPteStore)) break;
+            if (targetPteStore.physicalAddress < 0x0005E1D0U ||
+                targetPteStore.physicalAddress >= 0x0005E1D8U) continue;
+            ++targetPteStoreCount;
+            report << "\\n  STORE#" << std::dec << targetPteStoreCount
+                   << " PC=0x" << std::hex << targetPteStore.pc
+                   << " instr=0x" << targetPteStore.instruction
+                   << " vaddr=0x" << targetPteStore.virtualAddress
+                   << " paddr=0x" << targetPteStore.physicalAddress
+                   << " readback=0x" << targetPteStore.observedWord
+                   << " base=r" << std::dec << targetPteStore.baseRegister
+                   << " baseValue=0x" << std::hex << targetPteStore.baseValue
+                   << " source=r" << std::dec << targetPteStore.sourceRegister
+                   << " sourceValue=0x" << std::hex << targetPteStore.sourceValue;
+        }
+        if (targetPteStoreCount == 0U) report << " none captured";
         m64plus::n64::Cp0WriteSnapshot cp0Write{};
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kCp0WriteHistoryCount; ++i) {
             if (!cpu.readCp0Write(i, cp0Write)) break;
