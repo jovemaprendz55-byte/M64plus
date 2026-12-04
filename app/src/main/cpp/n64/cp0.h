@@ -28,6 +28,7 @@ public:
     static constexpr unsigned kCause = 13;
     static constexpr unsigned kEpc = 14;
     static constexpr unsigned kPrId = 15;
+    static constexpr unsigned kConfig = 16;
     static constexpr unsigned kLlAddr = 17;
     static constexpr unsigned kWatchLo = 18;
     static constexpr unsigned kWatchHi = 19;
