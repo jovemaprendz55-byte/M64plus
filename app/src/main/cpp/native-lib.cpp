@@ -1059,6 +1059,18 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " readback=0x" << std::setw(8) << write.observedWord;
     }
     if (spStoreCount == 0) out << "CPU SP store history: none captured";
+    out << "\nCPU instructions captured at first idle-loop entry:";
+    if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
+    for (std::size_t i = 0; i < cpu.waitLoopInstructionCount(); ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readWaitLoopInstruction(i, instruction)) continue;
+        out << "\n  PC=0x" << std::hex << std::setw(16) << instruction.pc
+            << " instr=0x" << std::setw(8) << instruction.instruction
+            << " t0=0x" << std::setw(16) << instruction.t0
+            << " t1=0x" << std::setw(16) << instruction.t1
+            << " a0=0x" << std::setw(16) << instruction.a0
+            << " ra=0x" << std::setw(16) << instruction.ra;
+    }
     std::size_t interruptAckStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
@@ -1071,6 +1083,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         if (interruptAckStoreCount == 0)
             out << "\nCPU VI/PI interrupt acknowledgement stores:";
         ++interruptAckStoreCount;
+        if (interruptAckStoreCount > 4U) continue;
         out << "\n  #" << std::dec << interruptAckStoreCount
             << " device=" << (touchesViCurrent ? "VI_CURRENT" : "PI_STATUS")
             << " PC=0x" << std::hex << std::setw(16) << write.pc
@@ -1124,18 +1137,6 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     if (recentInstructions.empty()) out << " none captured";
     for (std::size_t i = firstRecent; i < recentInstructions.size(); ++i) {
         const auto& instruction = recentInstructions[i];
-        out << "\n  PC=0x" << std::hex << std::setw(16) << instruction.pc
-            << " instr=0x" << std::setw(8) << instruction.instruction
-            << " t0=0x" << std::setw(16) << instruction.t0
-            << " t1=0x" << std::setw(16) << instruction.t1
-            << " a0=0x" << std::setw(16) << instruction.a0
-            << " ra=0x" << std::setw(16) << instruction.ra;
-    }
-    out << "\nCPU instructions captured at first idle-loop entry:";
-    if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
-    for (std::size_t i = 0; i < cpu.waitLoopInstructionCount(); ++i) {
-        m64plus::n64::InstructionSnapshot instruction{};
-        if (!cpu.readWaitLoopInstruction(i, instruction)) continue;
         out << "\n  PC=0x" << std::hex << std::setw(16) << instruction.pc
             << " instr=0x" << std::setw(8) << instruction.instruction
             << " t0=0x" << std::setw(16) << instruction.t0
