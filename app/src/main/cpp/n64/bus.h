@@ -227,6 +227,9 @@ public:
 private:
     bool rangeFits(std::uint32_t address, std::size_t width,
                    BusRegion& selected) const noexcept;
+    bool rdramMappingIsIdentity() const noexcept;
+    bool translateRdramAddress(std::uint32_t address, std::uint32_t& mapped,
+                               std::size_t& chipIndex) const noexcept;
     bool readBytes(std::uint32_t address, std::uint8_t* output,
                    std::size_t width) const noexcept;
     bool writeBytes(std::uint32_t address, const std::uint8_t* input,
@@ -269,6 +272,9 @@ private:
         std::uint16_t decodedDeviceId = 0;
         std::uint8_t writeDelay = 1;
         std::uint8_t ccInternal = 0x20;
+        std::uint8_t ccValue = 0;
+        std::uint8_t ccLow = 8;
+        std::uint8_t ccHigh = 14;
     };
     Rdram rdram_{};
     std::array<RdramModuleRegisters, kRdramModuleCount> rdramModules_{};
@@ -288,6 +294,7 @@ private:
     std::uint32_t riBankStatus_ = 0;
     bool riCurrentLoaded_ = false;
     bool repeatNextRdramWrite_ = false;
+    mutable std::uint32_t rdramNoiseState_ = 0x6D2B79F5U;
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
     std::array<std::uint32_t, 14> viRegisters_{};
