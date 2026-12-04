@@ -1090,6 +1090,41 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " s6=0x" << std::setw(16) << waitLoopEntry.s6
             << " s7=0x" << std::setw(16) << waitLoopEntry.s7;
     }
+    // Keep the TLB diagnosis focused: show only the most recent architectural
+    // TLB writes, with the CP0 operands that were actually consumed.
+    std::size_t tlbWriteCount = 0;
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
+        m64plus::n64::TlbOperationSnapshot operation{};
+        if (!cpu.readTlbOperation(i, operation)) break;
+        if (operation.operation == 3U || operation.operation == 4U) ++tlbWriteCount;
+    }
+    if (tlbWriteCount == 0U) {
+        out << "\\nCPU TLB write history: none captured";
+    } else {
+        out << "\\nCPU TLB write history (last 8):";
+        const std::size_t firstWriteToPrint =
+                tlbWriteCount > 8U ? tlbWriteCount - 8U : 0U;
+        std::size_t writeIndex = 0;
+        std::size_t printed = 0;
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
+            m64plus::n64::TlbOperationSnapshot operation{};
+            if (!cpu.readTlbOperation(i, operation)) break;
+            if (operation.operation != 3U && operation.operation != 4U) continue;
+            if (writeIndex++ < firstWriteToPrint) continue;
+            out << "\\n  #" << std::dec << ++printed
+                << " op=" << (operation.operation == 3U ? "TLBWI" : "TLBWR")
+                << " PC=0x" << std::hex << std::setw(16) << operation.pc
+                << " EntryHi=0x" << std::setw(16) << operation.entryHi
+                << " EntryLo0=0x" << std::setw(8) << operation.entryLo0
+                << " EntryLo1=0x" << std::setw(8) << operation.entryLo1
+                << " PageMask=0x" << std::setw(8) << operation.pageMask
+                << " Index=0x" << std::setw(8) << operation.index
+                << " Random=0x" << std::setw(8) << operation.random
+                << " targetIndex=0x" << std::setw(8) << operation.targetIndex
+                << " a0=0x" << std::setw(16) << operation.a0
+                << " ra=0x" << std::setw(16) << operation.ra;
+        }
+    }
     std::size_t interruptAckStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
