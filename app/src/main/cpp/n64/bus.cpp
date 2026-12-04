@@ -171,7 +171,6 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
     case BusRegion::MiRegisters:
     case BusRegion::RiRegisters:
     case BusRegion::RdramRegisters:
-    case BusRegion::RdramRegisters:
     case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
@@ -203,6 +202,7 @@ bool Bus::writeByte(std::uint32_t address, std::uint8_t value) noexcept {
         return true;
     case BusRegion::MiRegisters:
     case BusRegion::RiRegisters:
+    case BusRegion::RdramRegisters:
     case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
