@@ -163,13 +163,18 @@ bool Bus::rangeFits(std::uint32_t address, std::size_t width,
 }
 
 bool Bus::rdramMappingIsIdentity() const noexcept {
+    bool anyEnabled = false;
+    bool allPresentChipsReady = true;
     for (std::size_t i = 0; i < rdramModules_.size(); ++i) {
         const auto& chip = rdramModules_[i];
         if (!chip.present) continue;
+        if (chip.enabled) anyEnabled = true;
         if (!chip.enabled || chip.decodedDeviceId != i * 2U ||
-            chip.ccValue < chip.ccHigh) return false;
+            chip.ccValue < chip.ccHigh) allPresentChipsReady = false;
     }
-    return true;
+    // Keep the pre-initialization flat RAM behavior used by the boot path.
+    // Once IPL3 enables any chip, enforce device-ID mapping and CC behavior.
+    return !anyEnabled || allPresentChipsReady;
 }
 
 bool Bus::translateRdramAddress(std::uint32_t address, std::uint32_t& mapped,
