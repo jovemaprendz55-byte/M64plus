@@ -20,6 +20,7 @@ enum class BusRegion : std::uint8_t {
     SpDmem,
     SpImem,
     MiRegisters,
+    RiRegisters,
     ViRegisters,
     SpRegisters,
     DpRegisters,
@@ -40,6 +41,15 @@ public:
     static constexpr std::uint32_t kSpDmemBase = 0x04000000U;
     static constexpr std::uint32_t kSpImemBase = 0x04001000U;
     static constexpr std::size_t kSpMemorySize = 4096U;
+    static constexpr std::uint32_t kRiBase = 0x04700000U;
+    static constexpr std::uint32_t kRiMode = kRiBase + 0x00U;
+    static constexpr std::uint32_t kRiConfig = kRiBase + 0x04U;
+    static constexpr std::uint32_t kRiCurrentLoad = kRiBase + 0x08U;
+    static constexpr std::uint32_t kRiSelect = kRiBase + 0x0CU;
+    static constexpr std::uint32_t kRiRefresh = kRiBase + 0x10U;
+    static constexpr std::uint32_t kRiLatency = kRiBase + 0x14U;
+    static constexpr std::uint32_t kRiReadError = kRiBase + 0x18U;
+    static constexpr std::uint32_t kRiWriteError = kRiBase + 0x1CU;
     static constexpr std::uint32_t kMiBase = 0x04300000U;
     static constexpr std::uint32_t kMiMode = kMiBase + 0x00U;
     static constexpr std::uint32_t kMiVersion = kMiBase + 0x04U;
@@ -204,6 +214,8 @@ private:
                     std::size_t width) noexcept;
     bool readByte(std::uint32_t address, std::uint8_t& value) const noexcept;
     bool readMiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool readRiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -227,6 +239,13 @@ private:
     std::array<std::uint8_t, kSpMemorySize> spImem_{};
     std::array<std::uint8_t, kPifRamSize> pifRam_{};
     std::uint32_t miMode_ = 0;
+    std::uint32_t riMode_ = 0;
+    std::uint32_t riConfig_ = 0;
+    std::uint32_t riCurrentControl_ = 0;
+    std::uint32_t riSelect_ = 0;
+    std::uint32_t riRefresh_ = 0;
+    std::uint32_t riLatency_ = 0;
+    std::uint32_t riReadError_ = 0;
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
     std::array<std::uint32_t, 14> viRegisters_{};
