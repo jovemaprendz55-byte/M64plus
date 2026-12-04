@@ -351,7 +351,7 @@ bool Bus::writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept {
         // MI_MODE is a command register on writes and a state register on reads.
         // Keep the seven-bit init length, while translating write-one commands
         // into the corresponding readable mode bits.
-        miMode_ = value & kMiInitLengthMask;
+        miMode_ = (miMode_ & ~kMiInitLengthMask) | (value & kMiInitLengthMask);
         if ((value & kMiSetInit) != 0U) miMode_ |= kMiInitMode;
         if ((value & kMiClearEbus) != 0U) miMode_ &= ~kMiEbusMode;
         if ((value & kMiSetEbus) != 0U) miMode_ |= kMiEbusMode;
