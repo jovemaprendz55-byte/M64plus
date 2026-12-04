@@ -36,8 +36,8 @@ void testCicDetectionUsesCanonicalBigEndianIpl3Words() {
     const auto cic = m64plus::n64::detectCicFromIpl3(rom.data(), rom.size());
     require(cic.recognized &&
                 cic.type == m64plus::n64::CicType::X101 &&
-                cic.seed == 0x3FU,
-            "CIC detector sums canonical big-endian IPL3 words");
+                cic.seed == 0x3FU && cic.osCicId == 0x00023F3FU,
+            "CIC detector returns the encoded CIC-6101 OS identifier");
 }
 
 void testCicDetectionRejectsIncompleteIpl3() {
@@ -49,7 +49,8 @@ void testCicDetectionRejectsIncompleteIpl3() {
 
 void require(bool condition, const char* message) {
     if (!condition) {
-        std::cerr << "FAIL: " << message << '\n';
+        std::cerr << "FAIL: " << message << '
+';
         std::exit(1);
     }
 }
@@ -3257,7 +3258,8 @@ void testCpuCop1InexactConversionUpdatesFcr31() {
                   << " PC=0x" << cpu.pc()
                   << " Exception=" << std::dec << cpu.hasLastException()
                   << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
-                  << '\n';
+                  << '
+';
     }
     require(!cpu.hasLastException() &&
                 cpu.reg(2U) == static_cast<std::uint64_t>(kInexactCauseAndFlag),
@@ -3310,7 +3312,8 @@ void testCpuCop1ArithmeticExceptionsUpdateFcr31() {
                       << " PC=0x" << cpu.pc()
                       << " Exception=" << std::dec << cpu.hasLastException()
                       << " Code=" << static_cast<unsigned>(cpu.lastExceptionCode())
-                      << '\n';
+                      << '
+';
         }
         require(!cpu.hasLastException() &&
                     cpu.reg(2U) == static_cast<std::uint64_t>(expectedFlags),
@@ -3531,7 +3534,8 @@ void testCpuCop1SinglePrecisionComparisonsUpdateFcc0() {
                       << " actual=0x" << actualFcr31
                       << " pc=0x" << cpu.pc()
                       << " exception=" << std::dec << cpu.lastExceptionCode()
-                      << '\n';
+                      << '
+';
         }
         require(!cpu.hasLastException() &&
                     actualFcr31 == static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(expectedFcr31))),
@@ -4658,18 +4662,21 @@ void testCpuCop1SingleAndDoubleArithmetic() {
                   << " Exception=" << cpu.hasLastException()
                   << " ExceptionCode=" << static_cast<unsigned>(cpu.lastExceptionCode())
                   << " ExceptionInstruction=0x" << cpu.lastExceptionInstruction()
-                  << " PC=0x" << cpu.pc() << '\n';
+                  << " PC=0x" << cpu.pc() << '
+';
         for (std::size_t step = 0; step < dmfc1StepValues.size(); ++step) {
             std::cerr << "DMFC1Step" << std::dec << (step + 1U)
                       << " GPR11=0x" << std::hex << dmfc1StepValues[step]
-                      << '\n';
+                      << '
+';
         }
         for (std::size_t index = 0; index < 8U; ++index) {
             m64plus::n64::InstructionSnapshot snapshot{};
             if (!cpu.readInstruction(index, snapshot)) break;
             std::cerr << "InstructionHistory" << std::dec << index
                       << " PC=0x" << std::hex << snapshot.pc
-                      << " Instruction=0x" << snapshot.instruction << '\n';
+                      << " Instruction=0x" << snapshot.instruction << '
+';
         }
     }
     require(cpu.reg(11U) == 0xC045000000000000ULL,
@@ -5852,6 +5859,8 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
             "HLE publishes NTSC TV boot parameter");
     require(machine.bus().read32(0x308U, value) && value == 0xB0000000U,
             "HLE publishes cartridge ROM base");
+    require(machine.bus().read32(0x310U, value) && value == 0x00063F3FU,
+            "unknown CIC uses the encoded CIC-6102 OS identifier fallback");
     require(machine.bus().read32(0x318U, value) && value == 0x00800000U,
             "HLE publishes 8 MiB RDRAM size");
     require(machine.cpu().pc() == 0xFFFFFFFF80000400ULL,
@@ -5981,7 +5990,7 @@ void testHleBootUsesDetectedCicAndTvProfile() {
             "HLE passes detected CIC-X103 seed in s6");
     require(machine.bus().read32(0x300U, value) && value == 0U,
             "HLE publishes detected PAL TV type");
-    require(machine.bus().read32(0x310U, value) && value == 6103U,
+    require(machine.bus().read32(0x310U, value) && value == 0x0002783FU,
             "HLE publishes detected CIC-X103 OS ID");
 }
 
@@ -8367,6 +8376,7 @@ int main() {
     testHleBootUsesDetectedCicAndTvProfile();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
-    std::cout << "N64 machine CPU/RSP integration tests passed.\n";
+    std::cout << "N64 machine CPU/RSP integration tests passed.
+";
     return 0;
 }
