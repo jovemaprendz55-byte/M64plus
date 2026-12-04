@@ -1062,6 +1062,30 @@ void testSecondRdramChipMappingAndCurrentControl() {
             "second chip maps its physical backing store and preserves data at stable CC");
 }
 
+void testRdramModeReadbackUsesActiveLowCurrentControl() {
+    Bus bus;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U;
+    require(bus.write32(Bus::kRiCurrentLoad, 0U), "latch RI for mode readback test");
+    require(bus.write32(Bus::kRiSelect, 0x14U), "activate RI for mode readback test");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U), "arm repeated RDRAM delay write");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
+                        0x00080000U), "initialize RDRAM write delay");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId,
+                        0x80000000U), "broadcast RDRAM device ID");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign first RDRAM device ID");
+
+    const std::uint32_t stableMode = 1U << 25U;
+    require(bus.write32(base + Bus::kRdramMode, stableMode),
+            "enable first chip with stable current control");
+    std::uint32_t readback = 0U;
+    require(bus.read32(base + Bus::kRdramMode, readback),
+            "read back RDRAM_MODE register");
+    require(readback == ((stableMode & ~0x00C0C0C0U) ^ 0xC0C0C0C0U),
+            "RDRAM_MODE readback preserves active-low CC encoding");
+}
+
 void testRdramMemoryIsGatedByActiveRi() {
     Bus bus;
     constexpr std::uint32_t base = Bus::kRdramRegisterBase;
@@ -1160,6 +1184,7 @@ int main() {
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSecondRdramChipMappingAndCurrentControl();
     testRdramMemoryIsGatedByActiveRi();
+    testRdramModeReadbackUsesActiveLowCurrentControl();
     testSiDmaUsesRdramMappingAndCurrentControl();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
