@@ -5913,6 +5913,12 @@ void testCartridgeIpl3HleExecutesRealDmemBootBlockWithoutPreloadingPayload() {
     require(machine.cpu().reg(11U) == 0xFFFFFFFFA4000040ULL &&
                 machine.cpu().reg(29U) == 0xFFFFFFFFA4001FF0ULL,
             "IPL3 handoff provides entry pointer and DMEM stack");
+    require(machine.cpu().cp0().read(m64plus::n64::Cp0::kRandom) == 0x1FU,
+            "VR4300 CP0 Random starts at the IPL3 reset value");
+    require(machine.cpu().cp0().read(m64plus::n64::Cp0::kPrId) == 0x00000B00ULL,
+            "VR4300 CP0 PRId identifies the expected CPU implementation");
+    require(machine.cpu().cp0().read(m64plus::n64::Cp0::kStatus) == 0x34000000ULL,
+            "IPL3 begins with the expected CP0 Status profile");
     require(machine.stepCpu(),
             "CPU fetches and executes the instruction from SP DMEM");
     require(machine.cpu().reg(8U) == 0x1234U,
