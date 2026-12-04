@@ -348,12 +348,20 @@ bool Bus::writeViRegister(std::uint32_t address, std::uint32_t value) noexcept {
 bool Bus::writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     switch (address) {
     case kMiMode:
-        // MI_MODE bit 11 is a write-one command that acknowledges the RDP
-        // interrupt. It is not part of the readable MI_MODE state.
-        if ((value & (1U << 11U)) != 0U) {
-            setMiInterrupt(5U, false);
-        }
-        miMode_ = value & 0x7FU;
+        // MI_MODE is a command register on writes and a state register on reads.
+        // Keep the seven-bit init length, while translating write-one commands
+        // into the corresponding readable mode bits.
+        miMode_ = value & kMiInitLengthMask;
+        if ((value & kMiSetInit) != 0U) miMode_ |= kMiInitMode;
+        if ((value & kMiClearEbus) != 0U) miMode_ &= ~kMiEbusMode;
+        if ((value & kMiSetEbus) != 0U) miMode_ |= kMiEbusMode;
+        if ((value & kMiClearRdram) != 0U) miMode_ &= ~kMiRdramMode;
+        if ((value & kMiSetRdram) != 0U) miMode_ |= kMiRdramMode;
+        if ((value & kMiClearDpInterrupt) != 0U) setMiInterrupt(5U, false);
+        // MI_CLR_INIT is bit 7 and shares its position with the readable
+        // INIT_MODE state. It is a write command, so clear it after SET handling.
+        if ((value & kMiInitMode) != 0U && (value & kMiSetInit) == 0U)
+            miMode_ &= ~kMiInitMode;
         return true;
     case kMiVersion:
     case kMiInterrupt:
