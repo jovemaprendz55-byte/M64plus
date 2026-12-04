@@ -1009,6 +1009,59 @@ void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
 }
 
 
+void testSecondRdramChipMappingAndCurrentControl() {
+    Bus bus;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U;
+    constexpr std::uint32_t secondChip = base + 0x800U;
+    constexpr std::uint32_t secondBank = 2U * 1024U * 1024U;
+
+    require(bus.write32(Bus::kRiCurrentLoad, 0U),
+            "latch RI current control for second-chip test");
+    require(bus.write32(Bus::kRiSelect, 0x14U),
+            "activate RI for second-chip test");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm repeated delay write for second-chip test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay,
+                        0x00080000U),
+            "initialize RDRAM delay for both chips");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId,
+                        0x80000000U),
+            "broadcast initial device ID to both chips");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign device ID zero to first chip");
+
+    const auto modeForCci = [](std::uint32_t cci) {
+        const std::uint32_t encoded = cci ^ 0x3FU;
+        std::uint32_t mode = 1U << 25U;
+        mode |= ((encoded >> 0U) & 1U) << 6U;
+        mode |= ((encoded >> 1U) & 1U) << 14U;
+        mode |= ((encoded >> 2U) & 1U) << 22U;
+        mode |= ((encoded >> 3U) & 1U) << 7U;
+        mode |= ((encoded >> 4U) & 1U) << 15U;
+        mode |= ((encoded >> 5U) & 1U) << 23U;
+        return mode;
+    };
+
+    require(bus.write32(base + Bus::kRdramMode, modeForCci(14U)),
+            "enable first chip with stable current control");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0x08000000U),
+            "assign device ID two to second chip");
+    require(bus.write32(secondChip + Bus::kRdramMode, modeForCci(0U)),
+            "enable second chip with zero current control");
+
+    require(bus.write32(secondBank, 0xA5C35A3CU),
+            "write test pattern into second physical chip bank");
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.read32(secondBank, value) && value == 0U,
+            "second chip independently applies zero-current read degradation");
+
+    require(bus.write32(secondChip + Bus::kRdramMode, modeForCci(14U)),
+            "raise second chip current control to stable threshold");
+    require(bus.read32(secondBank, value) && value == 0xA5C35A3CU,
+            "second chip maps its physical backing store and preserves data at stable CC");
+}
+
 void testSiDmaUsesRdramMappingAndCurrentControl() {
     Bus bus;
     constexpr std::uint32_t base = Bus::kRdramRegisterBase;
@@ -1066,6 +1119,7 @@ int main() {
     testRdramRegisterWindowsAndMiReadGate();
     testRdramCurrentControlAffectsMemoryReadback();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
+    testSecondRdramChipMappingAndCurrentControl();
     testSiDmaUsesRdramMappingAndCurrentControl();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
