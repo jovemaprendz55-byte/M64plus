@@ -13,6 +13,10 @@ void Bus::reset() noexcept {
     spImem_.fill(0);
     pifRam_.fill(0);
     miMode_ = 0;
+    rdramModules_.fill(RdramModuleRegisters{});
+    rdramGlobalRegisters_.fill(0U);
+    for (std::size_t i = 0; i < rdramModules_.size(); ++i)
+        rdramModules_[i].deviceId = static_cast<std::uint32_t>(i * 2U * 1024U * 1024U) << 6U;
     riMode_ = 0;
     riConfig_ = 0;
     riCurrentControl_ = 0;
@@ -104,6 +108,9 @@ BusRegion Bus::region(std::uint32_t address) const noexcept {
         static_cast<std::uint64_t>(address - kCartridgeBase) < cartridge_.size())
         return BusRegion::Cartridge;
     if (address < Rdram::kSize) return BusRegion::Rdram;
+    if (address >= kRdramRegisterBase &&
+        address < kRdramRegisterBase + kRdramRegisterSize)
+        return BusRegion::RdramRegisters;
     if (address >= kSpDmemBase && address < kSpDmemBase + kSpMemorySize)
         return BusRegion::SpDmem;
     if (address >= kSpImemBase && address < kSpImemBase + kSpMemorySize)
@@ -163,6 +170,8 @@ bool Bus::readByte(std::uint32_t address, std::uint8_t& value) const noexcept {
         return true;
     case BusRegion::MiRegisters:
     case BusRegion::RiRegisters:
+    case BusRegion::RdramRegisters:
+    case BusRegion::RdramRegisters:
     case BusRegion::ViRegisters:
     case BusRegion::SpRegisters:
     case BusRegion::DpRegisters:
@@ -215,12 +224,13 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         std::fill(output, output + width, 0xFFU);
         return true;
     }
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         std::uint32_t value = 0;
         const bool ok = selected == BusRegion::MiRegisters
             ? readMiRegister(address, value)
-            : selected == BusRegion::RiRegisters ? readRiRegister(address, value)
+             : selected == BusRegion::RiRegisters ? readRiRegister(address, value)
+            : selected == BusRegion::RdramRegisters ? readRdramRegister(address, value)
             : selected == BusRegion::ViRegisters ? readViRegister(address, value)
             : selected == BusRegion::SpRegisters ? readSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? readDpRegister(address, value)
@@ -244,7 +254,7 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
                      std::size_t width) noexcept {
     BusRegion selected = BusRegion::Unmapped;
     if (input == nullptr || !rangeFits(address, width, selected)) return false;
-    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
+    if (selected == BusRegion::MiRegisters || selected == BusRegion::RiRegisters || selected == BusRegion::RdramRegisters || selected == BusRegion::ViRegisters || selected == BusRegion::SpRegisters || selected == BusRegion::DpRegisters || selected == BusRegion::PiRegisters || selected == BusRegion::SiRegisters) {
         if (width != 4U || (address & 3U) != 0) return false;
         const std::uint32_t value = (static_cast<std::uint32_t>(input[0]) << 24U) |
             (static_cast<std::uint32_t>(input[1]) << 16U) |
@@ -252,6 +262,7 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
         return selected == BusRegion::MiRegisters
             ? writeMiRegister(address, value)
             : selected == BusRegion::RiRegisters ? writeRiRegister(address, value)
+            : selected == BusRegion::RdramRegisters ? writeRdramRegister(address, value)
             : selected == BusRegion::ViRegisters ? writeViRegister(address, value)
             : selected == BusRegion::SpRegisters ? writeSpRegister(address, value)
             : selected == BusRegion::DpRegisters ? writeDpRegister(address, value)
@@ -362,6 +373,71 @@ bool Bus::writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     case kRiReadError: return true; // Hardware status is read-only.
     default: return false;
     }
+}
+
+bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
+    const std::uint32_t offset = address - kRdramRegisterBase;
+    const bool global = offset >= kRdramGlobalConfig;
+    const std::uint32_t bankOffset = global ? offset - kRdramGlobalConfig : offset;
+    const std::uint32_t registerOffset = bankOffset & 0x3FFU;
+    if ((registerOffset & 3U) != 0U || registerOffset > kRdramDeviceManufacturer)
+        return false;
+    if (global) {
+        const std::size_t index = registerOffset / 4U;
+        value = rdramGlobalRegisters_[index];
+        return true;
+    }
+    const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
+    if (moduleIndex >= rdramModules_.size()) {
+        value = 0U; // Unpopulated module slots do not acknowledge a device read.
+        return true;
+    }
+    if ((miMode_ & kMiRdramMode) == 0U) return false;
+    const auto& module = rdramModules_[moduleIndex];
+    switch (registerOffset) {
+    case kRdramDeviceType: value = kRdramDeviceType2MiB; return true;
+    case kRdramDeviceId: value = module.deviceId; return true;
+    case kRdramDelay: value = module.delay; return true;
+    case kRdramMode: value = module.mode; return true;
+    case kRdramRefInterval: value = module.refInterval; return true;
+    case kRdramRefRow: value = module.refRow; return true;
+    case kRdramRasInterval: value = module.rasInterval; return true;
+    case kRdramMinInterval: value = module.minInterval; return true;
+    case kRdramAddressSelect: value = module.addressSelect; return true;
+    case kRdramDeviceManufacturer: value = kRdramManufacturerNec; return true;
+    default: return false;
+    }
+}
+
+bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value) noexcept {
+    const std::uint32_t offset = address - kRdramRegisterBase;
+    const bool global = offset >= kRdramGlobalConfig;
+    const std::uint32_t bankOffset = global ? offset - kRdramGlobalConfig : offset;
+    const std::uint32_t registerOffset = bankOffset & 0x3FFU;
+    if ((registerOffset & 3U) != 0U || registerOffset > kRdramDeviceManufacturer)
+        return false;
+    auto writeModule = [registerOffset, value](RdramModuleRegisters& module) noexcept {
+        switch (registerOffset) {
+        case kRdramDeviceId: module.deviceId = value; return true;
+        case kRdramDelay: module.delay = value; return true;
+        case kRdramMode: module.mode = value; return true;
+        case kRdramRefInterval: module.refInterval = value; return true;
+        case kRdramRefRow: module.refRow = value; return true;
+        case kRdramRasInterval: module.rasInterval = value; return true;
+        case kRdramMinInterval: module.minInterval = value; return true;
+        case kRdramAddressSelect: module.addressSelect = value; return true;
+        default: return registerOffset == kRdramDeviceType ||
+                        registerOffset == kRdramDeviceManufacturer;
+        }
+    };
+    if (global) {
+        rdramGlobalRegisters_[registerOffset / 4U] = value;
+        for (auto& module : rdramModules_) (void)writeModule(module);
+        return true;
+    }
+    const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
+    if (moduleIndex >= rdramModules_.size()) return true; // No physical module at this slot.
+    return writeModule(rdramModules_[moduleIndex]);
 }
 
 bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
