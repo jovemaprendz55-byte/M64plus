@@ -16,6 +16,33 @@ using m64plus::n64::Bus;
 using m64plus::n64::N64Machine;
 
 namespace {
+void testCicDetectionUsesCanonicalBigEndianIpl3Words() {
+    std::vector<std::uint8_t> rom(0x1000U, 0U);
+    // CIC-X101 known IPL3 checksum 0x000000D0027FDF31,
+    // represented as two big-endian 32-bit words.
+    rom[0x40U] = 0xD0U;
+    rom[0x41U] = 0x02U;
+    rom[0x42U] = 0x7FU;
+    rom[0x43U] = 0xDFU;
+    rom[0x44U] = 0x00U;
+    rom[0x45U] = 0x00U;
+    rom[0x46U] = 0x00U;
+    rom[0x47U] = 0x31U;
+
+    const auto cic = m64plus::n64::detectCicFromIpl3(rom.data(), rom.size());
+    require(cic.recognized &&
+                cic.type == m64plus::n64::CicType::X101 &&
+                cic.seed == 0x3FU,
+            "CIC detector sums canonical big-endian IPL3 words");
+}
+
+void testCicDetectionRejectsIncompleteIpl3() {
+    std::array<std::uint8_t, 0xFFFU> rom{};
+    const auto cic = m64plus::n64::detectCicFromIpl3(rom.data(), rom.size());
+    require(!cic.recognized && cic.type == m64plus::n64::CicType::Unknown,
+            "CIC detector rejects incomplete IPL3 data");
+}
+
 void require(bool condition, const char* message) {
     if (!condition) {
         std::cerr << "FAIL: " << message << '\n';
@@ -8154,6 +8181,8 @@ void testCpuCop0TlbRoundTripsIndependentGlobalBits() {
 }
 
 int main() {
+    testCicDetectionUsesCanonicalBigEndianIpl3Words();
+    testCicDetectionRejectsIncompleteIpl3();
     testViScanlineCounterAndInterruptAcknowledge();
     testCp0EntryHiPreservesCompleteVpn2Field();
     testCp0ExtendedTlbRefillVectorsPreserveRegionAndFaultContext();
