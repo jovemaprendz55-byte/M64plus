@@ -269,6 +269,13 @@ bool Bus::readBytes(std::uint32_t address, std::uint8_t* output,
         return true;
     }
     if (selected == BusRegion::Rdram) {
+        const bool anyEnabled = std::any_of(rdramModules_.begin(), rdramModules_.end(),
+            [](const RdramModuleRegisters& chip) { return chip.present && chip.enabled; });
+        const bool riActive = riCurrentLoaded_ && riSelect_ == 0x14U;
+        if (anyEnabled && !riActive) {
+            std::fill(output, output + width, 0U);
+            return true;
+        }
         std::uint32_t mapped = address;
         std::size_t chipIndex = 0U;
         const bool identity = rdramMappingIsIdentity();
@@ -335,6 +342,10 @@ bool Bus::writeBytes(std::uint32_t address, const std::uint8_t* input,
     BusRegion selected = BusRegion::Unmapped;
     if (input == nullptr || !rangeFits(address, width, selected)) return false;
     if (selected == BusRegion::Rdram) {
+        const bool anyEnabled = std::any_of(rdramModules_.begin(), rdramModules_.end(),
+            [](const RdramModuleRegisters& chip) { return chip.present && chip.enabled; });
+        const bool riActive = riCurrentLoaded_ && riSelect_ == 0x14U;
+        if (anyEnabled && !riActive) return true;
         std::uint32_t mapped = address;
         std::size_t chipIndex = 0U;
         if (!rdramMappingIsIdentity() &&
