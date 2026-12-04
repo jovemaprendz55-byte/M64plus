@@ -16,6 +16,8 @@ using m64plus::n64::Bus;
 using m64plus::n64::N64Machine;
 
 namespace {
+void require(bool condition, const char* message);
+
 void testCicDetectionUsesCanonicalBigEndianIpl3Words() {
     std::vector<std::uint8_t> rom(0x1000U, 0U);
     // CIC-X101 known IPL3 checksum 0x000000D0027FDF31,
