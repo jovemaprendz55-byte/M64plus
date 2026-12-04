@@ -121,8 +121,8 @@ void testRdramRegisterWindowsAndMiReadGate() {
 
     // The second physical chip is addressed by DEVICE_ID 2 (select field 2).
     constexpr std::uint32_t secondChip = base + 0x800U;
-    require(bus.write32(secondChip + Bus::kRdramDeviceId, 0x08000000U),
-            "assign DEVICE_ID 2 to second physical chip");
+    require(bus.write32(base + Bus::kRdramDeviceId, 0x08000000U),
+            "assign DEVICE_ID 2 to next disabled physical chip");
     require(bus.write32(secondChip + Bus::kRdramMode, 1U << 25U),
             "enable second physical RDRAM chip");
     require(bus.read32(secondChip + Bus::kRdramDeviceType, value) &&
