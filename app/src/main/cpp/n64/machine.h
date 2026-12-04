@@ -25,6 +25,8 @@ public:
     void requestNmi() noexcept;
     // Start a cartridge through a documented CIC-6102/NTSC-style HLE boot profile.
     bool bootCartridgeHle() noexcept;
+    // Replace PIF/IPL1/IPL2 with HLE, then execute the cartridge's real IPL3 from SP DMEM.
+    bool bootCartridgeIpl3Hle() noexcept;
     bool stepCpu() noexcept;
     bool resumeTlbRefillHandler() noexcept;
     // Execute at most instructionBudget CPU steps; never runs without a bound.
