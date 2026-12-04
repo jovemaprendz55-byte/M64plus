@@ -394,7 +394,8 @@ bool Bus::writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept {
 }
 
 bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
-    if (!riCurrentLoaded_ || riSelect_ != 0x14U) { value = 0U; return true; }
+    if (!riCurrentLoaded_ || riSelect_ != 0x14U ||
+        ((address >> 19U) & 1U) != 0U) { value = 0U; return true; }
     const std::uint32_t select = (address >> 10U) & 0x1FFU;
     const std::uint32_t offset = address & 0x3FFU;
     if (offset >= 0x200U) { value = 0U; return true; }
