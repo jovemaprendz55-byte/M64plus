@@ -32,8 +32,9 @@ void testMiInitAndRdramModeCommands() {
     require(bus.write32(Bus::kMiMode, Bus::kMiSetRdram),
             "MI_SET_RDRAM selects RDRAM register access");
     require(bus.read32(Bus::kMiMode, value) &&
-            (value & Bus::kMiRdramMode) != 0U,
-            "MI_SET_RDRAM sets readable RDRAM mode");
+            (value & Bus::kMiRdramMode) != 0U &&
+            (value & Bus::kMiInitMode) != 0U,
+            "MI_SET_RDRAM sets RDRAM mode without dropping active init mode");
 
     require(bus.write32(Bus::kMiMode, Bus::kMiClearEbus),
             "MI_CLR_EBUS clears EBUS test mode");
