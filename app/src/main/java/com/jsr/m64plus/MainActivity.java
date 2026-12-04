@@ -203,9 +203,9 @@ public final class MainActivity extends Activity {
                     ? "M64plus: máquina não inicializada."
                     : nativeGetDiagnosticLog(nativeMachineHandle);
         }
-        String report = "M64plus Android diagnostic\\n" +
-                "ROM iniciada: " + cartridgeBooted + "\\n" +
-                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\\n" +
+        String report = "M64plus Android diagnostic\n" +
+                "ROM iniciada: " + cartridgeBooted + "\n" +
+                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n" +
                 (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic) + "\n\n" +
                 (nativeMachineHandle == 0L ? "" : nativeMachineBusDiagnostics(nativeMachineHandle));
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
