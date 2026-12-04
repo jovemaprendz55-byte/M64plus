@@ -894,9 +894,17 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " ra=0x" << instruction.ra;
     }
     report << "\n";
-    report << "\nTLB refill handler instructions (up to 16):";
     m64plus::n64::InstructionSnapshot refillInstruction{};
-    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount && i < 16U; ++i) {
+    std::size_t refillInstructionCount = 0;
+    while (refillInstructionCount < m64plus::n64::MipsCpu::kRefillTraceCount &&
+           cpu.readRefillInstruction(refillInstructionCount, refillInstruction)) {
+        ++refillInstructionCount;
+    }
+    const std::size_t firstRefillInstruction =
+            refillInstructionCount > 16U ? refillInstructionCount - 16U : 0U;
+    report << "\nTLB refill handler instructions (last 16 of "
+           << std::dec << refillInstructionCount << "):";
+    for (std::size_t i = firstRefillInstruction; i < refillInstructionCount; ++i) {
         if (!cpu.readRefillInstruction(i, refillInstruction)) break;
         report << "\n  PC=0x" << std::hex << refillInstruction.pc
                << " instr=0x" << refillInstruction.instruction
@@ -912,9 +920,17 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " sp=0x" << refillInstruction.sp
                << " ra=0x" << refillInstruction.ra;
     }
-    report << "\nTLB refill memory reads (up to 24):";
     m64plus::n64::MemoryReadSnapshot refillRead{};
-    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryReadHistoryCount && i < 24U; ++i) {
+    std::size_t refillReadCount = 0;
+    while (refillReadCount < m64plus::n64::MipsCpu::kMemoryReadHistoryCount &&
+           cpu.readMemoryRead(refillReadCount, refillRead)) {
+        ++refillReadCount;
+    }
+    const std::size_t firstRefillRead =
+            refillReadCount > 24U ? refillReadCount - 24U : 0U;
+    report << "\nTLB refill memory reads (last 24 of "
+           << std::dec << refillReadCount << "):";
+    for (std::size_t i = firstRefillRead; i < refillReadCount; ++i) {
         if (!cpu.readMemoryRead(i, refillRead)) break;
         report << "\n  PC=0x" << std::hex << refillRead.pc
                << " instr=0x" << refillRead.instruction
