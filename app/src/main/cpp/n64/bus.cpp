@@ -931,7 +931,7 @@ bool Bus::performSiDma(bool pifToRdram) noexcept {
     if (pifToRdram) {
         transfer = pifRam_;
         for (std::size_t i = 0; i < transfer.size(); ++i) {
-            if (!rdram_.write8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
+            if (!write8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
                 siStatus_ &= ~kSiStatusDmaBusy;
                 siStatus_ |= kSiStatusDmaError;
                 return false;
@@ -939,7 +939,7 @@ bool Bus::performSiDma(bool pifToRdram) noexcept {
         }
     } else {
         for (std::size_t i = 0; i < transfer.size(); ++i) {
-            if (!rdram_.read8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
+            if (!read8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
                 siStatus_ &= ~kSiStatusDmaBusy;
                 siStatus_ |= kSiStatusDmaError;
                 return false;
