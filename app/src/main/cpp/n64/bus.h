@@ -23,6 +23,7 @@ enum class BusRegion : std::uint8_t {
     RiRegisters,
     RdramRegisters,
     ViRegisters,
+    AiRegisters,
     SpRegisters,
     DpRegisters,
     PiRegisters,
@@ -100,6 +101,15 @@ public:
     static constexpr std::uint32_t kViVBurst = kViBase + 0x2CU;
     static constexpr std::uint32_t kViXScale = kViBase + 0x30U;
     static constexpr std::uint32_t kViYScale = kViBase + 0x34U;
+    static constexpr std::uint32_t kAiBase = 0x04500000U;
+    static constexpr std::uint32_t kAiDramAddr = kAiBase + 0x00U;
+    static constexpr std::uint32_t kAiLength = kAiBase + 0x04U;
+    static constexpr std::uint32_t kAiControl = kAiBase + 0x08U;
+    static constexpr std::uint32_t kAiStatus = kAiBase + 0x0CU;
+    static constexpr std::uint32_t kAiDacRate = kAiBase + 0x10U;
+    static constexpr std::uint32_t kAiBitRate = kAiBase + 0x14U;
+    static constexpr std::uint32_t kAiStatusDmaBusy = 1U << 0U;
+    static constexpr std::uint32_t kAiStatusFifoFull = 1U << 1U;
     static constexpr std::uint32_t kSpRegBase = 0x04040000U;
     static constexpr std::uint32_t kSpPc = 0x04080000U;
     static constexpr std::uint32_t kDpRegBase = 0x04100000U;
@@ -243,6 +253,8 @@ private:
     bool writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
+    bool readAiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readSpRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeSpRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -298,6 +310,8 @@ private:
     std::uint32_t miInterrupt_ = 0;
     std::uint32_t miInterruptMask_ = 0;
     std::array<std::uint32_t, 14> viRegisters_{};
+    std::array<std::uint32_t, 6> aiRegisters_{};
+    std::uint32_t aiStatus_ = 0;
     std::uint64_t viClockRemainder_ = 0;
     std::uint64_t viLineClock_ = 0;
     std::uint32_t spMemAddr_ = 0;
