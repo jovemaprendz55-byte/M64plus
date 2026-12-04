@@ -46,6 +46,16 @@ public:
     static constexpr std::uint32_t kMiInterrupt = kMiBase + 0x08U;
     static constexpr std::uint32_t kMiInterruptMask = kMiBase + 0x0CU;
     static constexpr std::uint32_t kMiVersionValue = 0x02020102U;
+    static constexpr std::uint32_t kMiInitLengthMask = 0x007FU;
+    static constexpr std::uint32_t kMiInitMode = 0x0080U;
+    static constexpr std::uint32_t kMiSetInit = 0x0100U;
+    static constexpr std::uint32_t kMiClearEbus = 0x0200U;
+    static constexpr std::uint32_t kMiSetEbus = 0x0400U;
+    static constexpr std::uint32_t kMiClearDpInterrupt = 0x0800U;
+    static constexpr std::uint32_t kMiClearRdram = 0x1000U;
+    static constexpr std::uint32_t kMiSetRdram = 0x2000U;
+    static constexpr std::uint32_t kMiEbusMode = 0x0100U;
+    static constexpr std::uint32_t kMiRdramMode = 0x0200U;
     static constexpr std::uint32_t kViBase = 0x04400000U;
     static constexpr std::uint32_t kViStatus = kViBase + 0x00U;
     static constexpr std::uint32_t kViOrigin = kViBase + 0x04U;
