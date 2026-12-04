@@ -489,7 +489,13 @@ void MipsCpu::recordMemoryRead(std::uint64_t pc, std::uint32_t instruction,
                                std::uint32_t virtualAddress, std::uint32_t physicalAddress,
                                unsigned baseRegister, std::uint64_t baseValue,
                                unsigned targetRegister, std::uint64_t loadedValue) noexcept {
-    if (!capturingTlbRefillHandler_) return;
+    // Keep a focused trace of successful CPU reads from SI registers and PIF RAM.
+    // Physical SI window: 0x04800000-0x0480001F; PIF RAM: 0x1FC007C0-0x1FC007FF.
+    const bool isSiRead = physicalAddress >= 0x04800000U &&
+            physicalAddress < 0x04800020U;
+    const bool isPifRead = physicalAddress >= 0x1FC007C0U &&
+            physicalAddress < 0x1FC00800U;
+    if (!isSiRead && !isPifRead) return;
     auto& item = memoryReadHistory_[memoryReadHistoryNext_];
     item.pc = pc;
     item.instruction = instruction;
@@ -2431,7 +2437,18 @@ bool MipsCpu::stepMemory(Memory& memory) {
             stored = memory.write64(aligned, merged);
         }
         else stored = memory.write64(address, b);
-        if (opcode != 0x38 && opcode != 0x3C && !stored) return takeException(ExceptionCode::BusData, effective);
+        const bool touchesSiPif =
+                (storeAddress >= 0x04800000U && storeAddress < 0x04800020U) ||
+                (storeAddress < 0x1FC00800U &&
+                 static_cast<std::uint64_t>(storeAddress) + storeWidth > 0x1FC007C0U);
+        if (opcode != 0x38 && opcode != 0x3C && !stored) {
+            // Preserve failed SI/PIF writes too: they are the key evidence when
+            // an unimplemented device register raises a BusData exception.
+            if (touchesSiPif)
+                recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
+                                  storeAddress, 0U, rs, rt, a, b);
+            return takeException(ExceptionCode::BusData, effective);
+        }
         if (stored) {
             const std::uint64_t writeEnd = static_cast<std::uint64_t>(storeAddress) + storeWidth;
             // Keep the existing suspect-PTE trace and also capture CPU stores
@@ -2465,7 +2482,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (storeAddress <= Bus::kPiStatus &&
                      writeEnd > Bus::kPiStatus);
             if (writesSuspectPte || writesRefillPte || writesTargetPte ||
-                writesSpRegister || writesInterruptAcknowledge) {
+                writesSpRegister || writesInterruptAcknowledge || touchesSiPif) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
