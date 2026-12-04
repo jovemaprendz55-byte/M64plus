@@ -481,10 +481,21 @@ bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value,
             chip.delay = data & 0x38381838U;
             chip.writeDelay = static_cast<std::uint8_t>((chip.delay >> 3U) & 7U);
             break;
-        case 3U:
+        case 3U: {
             chip.mode = data;
             chip.enabled = (data & (1U << 25U)) != 0U;
+            if ((data & (1U << 31U)) != 0U) {
+                std::uint32_t cci = 0U;
+                cci |= ((data >> 6U) & 1U) << 0U;
+                cci |= ((data >> 14U) & 1U) << 1U;
+                cci |= ((data >> 22U) & 1U) << 2U;
+                cci |= ((data >> 7U) & 1U) << 3U;
+                cci |= ((data >> 15U) & 1U) << 4U;
+                cci |= ((data >> 23U) & 1U) << 5U;
+                chip.ccInternal = static_cast<std::uint8_t>(cci ^ 0x3FU);
+            }
             break;
+        }
         case 4U: chip.refInterval = data; break;
         case 5U: chip.refRow = data; break;
         case 6U: chip.rasInterval = data; break;
