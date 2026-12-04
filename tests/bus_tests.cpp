@@ -124,6 +124,33 @@ void testRdramRegisterWindowsAndMiReadGate() {
             value == Bus::kRdramManufacturerNec,
             "enabled chip reports NEC manufacturer ID");
 
+    // Ares models auto-current as a latched CC value, not as a fixed power-on
+    // constant. IPL3 reads this value back while converting manual CC to auto.
+    constexpr std::uint32_t autoMode =
+        (1U << 31U) | (1U << 25U) | (1U << 6U) |
+        (1U << 15U) | (1U << 22U);
+    require(bus.write32(base + Bus::kRdramMode, autoMode),
+            "program automatic RDRAM current-control value");
+    std::uint32_t expectedCci = 0U;
+    expectedCci |= ((autoMode >> 6U) & 1U) << 0U;
+    expectedCci |= ((autoMode >> 14U) & 1U) << 1U;
+    expectedCci |= ((autoMode >> 22U) & 1U) << 2U;
+    expectedCci |= ((autoMode >> 7U) & 1U) << 3U;
+    expectedCci |= ((autoMode >> 15U) & 1U) << 4U;
+    expectedCci |= ((autoMode >> 23U) & 1U) << 5U;
+    expectedCci ^= 0x3FU;
+    std::uint32_t encodedCci = 0U;
+    encodedCci |= ((expectedCci >> 0U) & 1U) << 6U;
+    encodedCci |= ((expectedCci >> 1U) & 1U) << 14U;
+    encodedCci |= ((expectedCci >> 2U) & 1U) << 22U;
+    encodedCci |= ((expectedCci >> 3U) & 1U) << 7U;
+    encodedCci |= ((expectedCci >> 4U) & 1U) << 15U;
+    encodedCci |= ((expectedCci >> 5U) & 1U) << 23U;
+    const std::uint32_t expectedMode =
+        ((autoMode & ~0x00C0C0C0U) | encodedCci) ^ 0xC0C0C0C0U;
+    require(bus.read32(base + Bus::kRdramMode, value) && value == expectedMode,
+            "automatic RDRAM current-control value reads back its programmed CC");
+
     // The next IPL3 iteration still selects 0x20, so it reaches the next
     // disabled chip; that chip is moved to ID 2 and enabled at window +0x800.
     constexpr std::uint32_t secondChip = base + 0x800U;
