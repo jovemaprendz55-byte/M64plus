@@ -86,3 +86,12 @@ target_include_directories(m64plus_mips_fpu_tests PRIVATE app/src/main/cpp)
 target_compile_features(m64plus_mips_fpu_tests PRIVATE cxx_std_17)
 target_compile_options(m64plus_mips_fpu_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME m64plus_mips_fpu_tests COMMAND m64plus_mips_fpu_tests)
+
+add_executable(m64plus_cp0_tests
+    tests/cp0_tests.cpp
+    app/src/main/cpp/n64/cp0.cpp
+)
+target_include_directories(m64plus_cp0_tests PRIVATE app/src/main/cpp)
+target_compile_features(m64plus_cp0_tests PRIVATE cxx_std_17)
+target_compile_options(m64plus_cp0_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME m64plus_cp0_tests COMMAND m64plus_cp0_tests)
