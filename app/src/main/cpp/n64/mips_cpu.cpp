@@ -2419,6 +2419,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
             constexpr std::uint32_t kSuspectPteEnd = 0x0005E188U;
             constexpr std::uint32_t kRefillPteStart = 0x0005DBF0U;
             constexpr std::uint32_t kRefillPteEnd = 0x0005DBF8U;
+            // The 0x7F0BC000 refill reads its leaf PTE from physical 0x5E1D0.
+            // Watch that exact word because the log showed it changing from
+            // invalid (0x1) to valid (0xDB9F) between refill attempts.
+            constexpr std::uint32_t kTargetPteStart = 0x0005E1D0U;
+            constexpr std::uint32_t kTargetPteEnd = 0x0005E1D8U;
             const bool writesSuspectPte = storeAddress < kSuspectPteEnd &&
                     writeEnd > kSuspectPteStart;
             // Capture the exact page-table words used by the cartridge's
@@ -2426,6 +2431,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
             // pair and could miss the value that became EntryLo0/EntryLo1.
             const bool writesRefillPte = storeAddress < kRefillPteEnd &&
                     writeEnd > kRefillPteStart;
+            const bool writesTargetPte = storeAddress < kTargetPteEnd &&
+                    writeEnd > kTargetPteStart;
             const bool writesSpRegister =
                     (storeAddress >= Bus::kSpMemAddr &&
                      storeAddress <= Bus::kSpDmaBusy) ||
@@ -2435,7 +2442,8 @@ bool MipsCpu::stepMemory(Memory& memory) {
                      writeEnd > Bus::kViCurrent) ||
                     (storeAddress <= Bus::kPiStatus &&
                      writeEnd > Bus::kPiStatus);
-            if (writesSuspectPte || writesRefillPte || writesSpRegister || writesInterruptAcknowledge) {
+            if (writesSuspectPte || writesRefillPte || writesTargetPte ||
+                writesSpRegister || writesInterruptAcknowledge) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
                 if (memory.read32(observedAddress, observed))
