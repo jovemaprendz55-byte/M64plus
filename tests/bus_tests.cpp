@@ -103,9 +103,11 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.read32(base + Bus::kRdramDeviceManufacturer, value) &&
             value == Bus::kRdramManufacturerNec,
             "module zero reports the configured NEC manufacturer ID");
+    require(bus.read32(base + 0x400U + Bus::kRdramDeviceType, value) && value == 0U,
+            "RCP 2.0 reserved half-window does not alias a RDRAM module");
     require(bus.read32(base + Bus::kRdramDeviceType + Bus::kRdramModuleStride, value) &&
             value == Bus::kRdramDeviceType2MiB,
-            "module one has an independent 0x400-byte register window");
+            "module one follows the RCP 2.0 0x800-byte scan stride");
     require(bus.write32(base + Bus::kRdramMode, 0x81200040U),
             "write module zero RDRAM mode");
     require(bus.read32(base + Bus::kRdramMode, value) && value == 0x81200040U,
