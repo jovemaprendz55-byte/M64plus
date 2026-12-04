@@ -374,8 +374,7 @@ bool Bus::readRiRegister(std::uint32_t address, std::uint32_t& value) const noex
     case kRiRefresh: value = riRefresh_; return true;
     case kRiLatency: value = riLatency_; return true;
     case kRiReadError: value = riReadError_; return true;
-    case kRiWriteError: value = 0U; return true;
-    case kRiBase + 0x1CU: value = riBankStatus_; return true;
+    case kRiWriteError: value = riBankStatus_; return true;
     default: return false;
     }
 }
@@ -388,9 +387,8 @@ bool Bus::writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     case kRiSelect: riSelect_ = value; return true;
     case kRiRefresh: riRefresh_ = value; return true;
     case kRiLatency: riLatency_ = value; return true;
-    case kRiWriteError: riReadError_ = 0U; return true;
-    case kRiReadError: return true;
-    case kRiBase + 0x1CU: riBankStatus_ = 0x00FFU; return true;
+    case kRiWriteError: riBankStatus_ = 0x00FFU; return true;
+    case kRiReadError: riReadError_ = 0U; return true;
     default: return false;
     }
 }
