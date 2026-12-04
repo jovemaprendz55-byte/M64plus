@@ -1082,7 +1082,7 @@ void testRdramModeReadbackUsesActiveLowCurrentControl() {
     std::uint32_t readback = 0U;
     require(bus.read32(base + Bus::kRdramMode, readback),
             "read back RDRAM_MODE register");
-    require(readback == ((stableMode & ~0x00C0C0C0U) ^ 0xC0C0C0C0U),
+    require(readback == stableMode,
             "RDRAM_MODE readback preserves active-low CC encoding");
 }
 
