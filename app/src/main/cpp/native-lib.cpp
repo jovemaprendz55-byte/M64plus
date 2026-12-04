@@ -847,6 +847,12 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << " ASID=0x" << std::hex << static_cast<unsigned>(cpu.firstFaultTlbAsid())
                << " result=" << std::dec << static_cast<unsigned>(cpu.firstFaultTlbResult())
                << " (0=Success,1=Miss,2=Invalid,3=Modified)";
+        report << "\nFirst-fault CP0: EntryHi=0x" << std::hex << cpu.firstFaultEntryHi()
+               << " Context=0x" << cpu.firstFaultContext()
+               << " XContext=0x" << cpu.firstFaultXContext()
+               << " PageMask=0x" << cpu.firstFaultPageMask()
+               << " EntryLo0=0x" << cpu.firstFaultEntryLo0()
+               << " EntryLo1=0x" << cpu.firstFaultEntryLo1() << std::dec;
         report << "\nCPU registers at first fault:";
         for (unsigned i = 0; i < 32U; ++i)
             report << " r" << std::dec << i << "=0x" << std::hex << cpu.firstFaultRegister(i);
