@@ -21,6 +21,7 @@ enum class BusRegion : std::uint8_t {
     SpImem,
     MiRegisters,
     RiRegisters,
+    RdramRegisters,
     ViRegisters,
     SpRegisters,
     DpRegisters,
@@ -41,6 +42,23 @@ public:
     static constexpr std::uint32_t kSpDmemBase = 0x04000000U;
     static constexpr std::uint32_t kSpImemBase = 0x04001000U;
     static constexpr std::size_t kSpMemorySize = 4096U;
+    static constexpr std::uint32_t kRdramRegisterBase = 0x03F00000U;
+    static constexpr std::uint32_t kRdramRegisterSize = 0x00100000U;
+    static constexpr std::uint32_t kRdramGlobalConfig = 0x00080000U;
+    static constexpr std::uint32_t kRdramModuleStride = 0x00000400U;
+    static constexpr std::uint32_t kRdramDeviceType = 0x00U;
+    static constexpr std::uint32_t kRdramDeviceId = 0x04U;
+    static constexpr std::uint32_t kRdramDelay = 0x08U;
+    static constexpr std::uint32_t kRdramMode = 0x0CU;
+    static constexpr std::uint32_t kRdramRefInterval = 0x10U;
+    static constexpr std::uint32_t kRdramRefRow = 0x14U;
+    static constexpr std::uint32_t kRdramRasInterval = 0x18U;
+    static constexpr std::uint32_t kRdramMinInterval = 0x1CU;
+    static constexpr std::uint32_t kRdramAddressSelect = 0x20U;
+    static constexpr std::uint32_t kRdramDeviceManufacturer = 0x24U;
+    static constexpr std::size_t kRdramModuleCount = 4U;
+    static constexpr std::uint32_t kRdramDeviceType2MiB = 0xB0190000U;
+    static constexpr std::uint32_t kRdramManufacturerNec = 0x00000500U;
     static constexpr std::uint32_t kRiBase = 0x04700000U;
     static constexpr std::uint32_t kRiMode = kRiBase + 0x00U;
     static constexpr std::uint32_t kRiConfig = kRiBase + 0x04U;
@@ -215,6 +233,8 @@ private:
     bool readByte(std::uint32_t address, std::uint8_t& value) const noexcept;
     bool readMiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool readRiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool readRdramRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
+    bool writeRdramRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool writeRiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -233,7 +253,19 @@ private:
     bool performSpDma(std::uint32_t lengthRegister, bool dramToSp) noexcept;
     bool writeByte(std::uint32_t address, std::uint8_t value) noexcept;
 
+    struct RdramModuleRegisters {
+        std::uint32_t deviceId = 0;
+        std::uint32_t delay = 0;
+        std::uint32_t mode = 0;
+        std::uint32_t refInterval = 0;
+        std::uint32_t refRow = 0;
+        std::uint32_t rasInterval = 0;
+        std::uint32_t minInterval = 0;
+        std::uint32_t addressSelect = 0;
+    };
     Rdram rdram_{};
+    std::array<RdramModuleRegisters, kRdramModuleCount> rdramModules_{};
+    std::array<std::uint32_t, 10> rdramGlobalRegisters_{};
     std::vector<std::uint8_t> cartridge_{};
     std::array<std::uint8_t, kSpMemorySize> spDmem_{};
     std::array<std::uint8_t, kSpMemorySize> spImem_{};
