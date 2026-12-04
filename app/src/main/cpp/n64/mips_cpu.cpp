@@ -257,6 +257,12 @@ void MipsCpu::reset(std::uint64_t pc) {
     firstFaultCause_ = 0;
     firstFaultEpc_ = 0;
     firstFaultBadVAddr_ = 0;
+    firstFaultEntryHi_ = 0;
+    firstFaultContext_ = 0;
+    firstFaultXContext_ = 0;
+    firstFaultPageMask_ = 0;
+    firstFaultEntryLo0_ = 0;
+    firstFaultEntryLo1_ = 0;
     firstFaultTlbChecked_ = false;
     firstFaultTlbProbeIndex_ = -2;
     firstFaultTlbAsid_ = 0;
@@ -294,6 +300,12 @@ std::uint8_t MipsCpu::firstFaultCode() const noexcept { return firstFaultCode_; 
 std::uint64_t MipsCpu::firstFaultCause() const noexcept { return firstFaultCause_; }
 std::uint64_t MipsCpu::firstFaultEpc() const noexcept { return firstFaultEpc_; }
 std::uint64_t MipsCpu::firstFaultBadVAddr() const noexcept { return firstFaultBadVAddr_; }
+std::uint64_t MipsCpu::firstFaultEntryHi() const noexcept { return firstFaultEntryHi_; }
+std::uint64_t MipsCpu::firstFaultContext() const noexcept { return firstFaultContext_; }
+std::uint64_t MipsCpu::firstFaultXContext() const noexcept { return firstFaultXContext_; }
+std::uint64_t MipsCpu::firstFaultPageMask() const noexcept { return firstFaultPageMask_; }
+std::uint64_t MipsCpu::firstFaultEntryLo0() const noexcept { return firstFaultEntryLo0_; }
+std::uint64_t MipsCpu::firstFaultEntryLo1() const noexcept { return firstFaultEntryLo1_; }
 bool MipsCpu::firstFaultTlbChecked() const noexcept { return firstFaultTlbChecked_; }
 int MipsCpu::firstFaultTlbProbeIndex() const noexcept { return firstFaultTlbProbeIndex_; }
 std::uint8_t MipsCpu::firstFaultTlbAsid() const noexcept { return firstFaultTlbAsid_; }
@@ -654,6 +666,12 @@ bool MipsCpu::stepMemory(Memory& memory) {
             firstFaultCause_ = lastExceptionCause_;
             firstFaultEpc_ = lastExceptionEpc_;
             firstFaultBadVAddr_ = lastExceptionBadVAddr_;
+            firstFaultEntryHi_ = cp0_.read(Cp0::kEntryHi);
+            firstFaultContext_ = cp0_.read(Cp0::kContext);
+            firstFaultXContext_ = cp0_.read(Cp0::kXContext);
+            firstFaultPageMask_ = cp0_.read(Cp0::kPageMask);
+            firstFaultEntryLo0_ = cp0_.read(Cp0::kEntryLo0);
+            firstFaultEntryLo1_ = cp0_.read(Cp0::kEntryLo1);
             firstFaultTlbChecked_ = faultTlbChecked;
             firstFaultTlbProbeIndex_ = faultTlbProbeIndex;
             firstFaultTlbAsid_ = faultTlbAsid;
