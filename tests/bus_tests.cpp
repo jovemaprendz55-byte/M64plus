@@ -176,6 +176,46 @@ void testRdramRegisterWindowsAndMiReadGate() {
     require(bus.read32(base + Bus::kRdramDeviceType, value) && value == 0U,
             "RDRAM chips return disabled after reset");
 }
+void testRdramCurrentControlAffectsMemoryReadback() {
+    Bus bus;
+    constexpr std::uint32_t base = Bus::kRdramRegisterBase;
+    constexpr std::uint32_t firstResponder = base + 0x8000U;
+    require(bus.write32(Bus::kRiCurrentLoad, 0U), "latch RI current control for CC test");
+    require(bus.write32(Bus::kRiSelect, 0x14U), "activate RI for CC test");
+    require(bus.write32(Bus::kMiMode, Bus::kMiSetInit | 15U),
+            "arm repeated delay write for CC test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDelay, 0x00080000U),
+            "initialize RDRAM write delay for CC test");
+    require(bus.write32(base + Bus::kRdramGlobalConfig + Bus::kRdramDeviceId, 0x80000000U),
+            "broadcast initial RDRAM device ID for CC test");
+    require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
+            "assign physical chip zero for CC test");
+
+    const auto modeForCci = [](std::uint32_t cci) {
+        const std::uint32_t encoded = cci ^ 0x3FU;
+        std::uint32_t mode = 1U << 25U;
+        mode |= ((encoded >> 0U) & 1U) << 6U;
+        mode |= ((encoded >> 1U) & 1U) << 14U;
+        mode |= ((encoded >> 2U) & 1U) << 22U;
+        mode |= ((encoded >> 3U) & 1U) << 7U;
+        mode |= ((encoded >> 4U) & 1U) << 15U;
+        mode |= ((encoded >> 5U) & 1U) << 23U;
+        return mode;
+    };
+
+    require(bus.write32(base + Bus::kRdramMode, modeForCci(0U)),
+            "enable chip with deliberately insufficient manual CC");
+    require(bus.write32(0U, 0xFFFFFFFFU), "write calibration pattern at CC zero");
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.read32(0U, value) && value == 0U,
+            "CC below the low threshold loses all read data during calibration");
+
+    require(bus.write32(base + Bus::kRdramMode, modeForCci(14U)),
+            "raise manual CC to the stable threshold");
+    require(bus.read32(0U, value) && value == 0xFFFFFFFFU,
+            "CC at the stable threshold preserves all written bits");
+}
+
 void testMiVersionRegisterReportsRcpRevision() {
     Bus bus;
     std::uint32_t value = 0U;
@@ -974,6 +1014,7 @@ int main() {
     testMiInitAndRdramModeCommands();
     testRiRegisterWindowAndCurrentControlLatch();
     testRdramRegisterWindowsAndMiReadGate();
+    testRdramCurrentControlAffectsMemoryReadback();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
