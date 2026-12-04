@@ -51,6 +51,42 @@ void testMiInitAndRdramModeCommands() {
             "MI_CLR_INIT clears init state");
 }
 
+void testRiRegisterWindowAndCurrentControlLatch() {
+    Bus bus;
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.region(Bus::kRiMode) == m64plus::n64::BusRegion::RiRegisters,
+            "RI registers have a dedicated bus region");
+    require(bus.read32(Bus::kRiSelect, value) && value == 0U,
+            "RI_SELECT starts at zero so IPL3 does not take the NMI path");
+    require(bus.write32(Bus::kRiConfig, 0x40U) &&
+            bus.read32(Bus::kRiConfig, value) && value == 0x40U,
+            "RI_CONFIG stores the automatic current-control setting");
+    require(bus.write32(Bus::kRiCurrentLoad, 0U) &&
+            bus.read32(Bus::kRiCurrentLoad, value) && value == 0U,
+            "RI_CURRENT_LOAD accepts a write-triggered latch operation");
+    require(bus.write32(Bus::kRiSelect, 0x14U) &&
+            bus.read32(Bus::kRiSelect, value) && value == 0x14U,
+            "RI_SELECT stores receive and transmit selection");
+    require(bus.write32(Bus::kRiMode, 0x0EU) &&
+            bus.read32(Bus::kRiMode, value) && value == 0x0EU,
+            "RI_MODE stores standby and stop-active flags");
+    require(bus.write32(Bus::kRiRefresh, 0x45678U) &&
+            bus.read32(Bus::kRiRefresh, value) && value == 0x45678U,
+            "RI_REFRESH stores refresh configuration");
+    require(bus.write32(Bus::kRiLatency, 0xFU) &&
+            bus.read32(Bus::kRiLatency, value) && value == 0xFU,
+            "RI_LATENCY stores DMA latency");
+    require(bus.read32(Bus::kRiReadError, value) && value == 0U,
+            "RI read-error status starts clear");
+    require(bus.write32(Bus::kRiWriteError, 0xFFFFFFFFU),
+            "RI_WERROR accepts write-to-clear");
+    require(!bus.read32(Bus::kRiBase + 0x20U, value),
+            "undefined RI register offsets remain unmapped");
+    bus.reset();
+    require(bus.read32(Bus::kRiSelect, value) && value == 0U,
+            "RI reset clears selected device state");
+}
+
 void testMiVersionRegisterReportsRcpRevision() {
     Bus bus;
     std::uint32_t value = 0U;
@@ -847,6 +883,7 @@ void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
 
 int main() {
     testMiInitAndRdramModeCommands();
+    testRiRegisterWindowAndCurrentControlLatch();
     testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
     testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
