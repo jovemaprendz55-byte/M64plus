@@ -1061,6 +1061,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     if (spStoreCount == 0) out << "CPU SP store history: none captured";
     out << "\nCPU instructions captured at first idle-loop entry:";
     if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
+    m64plus::n64::InstructionSnapshot waitLoopEntry{};
     for (std::size_t i = 0; i < cpu.waitLoopInstructionCount(); ++i) {
         m64plus::n64::InstructionSnapshot instruction{};
         if (!cpu.readWaitLoopInstruction(i, instruction)) continue;
@@ -1070,6 +1071,24 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " t1=0x" << std::setw(16) << instruction.t1
             << " a0=0x" << std::setw(16) << instruction.a0
             << " ra=0x" << std::setw(16) << instruction.ra;
+        if (i + 1U == cpu.waitLoopInstructionCount()) waitLoopEntry = instruction;
+    }
+    if (cpu.waitLoopInstructionCount() != 0U) {
+        out << "\nCPU registers at wait-loop entry:"
+            << " v0=0x" << std::hex << std::setw(16) << waitLoopEntry.v0
+            << " v1=0x" << std::setw(16) << waitLoopEntry.v1
+            << " a0=0x" << std::setw(16) << waitLoopEntry.a0
+            << " a1=0x" << std::setw(16) << waitLoopEntry.a1
+            << " a2=0x" << std::setw(16) << waitLoopEntry.a2
+            << " a3=0x" << std::setw(16) << waitLoopEntry.a3
+            << " gp=0x" << std::setw(16) << waitLoopEntry.gp
+            << " sp=0x" << std::setw(16) << waitLoopEntry.sp
+            << " ra=0x" << std::setw(16) << waitLoopEntry.ra
+            << " s3=0x" << std::setw(16) << waitLoopEntry.s3
+            << " s4=0x" << std::setw(16) << waitLoopEntry.s4
+            << " s5=0x" << std::setw(16) << waitLoopEntry.s5
+            << " s6=0x" << std::setw(16) << waitLoopEntry.s6
+            << " s7=0x" << std::setw(16) << waitLoopEntry.s7;
     }
     std::size_t interruptAckStoreCount = 0;
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
