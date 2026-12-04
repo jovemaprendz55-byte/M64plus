@@ -1081,9 +1081,8 @@ void testRdramMemoryIsGatedByActiveRi() {
     require(bus.write32(firstResponder + Bus::kRdramDeviceId, 0U),
             "assign first physical RDRAM device ID");
 
-    constexpr std::uint32_t stableMode = (1U << 25U) | (1U << 6U) |
-        (1U << 14U) | (1U << 22U) | (1U << 7U) |
-        (1U << 15U) | (1U << 23U);
+    // CC is active-low in RDRAM_MODE: zeroes encode the maximum stable value.
+    constexpr std::uint32_t stableMode = (1U << 25U);
     require(bus.write32(base + Bus::kRdramMode, stableMode),
             "enable first physical chip with stable current control");
     require(bus.write32(0U, 0x13579BDFU),
