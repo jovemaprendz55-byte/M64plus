@@ -2,7 +2,7 @@ M64plus Android diagnostic
 ROM iniciada: true
 Status: M64PLUS • PIPELINE EM EXECUÇÃO
 MI interrupt=0x0 mask=0x3f pending=0x0 sources[SP,SI,AI,VI,PI,DP]=000000 enabled=111111 CP0_Status=0xff01 CP0_Cause=0x0
-CPU PC=0x70000720 instrucoes=12146622
+CPU PC=0x70000720 instrucoes=9453518
 CPU ERET snapshot: present=true instructionPC=0x70010a7c targetPC=0x7000071c Status=0xff01 Cause=0x0 EPC=0x7000071c EntryHi=0x7f0bc000 Index=0x80000000 ASID=0x0 TLBProbe=1 TLBResult=0 Physical=0x71c
 CPU exception: present=true code=0 tlbRefill=false halted=false
 CPU exception detail: PC=0x70018e54 instruction=0x0 fetchAddress=0x70018e54 Cause=0x400 EPC=0x70018e54 Status=0xff03 BadVAddr=0x7f0bcc28
@@ -142,36 +142,33 @@ TLB refill handler instructions (up to 16):
   PC=0xffffffff80000048 instr=0x42000018 t0=0x2eece6 t1=0x2eece600 v0=0xffffffff800608b0 a0=0x10 sp=0xffffffff803b3868 ra=0x70005d78
   PC=0xffffffff80000000 instr=0x40802800 t0=0x2c t1=0xffffffff803b5000 v0=0x0 a0=0xffffffff80060878 sp=0xffffffff803b3868 ra=0x70005d90
   PC=0xffffffff80000004 instr=0x0 t0=0x2c t1=0xffffffff803b5000 v0=0x0 a0=0xffffffff80060878 sp=0xffffffff803b3868 ra=0x70005d90
-CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0xc
+CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0x2
 
 CPU TLB atual (entradas ocupadas):
   index=0 VPN2=0xc00000ffc0000000 ASID=0x0 PageMask=0x0 PFN0=0x80000 PFN1=0x0 V0=1 V1=0 D0=1 D1=0 G=1
   index=1 VPN2=0x70000000 ASID=0x0 PageMask=0x7fe000 PFN0=0x0 PFN1=0x0 V0=1 V1=0 D0=1 D1=0 G=1
-  index=2 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
   index=3 VPN2=0x7f000000 ASID=0x0 PageMask=0x0 PFN0=0x340 PFN1=0x341 V0=1 V1=1 D0=1 D1=1 G=1
-  index=4 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=5 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=6 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=7 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=8 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=9 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=10 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=11 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=12 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=13 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=14 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
   index=15 VPN2=0x7f0d0000 ASID=0x0 PageMask=0x0 PFN0=0x39a PFN1=0x39b V0=1 V1=1 D0=1 D1=1 G=1
-  index=16 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
   index=17 VPN2=0x7f0ce000 ASID=0x0 PageMask=0x0 PFN0=0x37a PFN1=0x37b V0=1 V1=1 D0=1 D1=1 G=1
-  index=18 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=19 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=20 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=21 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=22 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=23 VPN2=0x7f0bc000 ASID=0x0 PageMask=0x0 PFN0=0x36e PFN1=0x36f V0=1 V1=1 D0=1 D1=1 G=1
-  index=24 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=25 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=26 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=27 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=28 VPN2=0xc00000ff80000000 ASID=0x0 PageMask=0x0 PFN0=0x0 PFN1=0x0 V0=0 V1=0 D0=0 D1=0 G=0
-  index=29 
+  index=23 VPN2=0x7f0bc000 ASID=0x0 PageMask=0x0 PFN0=0x36e PFN1=0x36f V0=1 V1=1 D0=1 D1=1 G=1ROM entrypoint=0x80000400 physical=0x400
+RSP halted=false faulted=false PC=0x0 instrucoes=0
+RSP instrucao em IMEM=0x0
+ROM bytes=12582912
+Framebuffer: hasColorImage=false format=
+
+SP write trace: STATUS count=0 lastCommand=0x00000000 | SP_PC count=0 | MEM_ADDR count=0 | READ_LENGTH count=0 | WRITE_LENGTH count=0
+CPU SP store history: none captured
+CPU VI/PI interrupt acknowledgement stores:
+  #1 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #2 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #3 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #4 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #5 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #6 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #7 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #8 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #9 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #10 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #11 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #12 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 sourceValue=0x0000000000000000
+  #13 device=VI_CURRENT PC=0x00000000700104d4 instr=0xac200010 vaddr=0xa4400010 paddr=0x04400010 readback=0x00000002 source
