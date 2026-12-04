@@ -731,9 +731,78 @@ void testCartridgeRomMappingAndValidation() {
             "unloading removes cartridge mapping");
 }
 
+void testSiDmaTransfersBothDirectionsAndRaisesInterrupt() {
+    Bus bus;
+    constexpr std::uint32_t dram = 0x600U;
+    for (std::uint32_t i = 0; i < Bus::kPifRamSize; ++i) {
+        require(bus.write8(Bus::kPifRamBase + i,
+                           static_cast<std::uint8_t>(0x80U + i)),
+                "seed PIF RAM");
+    }
+    require(bus.write32(Bus::kSiDramAddr, dram), "set SI DRAM address");
+    require(bus.write32(Bus::kSiPifAddrRd64b, 0U),
+            "start PIF-to-RDRAM 64-byte SI DMA");
+    for (std::uint32_t i = 0; i < Bus::kSiDmaSize; ++i) {
+        std::uint8_t value = 0U;
+        require(bus.rdram().read8(dram + i, value), "read SI DMA destination");
+        require(value == static_cast<std::uint8_t>(0x80U + i),
+                "PIF-to-RDRAM DMA copies all 64 bytes");
+    }
+    std::uint32_t status = 0U;
+    require(bus.read32(Bus::kSiStatus, status) &&
+            (status & Bus::kSiStatusInterrupt) != 0U &&
+            (status & Bus::kSiStatusDmaBusy) == 0U,
+            "SI DMA completes and exposes interrupt without busy state");
+    require(bus.write32(Bus::kMiInterruptMask, 1U << 3U),
+            "enable SI MI interrupt");
+    require(bus.miInterruptPending(), "completed SI DMA asserts MI SI interrupt");
+
+    for (std::uint32_t i = 0; i < Bus::kSiDmaSize; ++i) {
+        require(bus.rdram().write8(dram + i,
+                                   static_cast<std::uint8_t>(0x20U + i)),
+                "seed RDRAM for reverse SI DMA");
+    }
+    require(bus.write32(Bus::kSiPifAddrWr64b, 0U),
+            "start RDRAM-to-PIF 64-byte SI DMA");
+    for (std::uint32_t i = 0; i < Bus::kSiDmaSize; ++i) {
+        std::uint8_t value = 0U;
+        require(bus.read8(Bus::kPifRamBase + i, value), "read PIF DMA destination");
+        require(value == static_cast<std::uint8_t>(0x20U + i),
+                "RDRAM-to-PIF DMA copies all 64 bytes");
+    }
+    require(bus.write32(Bus::kSiStatus, 0U), "acknowledge SI interrupt");
+    require(!bus.miInterruptPending(), "SI acknowledgement clears MI SI interrupt");
+    require(bus.read32(Bus::kSiStatus, status) &&
+            (status & (Bus::kSiStatusInterrupt | Bus::kSiStatusDmaError)) == 0U,
+            "SI acknowledgement clears interrupt and DMA error flags");
+}
+
+void testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses() {
+    Bus bus;
+    std::uint32_t status = 0U;
+    require(bus.write32(Bus::kSiDramAddr, 0x601U), "set unaligned SI DRAM address");
+    require(!bus.write32(Bus::kSiPifAddrWr64b, 0U),
+            "reject SI DMA with non-eight-byte-aligned RDRAM address");
+    require(bus.read32(Bus::kSiStatus, status) &&
+            (status & Bus::kSiStatusDmaError) != 0U,
+            "invalid SI DMA sets DMA error");
+    require(bus.write32(Bus::kSiStatus, 0U), "clear SI DMA error");
+
+    require(bus.write32(Bus::kSiDramAddr,
+                        static_cast<std::uint32_t>(m64plus::n64::Rdram::kSize - 32U)),
+            "set SI DRAM address that would cross RDRAM boundary");
+    require(!bus.write32(Bus::kSiPifAddrWr64b, 0U),
+            "reject SI DMA that exceeds RDRAM");
+    require(bus.read32(Bus::kSiStatus, status) &&
+            (status & Bus::kSiStatusDmaError) != 0U,
+            "out-of-range SI DMA sets DMA error");
+}
+
 } // namespace
 
 int main() {
+    testSiDmaTransfersBothDirectionsAndRaisesInterrupt();
+    testSiDmaRejectsUnalignedAndOutOfRangeDramAddresses();
     testMiModeAcknowledgesOnlyDpInterrupt();
     testMiInterruptRegisterReflectsSourcesAndIsReadOnly();
     testMiInterruptSourcesRemainIndependent();
