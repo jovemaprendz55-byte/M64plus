@@ -5866,6 +5866,12 @@ void testCartridgeHleBootInitializesRdramDmemAndCpuState() {
             "HLE initializes CPU CP0 status");
     require(machine.stepCpu() && machine.stepCpu(),
             "CPU executes instructions loaded by HLE boot");
+    m64plus::n64::InstructionSnapshot initialInstruction{};
+    require(machine.cpu().initialInstructionTraceCount() == 2U &&
+                machine.cpu().readInitialInstruction(0U, initialInstruction) &&
+                initialInstruction.pc == 0xFFFFFFFF80000400ULL &&
+                initialInstruction.instruction == program[0],
+            "initial CPU trace preserves the first HLE boot instruction");
     require(machine.cpu().reg(8U) == 0x1234U && machine.cpu().reg(9U) == 0x1235U,
             "HLE-booted CPU executes cartridge entry code");
 }
