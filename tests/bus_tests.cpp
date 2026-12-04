@@ -15,6 +15,41 @@ void require(bool condition, const char* message) {
 }
 
 
+void testAiRegisterWindowAndStatusAcknowledge() {
+    Bus bus;
+    std::uint32_t value = 0xFFFFFFFFU;
+    require(bus.region(Bus::kAiStatus) == m64plus::n64::BusRegion::AiRegisters,
+            "AI register window is mapped");
+    require(bus.read32(Bus::kAiStatus, value) && value == 0U,
+            "AI status resets to idle");
+    require(bus.write32(Bus::kAiDramAddr, 0x0012345FU),
+            "AI DRAM address accepts register write");
+    require(bus.read32(Bus::kAiDramAddr, value) && value == 0x00123458U,
+            "AI DRAM address is aligned to eight bytes");
+    require(bus.write32(Bus::kAiLength, 0x12345U),
+            "AI length register accepts write");
+    require(bus.read32(Bus::kAiLength, value) && value == 0x12340U,
+            "AI length is aligned and masked");
+    require(bus.write32(Bus::kAiControl, 3U) &&
+            bus.read32(Bus::kAiControl, value) && value == 1U,
+            "AI control exposes only the enable bit");
+    require(bus.write32(Bus::kAiDacRate, 0xFFFFFFFFU) &&
+            bus.read32(Bus::kAiDacRate, value) && value == 0x3FFFU,
+            "AI DAC rate is masked to fourteen bits");
+    require(bus.write32(Bus::kAiBitRate, 0xFFFFFFFFU) &&
+            bus.read32(Bus::kAiBitRate, value) && value == 0xFU,
+            "AI bit rate is masked to four bits");
+    require(bus.write32(Bus::kAiStatus, 0U) &&
+            bus.read32(Bus::kAiStatus, value) && value == 0U,
+            "AI status write acknowledges without a bus error");
+    require(bus.region(Bus::kAiBase + 0x18U) == m64plus::n64::BusRegion::Unmapped,
+            "AI mapping stops after the six defined registers");
+    bus.reset();
+    require(bus.read32(Bus::kAiDramAddr, value) && value == 0U &&
+            bus.read32(Bus::kAiStatus, value) && value == 0U,
+            "AI registers return to reset values");
+}
+
 void testMiInitAndRdramModeCommands() {
     Bus bus;
     std::uint32_t value = 0U;
@@ -1154,6 +1189,7 @@ void testSiDmaUsesRdramMappingAndCurrentControl() {
 } // namespace
 
 int main() {
+    testAiRegisterWindowAndStatusAcknowledge();
     testMiInitAndRdramModeCommands();
     testRiRegisterWindowAndCurrentControlLatch();
     testRdramRegisterWindowsAndMiReadGate();
