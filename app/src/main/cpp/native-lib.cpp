@@ -928,7 +928,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     }
     const std::size_t firstRefillRead =
             refillReadCount > 24U ? refillReadCount - 24U : 0U;
-    report << "\nTLB refill memory reads (last 24 of "
+    report << "\nCPU SI/PIF memory reads (last 24 of "
            << std::dec << refillReadCount << "):";
     for (std::size_t i = firstRefillRead; i < refillReadCount; ++i) {
         if (!cpu.readMemoryRead(i, refillRead)) break;
@@ -1212,6 +1212,34 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
     }
     if (piRegisterStoreCount == 0)
         out << "\nCPU PI DMA register write history: none captured";
+    std::size_t siPifStoreCount = 0;
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+        m64plus::n64::MemoryWriteSnapshot write{};
+        if (!cpu.readMemoryWrite(i, write)) break;
+        const bool siAddress = write.physicalAddress >= 0x04800000U &&
+                write.physicalAddress < 0x04800020U;
+        const bool pifAddress = write.physicalAddress >= 0x1FC007C0U &&
+                write.physicalAddress < 0x1FC00800U;
+        if (!siAddress && !pifAddress) continue;
+        if (siPifStoreCount == 0)
+            out << "\nCPU SI/PIF store history (including failed bus writes):";
+        ++siPifStoreCount;
+        const char* device = pifAddress ? "PIF_RAM" :
+                (write.physicalAddress == 0x04800000U ? "SI_DRAM_ADDR" :
+                 write.physicalAddress == 0x04800004U ? "SI_PIF_ADDR_RD64B" :
+                 write.physicalAddress == 0x04800010U ? "SI_PIF_ADDR_WR64B" :
+                 write.physicalAddress == 0x04800018U ? "SI_STATUS" : "SI_OTHER");
+        out << "\n  #" << std::dec << siPifStoreCount
+            << " " << device
+            << " PC=0x" << std::hex << std::setw(16) << write.pc
+            << " instr=0x" << std::setw(8) << write.instruction
+            << " vaddr=0x" << std::setw(8) << write.virtualAddress
+            << " paddr=0x" << std::setw(8) << write.physicalAddress
+            << " sourceValue=0x" << std::setw(16) << write.sourceValue
+            << " readback=0x" << std::setw(8) << write.observedWord;
+    }
+    if (siPifStoreCount == 0)
+        out << "\nCPU SI/PIF store history: none captured";
     std::vector<m64plus::n64::InstructionSnapshot> recentInstructions;
     recentInstructions.reserve(m64plus::n64::MipsCpu::kInstructionHistoryCount);
     for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kInstructionHistoryCount; ++i) {
