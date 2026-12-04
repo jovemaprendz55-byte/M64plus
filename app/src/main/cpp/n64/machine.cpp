@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <vector>
 
 namespace m64plus::n64 {
 
@@ -25,6 +26,21 @@ bool N64Machine::bootCartridgeHle() noexcept {
     if (payloadSize == 0U ||
         static_cast<std::uint64_t>(physicalEntry) + payloadSize > Rdram::kSize)
         return false;
+
+    // Read the canonical ROM header + IPL3 before booting. Bus normalizes
+    // .z64/.v64/.n64 inputs to big-endian bytes.
+    std::vector<std::uint8_t> bootRom;
+    try {
+        bootRom.resize(0x1000U);
+    } catch (...) {
+        return false;
+    }
+    for (std::size_t i = 0; i < bootRom.size(); ++i) {
+        if (!bus_.read8(Bus::kCartridgeBase + static_cast<std::uint32_t>(i),
+                        bootRom[i])) return false;
+    }
+    const CicInfo cicInfo = detectCicFromIpl3(bootRom.data(), bootRom.size());
+    const TvType tvType = detectTvType(bootRom[0x3EU]);
 
     // Reset hardware state while preserving the inserted cartridge.
     reset();
@@ -50,10 +66,11 @@ bool N64Machine::bootCartridgeHle() noexcept {
     const auto writeBootWord = [this](std::uint32_t address, std::uint32_t value) {
         return bus_.rdram().write32(address, value);
     };
-    if (!writeBootWord(0x300U, 1U) ||       // osTvType: NTSC
+    if (!writeBootWord(0x300U, static_cast<std::uint32_t>(tvType)) || // osTvType
         !writeBootWord(0x304U, 0U) ||       // osRomType: cartridge
         !writeBootWord(0x308U, 0xB0000000U) || // osRomBase
         !writeBootWord(0x30CU, 0U) ||       // osResetType: cold
+        !writeBootWord(0x310U, cicInfo.osCicId) || // detected CIC ID, zero if unknown
         !writeBootWord(0x314U, 0U) ||       // IPL2 version
         !writeBootWord(0x318U, static_cast<std::uint32_t>(Rdram::kSize)))
         return false;
@@ -66,9 +83,9 @@ bool N64Machine::bootCartridgeHle() noexcept {
     cpu_.setTlbEnabled(true);
     cpu_.setRegister(11U, 0xFFFFFFFFA4000040ULL); // t3: IPL3/DMEM handoff address
     cpu_.setRegister(19U, 0U);                    // s3: cartridge ROM type
-    cpu_.setRegister(20U, 1U);                    // s4: NTSC
+    cpu_.setRegister(20U, static_cast<std::uint64_t>(tvType)); // s4: detected TV type
     cpu_.setRegister(21U, 0U);                    // s5: cold reset
-    cpu_.setRegister(22U, 0x3FU);                 // s6: CIC-6102 seed
+    cpu_.setRegister(22U, cicInfo.seed);          // s6: detected CIC seed or 6102 fallback
     cpu_.setRegister(23U, 0U);                    // s7: IPL2 version
     cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL); // sp: boot stack in DMEM
     return cpu_.setCp0Register(Cp0::kStatus, kBootStatus);
