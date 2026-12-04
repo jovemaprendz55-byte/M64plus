@@ -5,11 +5,11 @@ namespace {
 constexpr std::size_t kIpl3Offset = 0x40U;
 constexpr std::size_t kIpl3Size = 0xFC0U;
 
-std::uint32_t readLittleEndianWord(const std::uint8_t* p) noexcept {
-    return static_cast<std::uint32_t>(p[0]) |
-           (static_cast<std::uint32_t>(p[1]) << 8U) |
-           (static_cast<std::uint32_t>(p[2]) << 16U) |
-           (static_cast<std::uint32_t>(p[3]) << 24U);
+std::uint32_t readBigEndianWord(const std::uint8_t* p) noexcept {
+    return (static_cast<std::uint32_t>(p[0]) << 24U) |
+           (static_cast<std::uint32_t>(p[1]) << 16U) |
+           (static_cast<std::uint32_t>(p[2]) << 8U) |
+           static_cast<std::uint32_t>(p[3]);
 }
 } // namespace
 
@@ -20,7 +20,7 @@ CicInfo detectCicFromIpl3(const std::uint8_t* rom, std::size_t size) noexcept {
     std::uint64_t sum = 0U;
     for (std::size_t offset = kIpl3Offset; offset < kIpl3Offset + kIpl3Size;
          offset += 4U) {
-        sum += readLittleEndianWord(rom + offset);
+        sum += readBigEndianWord(rom + offset);
     }
 
     switch (sum) {
