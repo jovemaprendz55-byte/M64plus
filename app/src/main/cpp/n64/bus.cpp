@@ -662,24 +662,40 @@ bool Bus::writePiRegister(std::uint32_t address, std::uint32_t value) noexcept {
 
 bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
     const std::uint64_t length = static_cast<std::uint64_t>(lengthRegister) + 1U;
-    // PI DMA uses an 8-byte-aligned RDRAM address, a 2-byte-aligned
-    // cartridge address, and an even transfer length.
-    if ((piDramAddr_ & 7U) != 0U || (piCartAddr_ & 1U) != 0U ||
-        (length & 1U) != 0U || piCartAddr_ < kCartridgeBase ||
-        piDramAddr_ >= Rdram::kSize ||
-        static_cast<std::uint64_t>(piDramAddr_) + length > Rdram::kSize)
-        return false;
+    ++piDmaAttemptCount_;
+    piDmaLastDramAddress_ = piDramAddr_;
+    piDmaLastCartAddress_ = piCartAddr_;
+    piDmaLastLength_ = length <= 0xFFFFFFFFULL
+        ? static_cast<std::uint32_t>(length) : 0xFFFFFFFFU;
+    piDmaLastBytesCopied_ = 0;
+    piDmaLastFailure_ = 0;
+    // Failure codes: 1=RDRAM alignment, 2=cart alignment, 3=odd length,
+    // 4=cart address below ROM, 5=RDRAM start out of range,
+    // 6=RDRAM end out of range, 7=ROM range, 8=RDRAM write failed.
+    if ((piDramAddr_ & 7U) != 0U) piDmaLastFailure_ = 1U;
+    else if ((piCartAddr_ & 1U) != 0U) piDmaLastFailure_ = 2U;
+    else if ((length & 1U) != 0U) piDmaLastFailure_ = 3U;
+    else if (piCartAddr_ < kCartridgeBase) piDmaLastFailure_ = 4U;
+    else if (piDramAddr_ >= Rdram::kSize) piDmaLastFailure_ = 5U;
+    else if (static_cast<std::uint64_t>(piDramAddr_) + length > Rdram::kSize)
+        piDmaLastFailure_ = 6U;
+    if (piDmaLastFailure_ != 0U) return false;
     const std::uint64_t cartridgeOffset =
         static_cast<std::uint64_t>(piCartAddr_) - kCartridgeBase;
-    if (cartridgeOffset + length > cartridge_.size()) return false;
+    if (cartridgeOffset + length > cartridge_.size()) {
+        piDmaLastFailure_ = 7U;
+        return false;
+    }
 
     piStatus_ |= kPiStatusDmaBusy | kPiStatusIoBusy;
     for (std::uint64_t i = 0; i < length; ++i) {
         if (!rdram_.write8(piDramAddr_ + static_cast<std::uint32_t>(i),
                            cartridge_[static_cast<std::size_t>(cartridgeOffset + i)])) {
             piStatus_ &= ~(kPiStatusDmaBusy | kPiStatusIoBusy);
+            piDmaLastFailure_ = 8U;
             return false;
         }
+        ++piDmaLastBytesCopied_;
     }
     piDramAddr_ = static_cast<std::uint32_t>(
         static_cast<std::uint64_t>(piDramAddr_) + length) & 0x00FFFFFFU;
@@ -687,6 +703,7 @@ bool Bus::performPiCartridgeToRdramDma(std::uint32_t lengthRegister) noexcept {
         static_cast<std::uint64_t>(piCartAddr_) + length);
     piStatus_ &= ~(kPiStatusDmaBusy | kPiStatusIoBusy | kPiStatusError);
     piStatus_ |= kPiStatusInterrupt;
+    ++piDmaSuccessCount_;
     setMiInterrupt(4U, true);
     return true;
 }
