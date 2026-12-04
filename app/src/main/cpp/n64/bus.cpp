@@ -387,6 +387,11 @@ bool Bus::readRdramRegister(std::uint32_t address, std::uint32_t& value) const n
         value = rdramGlobalRegisters_[index];
         return true;
     }
+    const std::uint32_t moduleWindowOffset = bankOffset % kRdramModuleStride;
+    if (moduleWindowOffset >= kRdramModuleWindowSize) {
+        value = 0U; // The alternate half-window is not a module register bank on RCP 2.0.
+        return true;
+    }
     const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
     if (moduleIndex >= rdramModules_.size()) {
         value = 0U; // Unpopulated module slots do not acknowledge a device read.
@@ -435,6 +440,8 @@ bool Bus::writeRdramRegister(std::uint32_t address, std::uint32_t value) noexcep
         for (auto& module : rdramModules_) (void)writeModule(module);
         return true;
     }
+    const std::uint32_t moduleWindowOffset = bankOffset % kRdramModuleStride;
+    if (moduleWindowOffset >= kRdramModuleWindowSize) return true; // Reserved half-window.
     const std::size_t moduleIndex = bankOffset / kRdramModuleStride;
     if (moduleIndex >= rdramModules_.size()) return true; // No physical module at this slot.
     return writeModule(rdramModules_[moduleIndex]);
