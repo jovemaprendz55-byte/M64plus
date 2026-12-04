@@ -53,6 +53,7 @@ void Bus::reset() noexcept {
     piDmaLastDramAddress_ = 0;
     piDmaLastCartAddress_ = kCartridgeBase;
     piDmaLastLength_ = 0;
+    siDramAddr_ = 0;
     siStatus_ = 0;
     piDomainTiming_.fill(0);
 }
@@ -584,6 +585,9 @@ bool Bus::writeDpRegister(std::uint32_t address, std::uint32_t value) noexcept {
 
 bool Bus::readSiRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
     switch (address) {
+    case kSiDramAddr:
+        value = siDramAddr_;
+        return true;
     case kSiStatus:
         value = siStatus_;
         return true;
@@ -594,9 +598,17 @@ bool Bus::readSiRegister(std::uint32_t address, std::uint32_t& value) const noex
 
 bool Bus::writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     switch (address) {
+    case kSiDramAddr:
+        siDramAddr_ = value & 0x00FFFFFFU;
+        return true;
+    case kSiPifAddrRd64b:
+        (void)value;
+        return performSiDma(true);
+    case kSiPifAddrWr64b:
+        (void)value;
+        return performSiDma(false);
     case kSiStatus:
-        // SI_STATUS is acknowledged by writing any value; it does not store
-        // the written bits. DMA/read-busy state is owned by the SI engine.
+        // Any write acknowledges the SI interrupt and DMA error flags.
         (void)value;
         siStatus_ &= ~(kSiStatusInterrupt | kSiStatusDmaError);
         setMiInterrupt(1U, false);
@@ -604,6 +616,48 @@ bool Bus::writeSiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     default:
         return false;
     }
+}
+
+bool Bus::performSiDma(bool pifToRdram) noexcept {
+    constexpr std::uint32_t kDramAddressMask = 0x00FFFFFFU;
+    if ((siStatus_ & (kSiStatusDmaBusy | kSiStatusReadBusy)) != 0U) {
+        siStatus_ |= kSiStatusDmaError;
+        return false;
+    }
+
+    const std::uint32_t dramAddress = siDramAddr_ & kDramAddressMask;
+    if ((dramAddress & 7U) != 0U ||
+        static_cast<std::uint64_t>(dramAddress) + kSiDmaSize > Rdram::kSize) {
+        siStatus_ |= kSiStatusDmaError;
+        return false;
+    }
+
+    std::array<std::uint8_t, kSiDmaSize> transfer{};
+    siStatus_ |= kSiStatusDmaBusy;
+    if (pifToRdram) {
+        transfer = pifRam_;
+        for (std::size_t i = 0; i < transfer.size(); ++i) {
+            if (!rdram_.write8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
+                siStatus_ &= ~kSiStatusDmaBusy;
+                siStatus_ |= kSiStatusDmaError;
+                return false;
+            }
+        }
+    } else {
+        for (std::size_t i = 0; i < transfer.size(); ++i) {
+            if (!rdram_.read8(dramAddress + static_cast<std::uint32_t>(i), transfer[i])) {
+                siStatus_ &= ~kSiStatusDmaBusy;
+                siStatus_ |= kSiStatusDmaError;
+                return false;
+            }
+        }
+        pifRam_ = transfer;
+    }
+
+    siStatus_ &= ~(kSiStatusDmaBusy | kSiStatusDmaError);
+    siStatus_ |= kSiStatusInterrupt;
+    setMiInterrupt(1U, true);
+    return true;
 }
 
 bool Bus::readPiRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
