@@ -408,8 +408,10 @@ bool MipsCpu::readCp0Write(std::size_t chronologicalIndex,
     return true;
 }
 void MipsCpu::recordInstruction(std::uint64_t pc, std::uint32_t instruction) noexcept {
+    // Capture the currently observed terminal loop. The legacy 0x70005064
+    // loop can execute first and must not consume this one-shot trace slot.
     const bool captureWaitLoop = !hasWaitLoopTrace_ &&
-        (pc == 0x7000071CULL || pc == 0x70005064ULL);
+        pc == 0x7000071CULL;
     std::size_t waitLoopPreviousCount = 0;
     if (captureWaitLoop) {
         waitLoopPreviousCount = std::min<std::size_t>(
