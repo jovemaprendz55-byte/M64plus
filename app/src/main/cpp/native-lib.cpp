@@ -842,6 +842,20 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
            << std::dec
            << " haltedException=" << (cpu.haltedOnException() ? "sim" : "nao")
            << " SP_HALT=" << (machine->bus().spHalted() ? "sim" : "nao");
+    const std::size_t waitCount = cpu.waitLoopInstructionCount();
+    report << "\nCPU caminho ate 0x7000071C (primeira entrada):";
+    const std::size_t first = waitCount > 12U ? waitCount - 12U : 0U;
+    for (std::size_t i = first; i < waitCount; ++i) {
+        m64plus::n64::InstructionSnapshot item{};
+        if (!cpu.readWaitLoopInstruction(i, item)) continue;
+        report << "\n  PC=0x" << std::hex << item.pc
+               << " instr=0x" << item.instruction
+               << " t0=0x" << item.t0 << " t1=0x" << item.t1
+               << " v0=0x" << item.v0 << " a0=0x" << item.a0
+               << " k0=0x" << item.k0 << " k1=0x" << item.k1
+               << " sp=0x" << item.sp << " ra=0x" << item.ra
+               << std::dec;
+    }
     return env->NewStringUTF(report.str().c_str());
 }
 
