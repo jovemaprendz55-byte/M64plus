@@ -377,6 +377,7 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation, std::uint64_t targetInd
     auto& item = tlbHistory_[tlbHistoryNext_];
     item.operation = operation;
     item.pc = pc_;
+    item.executedAtOperation = executed_;
     item.entryHi = cp0_.read(Cp0::kEntryHi);
     item.entryLo0 = cp0_.read(Cp0::kEntryLo0);
     item.entryLo1 = cp0_.read(Cp0::kEntryLo1);
