@@ -1200,6 +1200,25 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " storeValue=0x" << std::setw(8) << write.observedWord
             << " source=r" << std::dec << write.sourceRegister
             << " sourceValue=0x" << std::hex << std::setw(16) << write.sourceValue;
+        for (std::size_t contextIndex = 0;
+             contextIndex < write.instructionContextCount; ++contextIndex) {
+            const std::size_t base = contextIndex * 14U;
+            out << "\n    ctx#" << std::dec << contextIndex
+                << " PC=0x" << std::hex << std::setw(16) << write.instructionContext[base]
+                << " instr=0x" << std::setw(8) << write.instructionContext[base + 1U]
+                << " t0=0x" << std::setw(16) << write.instructionContext[base + 2U]
+                << " t1=0x" << std::setw(16) << write.instructionContext[base + 3U]
+                << " v0=0x" << std::setw(16) << write.instructionContext[base + 4U]
+                << " v1=0x" << std::setw(16) << write.instructionContext[base + 5U]
+                << " a0=0x" << std::setw(16) << write.instructionContext[base + 6U]
+                << " k0=0x" << std::setw(16) << write.instructionContext[base + 7U]
+                << " k1=0x" << std::setw(16) << write.instructionContext[base + 8U]
+                << " t2=0x" << std::setw(16) << write.instructionContext[base + 9U]
+                << " t8=0x" << std::setw(16) << write.instructionContext[base + 10U]
+                << " sp=0x" << std::setw(16) << write.instructionContext[base + 11U]
+                << " ra=0x" << std::setw(16) << write.instructionContext[base + 12U]
+                << " a1=0x" << std::setw(16) << write.instructionContext[base + 13U];
+        }
     }
     if (spStoreCount == 0) out << "CPU SP store history (dedicated ring): none captured";
     out << "\nCPU instructions captured at first idle-loop entry:";
