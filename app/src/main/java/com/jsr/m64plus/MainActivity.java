@@ -331,11 +331,11 @@ public final class MainActivity extends Activity {
                                 nativeGetAiSampleRate(nativeMachineHandle)));
                     }
                     AudioTrack track = audioTrack;
+                    if (track == null) break;
                     if (currentRate != activeRate) {
                         try { track.setPlaybackRate(currentRate); activeRate = currentRate; }
                         catch (IllegalStateException | IllegalArgumentException ignored) { }
                     }
-                    if (track == null) break;
                     if (track.write(buffer, 0, buffer.length) < 0) break;
                 }
             }, "M64plus-Audio");
