@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     private static native String nativeGetFramebufferDiagnostic(long handle);
+    private static native String nativeGetRdpDiagnostic(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
@@ -198,7 +199,9 @@ public final class MainActivity extends Activity {
                 + "CPU PC: " + (nativeMachineHandle == 0L ? "indisponível"
                     : "0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle))) + "\n"
                 + "RSP instruções na sessão: " + rspInstructionsTotal + "\n"
-                + "RDP comandos na sessão: " + rdpCommandsTotal + "\n";
+                + "RDP comandos na sessão: " + rdpCommandsTotal + "\n"
+                + "RDP estado: " + (nativeMachineHandle == 0L ? "indisponível"
+                    : nativeGetRdpDiagnostic(nativeMachineHandle)) + "\n";
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText("M64plus log novo", report));
