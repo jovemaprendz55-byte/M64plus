@@ -93,7 +93,7 @@ bool N64Machine::bootCartridgeIpl3Hle() noexcept {
     const std::uint64_t cpuEntry = static_cast<std::uint64_t>(
         static_cast<std::int64_t>(static_cast<std::int32_t>(entryPoint)));
     cpu_.reset(cpuEntry);
-    cpu_.setTlbEnabled(false);
+    cpu_.setTlbEnabled(true);
     if (!cpu_.setCp0Register(Cp0::kConfig, 0x0006E463ULL)) return false;
     if (!cpu_.setCp0Register(Cp0::kStatus, kBootStatus)) return false;
     cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL);
