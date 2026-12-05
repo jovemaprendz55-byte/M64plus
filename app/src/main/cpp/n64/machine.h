@@ -23,8 +23,6 @@ public:
     // Deliver a system-level NMI edge to the VR4300 CPU. The request is
     // latched by the CPU and accepted at its next architectural boundary.
     void requestNmi() noexcept;
-    // Start a cartridge through a documented CIC-6102/NTSC-style HLE boot profile.
-    bool bootCartridgeHle() noexcept;
     // Replace PIF/IPL1/IPL2 with HLE, then execute the cartridge's real IPL3 from SP DMEM.
     bool bootCartridgeIpl3Hle() noexcept;
     bool stepCpu() noexcept;
