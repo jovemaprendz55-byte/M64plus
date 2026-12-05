@@ -322,6 +322,7 @@ private:
     std::size_t aiFifoRead_ = 0U;
     std::size_t aiFifoWrite_ = 0U;
     std::size_t aiFifoCount_ = 0U;
+    bool aiDmaPending_ = false;
     std::uint64_t viClockRemainder_ = 0;
     std::uint64_t viLineClock_ = 0;
     std::uint32_t spMemAddr_ = 0;
