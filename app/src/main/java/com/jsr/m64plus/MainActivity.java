@@ -72,7 +72,6 @@ public final class MainActivity extends Activity {
     private static native long nativeMachineCpuPc(long handle);
     static native int[] nativeGetFramebufferSnapshot(long handle);
     private static native boolean nativeLoadCartridge(long handle, byte[] romData);
-    private static native boolean nativeBootCartridgeHle(long handle);
     private static native boolean nativeBootCartridgeIpl3Hle(long handle);
     private static native int nativeRunCpuSlice(long handle, int instructionBudget);
     private static native int nativeReadAiSamples(long handle, short[] output);
