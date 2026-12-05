@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
 #include <vector>
 #include "n64/rdram.h"
 
@@ -202,6 +203,9 @@ public:
     bool miInterruptPending() const noexcept;
     // Advances the initial NTSC VI timing model using modeled CP0 Count ticks.
     void advanceViCountTicks(std::uint64_t countTicks) noexcept;
+    // Pull interleaved signed 16-bit stereo samples queued by AI DMA.
+    std::size_t readAiSamples(std::int16_t* output, std::size_t sampleCount) noexcept;
+    std::uint32_t aiSampleRate() const noexcept;
     // Inspect the next command word without advancing DPC_CURRENT.
     bool peekDpCommand(std::uint64_t& command) const noexcept;
     // Consume a complete command atomically; DPC_CURRENT advances only on success.
@@ -255,6 +259,7 @@ private:
     bool writeViRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readAiRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept;
+    bool performAiDma() noexcept;
     bool writeMiRegister(std::uint32_t address, std::uint32_t value) noexcept;
     bool readSpRegister(std::uint32_t address, std::uint32_t& value) const noexcept;
     bool writeSpRegister(std::uint32_t address, std::uint32_t value) noexcept;
@@ -312,6 +317,11 @@ private:
     std::array<std::uint32_t, 14> viRegisters_{};
     std::array<std::uint32_t, 6> aiRegisters_{};
     std::uint32_t aiStatus_ = 0;
+    static constexpr std::size_t kAiFifoSamples = 65536U;
+    std::array<std::int16_t, kAiFifoSamples> aiFifo_{};
+    std::size_t aiFifoRead_ = 0U;
+    std::size_t aiFifoWrite_ = 0U;
+    std::size_t aiFifoCount_ = 0U;
     std::uint64_t viClockRemainder_ = 0;
     std::uint64_t viLineClock_ = 0;
     std::uint32_t spMemAddr_ = 0;
