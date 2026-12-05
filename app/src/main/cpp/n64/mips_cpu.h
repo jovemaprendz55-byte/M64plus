@@ -139,6 +139,7 @@ public:
     // Queue a hardware NMI; it is accepted at the next instruction boundary.
     void requestNmi() noexcept;
     void setTlbEnabled(bool enabled) noexcept;
+    bool tlbEnabled() const noexcept;
     void setHaltOnException(bool enabled) noexcept;
     // Resume one latched exception vector; the next exception can halt again.
     bool resumeTlbRefillHandler() noexcept;
