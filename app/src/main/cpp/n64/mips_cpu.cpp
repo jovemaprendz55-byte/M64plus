@@ -2530,7 +2530,13 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 writesSpRegister || writesInterruptAcknowledge || touchesSiPif) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
-                if (memory.read32(observedAddress, observed))
+                // MMIO registers are not backed by ordinary RDRAM, so
+                // memory.read32() cannot read them back. Preserve the CPU's
+                // actual store operand for SP task-register diagnostics.
+                const bool haveObservedValue = writesSpRegister
+                        ? (observed = static_cast<std::uint32_t>(b), true)
+                        : memory.read32(observedAddress, observed);
+                if (haveObservedValue)
                     recordMemoryWrite(pc_, instruction, static_cast<std::uint32_t>(effective),
                                       storeAddress, observed, rs, rt, a, b);
             }
