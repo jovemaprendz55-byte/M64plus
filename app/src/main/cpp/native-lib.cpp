@@ -1224,6 +1224,35 @@ Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferSnapshot(
 
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeGetRdpDiagnostic(
+        JNIEnv* env, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return env->NewStringUTF("RDP: máquina indisponível");
+
+    auto& bus = machine->bus();
+    std::uint32_t dpStart = 0;
+    std::uint32_t dpEnd = 0;
+    std::uint32_t dpCurrent = 0;
+    std::uint32_t dpStatus = 0;
+    bus.read32(m64plus::n64::Bus::kDpStart, dpStart);
+    bus.read32(m64plus::n64::Bus::kDpEnd, dpEnd);
+    bus.read32(m64plus::n64::Bus::kDpCurrent, dpCurrent);
+    bus.read32(m64plus::n64::Bus::kDpStatus, dpStatus);
+
+    std::ostringstream report;
+    report << "RDP DPC"
+           << " START=0x" << std::hex << dpStart
+           << " END=0x" << dpEnd
+           << " CURRENT=0x" << dpCurrent
+           << " STATUS=0x" << dpStatus
+           << std::dec
+           << " restantes=" << bus.dpCommandsRemaining()
+           << " colorImage=" << (machine->rdp().hasColorImage ? "sim" : "nao");
+    return env->NewStringUTF(report.str().c_str());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeGetFramebufferDiagnostic(
         JNIEnv* env, jclass, jlong handle) {
     auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
