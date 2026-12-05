@@ -1,5 +1,8 @@
 package com.jsr.m64plus;
 import android.app.Activity;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.content.Intent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -45,6 +48,10 @@ public final class MainActivity extends Activity {
     private volatile boolean cartridgeBooted;
     private Thread cpuExecutionThread;
     private static final int CPU_INSTRUCTIONS_PER_SLICE = 2048;
+    private static final int AUDIO_SAMPLES_PER_WRITE = 1024;
+    private volatile boolean audioPlaybackRequested;
+    private Thread audioPlaybackThread;
+    private AudioTrack audioTrack;
     private static native boolean nativeRdramSelfTest();
     private static native boolean nativeCpuSelfTest();
     private static native boolean nativeCpuBranchSelfTest();
@@ -68,6 +75,8 @@ public final class MainActivity extends Activity {
     private static native boolean nativeBootCartridgeHle(long handle);
     private static native boolean nativeBootCartridgeIpl3Hle(long handle);
     private static native int nativeRunCpuSlice(long handle, int instructionBudget);
+    private static native int nativeReadAiSamples(long handle, short[] output);
+    private static native int nativeGetAiSampleRate(long handle);
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     private static native String nativeGetDiagnosticLog(long handle);
@@ -290,9 +299,69 @@ public final class MainActivity extends Activity {
         }, "M64plus-ROM-loader").start();
     }
 
+    private void startAudioPlayback() {
+        if (audioPlaybackRequested || nativeMachineHandle == 0L) return;
+        final int rate;
+        synchronized (nativeMachineLock) {
+            rate = Math.max(8000, Math.min(48000, nativeGetAiSampleRate(nativeMachineHandle)));
+        }
+        final int minimum = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT);
+        if (minimum <= 0) return;
+        try {
+            audioTrack = new AudioTrack(AudioManager.STREAM_MUSIC, rate,
+                    AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+                    Math.max(minimum, AUDIO_SAMPLES_PER_WRITE * 4), AudioTrack.MODE_STREAM);
+            if (audioTrack.getState() != AudioTrack.STATE_INITIALIZED) {
+                audioTrack.release();
+                audioTrack = null;
+                return;
+            }
+            audioPlaybackRequested = true;
+            audioTrack.play();
+            audioPlaybackThread = new Thread(() -> {
+                final short[] buffer = new short[AUDIO_SAMPLES_PER_WRITE];
+                while (audioPlaybackRequested) {
+                    synchronized (nativeMachineLock) {
+                        if (!audioPlaybackRequested || nativeMachineHandle == 0L) break;
+                        nativeReadAiSamples(nativeMachineHandle, buffer);
+                    }
+                    AudioTrack track = audioTrack;
+                    if (track == null) break;
+                    if (track.write(buffer, 0, buffer.length) < 0) break;
+                }
+            }, "M64plus-Audio");
+            audioPlaybackThread.start();
+        } catch (IllegalArgumentException | IllegalStateException failure) {
+            audioPlaybackRequested = false;
+            if (audioTrack != null) {
+                audioTrack.release();
+                audioTrack = null;
+            }
+        }
+    }
+
+    private void stopAudioPlayback() {
+        audioPlaybackRequested = false;
+        Thread worker = audioPlaybackThread;
+        if (worker != null && worker != Thread.currentThread()) {
+            worker.interrupt();
+            try { worker.join(500L); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+        }
+        audioPlaybackThread = null;
+        if (audioTrack != null) {
+            try { audioTrack.pause(); audioTrack.flush(); audioTrack.stop(); }
+            catch (IllegalStateException ignored) { }
+            audioTrack.release();
+            audioTrack = null;
+        }
+    }
+
     private void startCpuExecution() {
         if (!cartridgeBooted || nativeMachineHandle == 0L || cpuExecutionRequested) return;
         cpuExecutionRequested = true;
+        startAudioPlayback();
         if (cpuStatusView != null) cpuStatusView.setText("M64PLUS • CPU / RSP / RDP ATIVOS");
         cpuExecutionThread = new Thread(() -> {
             while (cpuExecutionRequested) {
@@ -325,6 +394,7 @@ public final class MainActivity extends Activity {
 
     private void stopCpuExecution() {
         cpuExecutionRequested = false;
+        stopAudioPlayback();
         Thread worker = cpuExecutionThread;
         if (worker != null && worker != Thread.currentThread()) {
             worker.interrupt();
