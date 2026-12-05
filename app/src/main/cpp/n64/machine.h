@@ -23,7 +23,7 @@ public:
     // Deliver a system-level NMI edge to the VR4300 CPU. The request is
     // latched by the CPU and accepted at its next architectural boundary.
     void requestNmi() noexcept;
-    // Replace PIF/IPL1/IPL2 with HLE, then execute the cartridge's real IPL3 from SP DMEM.
+    // Replace the PIF/ IPL1/IPL2/ IPL3 boot stages with HLE and start the cartridge boot segment in RDRAM.
     bool bootCartridgeIpl3Hle() noexcept;
     bool stepCpu() noexcept;
     bool resumeTlbRefillHandler() noexcept;
