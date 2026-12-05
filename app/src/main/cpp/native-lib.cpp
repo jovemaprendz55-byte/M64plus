@@ -584,6 +584,31 @@ Java_com_jsr_m64plus_MainActivity_nativeBusSelfTest(JNIEnv*, jclass) {
         bus.write32(Bus::kMiVersion, 0xFFFFFFFFU) == false ||
         bus.write8(Bus::kMiMode, 0xFFU))
         return JNI_FALSE;
+    // AI DMA copies big-endian signed stereo PCM from RDRAM into the host FIFO.
+    if (!bus.rdram().write16(0x500U, 0x1234U) ||
+        !bus.rdram().write16(0x502U, 0xFEDCU) ||
+        !bus.write32(Bus::kAiDramAddr, 0x500U) ||
+        !bus.write32(Bus::kAiDacRate, 0x0BB7U) ||
+        !bus.write32(Bus::kAiLength, 4U))
+        return JNI_FALSE;
+    std::uint32_t aiStatus = 0U;
+    if (!bus.read32(Bus::kAiStatus, aiStatus) ||
+        (aiStatus & Bus::kAiStatusDmaBusy) == 0U ||
+        bus.aiSampleRate() != 32000U)
+        return JNI_FALSE;
+    std::int16_t audioSamples[2]{};
+    if (bus.readAiSamples(audioSamples, 2U) != 2U ||
+        audioSamples[0] != 0x1234 || audioSamples[1] != static_cast<std::int16_t>(0xFEDCU))
+        return JNI_FALSE;
+    if (!bus.read32(Bus::kAiStatus, aiStatus) ||
+        (aiStatus & Bus::kAiStatusDmaBusy) != 0U)
+        return JNI_FALSE;
+    if (!bus.read32(Bus::kMiInterrupt, mi) || (mi & (1U << 2U)) == 0U)
+        return JNI_FALSE;
+    if (!bus.write32(Bus::kAiStatus, 0U) ||
+        !bus.read32(Bus::kMiInterrupt, mi) || (mi & (1U << 2U)) != 0U)
+        return JNI_FALSE;
+
     bus.reset();
     if (!bus.read64(rdramAddress, actual) || actual != 0 ||
         !bus.read32(dmemAddress, dmem) || dmem != 0)
