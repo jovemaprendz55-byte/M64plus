@@ -71,6 +71,7 @@ struct InstructionSnapshot {
 struct TlbOperationSnapshot {
     std::uint8_t operation = 0; // 1=TLBP, 2=TLBR, 3=TLBWI, 4=TLBWR
     std::uint64_t pc = 0;
+    std::uint64_t executedAtOperation = 0;
     std::uint64_t entryHi = 0;
     std::uint64_t entryLo0 = 0;
     std::uint64_t entryLo1 = 0;
