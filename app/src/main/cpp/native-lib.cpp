@@ -1023,6 +1023,25 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
                << ":0x" << std::hex << refillRead.baseValue
                << " target=r" << std::dec << refillRead.targetRegister
                << " value=0x" << std::hex << refillRead.loadedValue;
+        for (std::size_t contextIndex = 0;
+             contextIndex < refillRead.instructionContextCount; ++contextIndex) {
+            const std::size_t base = contextIndex * 14U;
+            report << "\n    ctx#" << std::dec << contextIndex
+                   << " PC=0x" << std::hex << refillRead.instructionContext[base]
+                   << " instr=0x" << refillRead.instructionContext[base + 1U]
+                   << " t0=0x" << refillRead.instructionContext[base + 2U]
+                   << " t1=0x" << refillRead.instructionContext[base + 3U]
+                   << " v0=0x" << refillRead.instructionContext[base + 4U]
+                   << " v1=0x" << refillRead.instructionContext[base + 5U]
+                   << " a0=0x" << refillRead.instructionContext[base + 6U]
+                   << " k0=0x" << refillRead.instructionContext[base + 7U]
+                   << " k1=0x" << refillRead.instructionContext[base + 8U]
+                   << " t2=0x" << refillRead.instructionContext[base + 9U]
+                   << " t8=0x" << refillRead.instructionContext[base + 10U]
+                   << " sp=0x" << refillRead.instructionContext[base + 11U]
+                   << " ra=0x" << refillRead.instructionContext[base + 12U]
+                   << " a1=0x" << refillRead.instructionContext[base + 13U];
+        }
     }
     report << "\nCPU TLB: EntryHi=0x" << std::hex
            << cpu.cp0().read(m64plus::n64::Cp0::kEntryHi)
