@@ -43,6 +43,7 @@ void Bus::reset() noexcept {
     aiStatus_ = 0;
     aiFifo_.fill(0);
     aiFifoRead_ = aiFifoWrite_ = aiFifoCount_ = 0U;
+    aiDmaPending_ = false;
     viClockRemainder_ = 0;
     viLineClock_ = 0;
     spMemAddr_ = 0;
@@ -655,6 +656,7 @@ bool Bus::writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept {
         // AI_STATUS is write-to-acknowledge, not a writable data register.
         aiStatus_ &= ~kAiStatusFifoFull;
         if (aiFifoCount_ == 0U) aiStatus_ &= ~kAiStatusDmaBusy;
+        aiDmaPending_ = false;
         setMiInterrupt(2U, false);
         return true;
     case kAiDacRate:
@@ -685,6 +687,7 @@ bool Bus::performAiDma() noexcept {
         return true;
     }
     aiStatus_ |= kAiStatusDmaBusy;
+    aiDmaPending_ = true;
     for (std::size_t i = 0; i < sampleCount; ++i) {
         std::uint16_t raw = 0U;
         if (!rdram_.read16(address + static_cast<std::uint32_t>(i * 2U), raw)) {
@@ -707,8 +710,9 @@ std::size_t Bus::readAiSamples(std::int16_t* output, std::size_t sampleCount) no
         aiFifoRead_ = (aiFifoRead_ + 1U) % kAiFifoSamples;
     }
     aiFifoCount_ -= count;
-    if (aiFifoCount_ == 0U) {
+    if (aiFifoCount_ == 0U && aiDmaPending_) {
         aiStatus_ &= ~kAiStatusDmaBusy;
+        aiDmaPending_ = false;
         setMiInterrupt(2U, true);
     }
     return count;
