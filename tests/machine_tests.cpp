@@ -5786,6 +5786,8 @@ void testCartridgeIpl3HleLoadsBootSegmentAndSkipsCartridgeIpl3() {
             "cartridge IPL3 is not copied into SP DMEM");
     require(machine.cpu().pc() == 0xFFFFFFFF80000400ULL,
             "CPU starts at the game entry point, not the IPL3 address");
+    require(machine.cpu().tlbEnabled(),
+            "HLE boot keeps VR4300 TLB translation enabled for game virtual addresses");
     require(machine.bus().read32(0x300U, value) && value == 1U,
             "HLE initializes the NTSC boot parameter");
     require(machine.bus().read32(0x308U, value) && value == 0xB0000000U,
