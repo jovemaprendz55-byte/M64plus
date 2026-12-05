@@ -1202,7 +1202,9 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " instr=0x" << std::setw(8) << write.instruction
             << " vaddr=0x" << std::setw(8) << write.virtualAddress
             << " paddr=0x" << std::setw(8) << write.physicalAddress
-            << " readback=0x" << std::setw(8) << write.observedWord;
+            << " storeValue=0x" << std::setw(8) << write.observedWord
+            << " source=r" << std::dec << write.sourceRegister
+            << " sourceValue=0x" << std::hex << std::setw(16) << write.sourceValue;
     }
     if (spStoreCount == 0) out << "CPU SP store history: none captured";
     out << "\nCPU instructions captured at first idle-loop entry:";
