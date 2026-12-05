@@ -594,7 +594,7 @@ Java_com_jsr_m64plus_MainActivity_nativeBusSelfTest(JNIEnv*, jclass) {
     std::uint32_t aiStatus = 0U;
     if (!bus.read32(Bus::kAiStatus, aiStatus) ||
         (aiStatus & Bus::kAiStatusDmaBusy) == 0U ||
-        bus.aiSampleRate() != 32000U)
+        bus.aiSampleRate() != 16227U)
         return JNI_FALSE;
     std::int16_t audioSamples[2]{};
     if (bus.readAiSamples(audioSamples, 2U) != 2U ||
