@@ -859,6 +859,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
     if (cpu.hasFirstNonInterruptException()) {
         report << "\nCPU primeira falha nao-interrupcao"
                << " code=" << static_cast<unsigned>(cpu.firstFaultCode())
+               << " executedAtFirstFault=" << std::dec << cpu.firstFaultExecuted()
                << " PC=0x" << std::hex << cpu.firstFaultPc()
                << " instr=0x" << cpu.firstFaultInstruction()
                << " EPC=0x" << cpu.firstFaultEpc()
@@ -898,7 +899,18 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                    << " t2=0x" << item.t2 << " t8=0x" << item.t8
                    << " sp=0x" << item.sp << " ra=0x" << item.ra << std::dec;
         }
-        report << "\nCPU TLB no instante da primeira falha:";
+        std::size_t firstFaultOccupied = 0;
+        std::size_t firstFaultValidPages = 0;
+        for (std::size_t i = 0; i < m64plus::n64::Tlb::kEntryCount; ++i) {
+            m64plus::n64::TlbEntryData entry{};
+            if (!cpu.readFirstFaultTlbEntry(i, entry)) continue;
+            if (entry.occupied) ++firstFaultOccupied;
+            if (entry.evenValid) ++firstFaultValidPages;
+            if (entry.oddValid) ++firstFaultValidPages;
+        }
+        report << "\nCPU TLB no instante da primeira falha"
+               << " occupied=" << firstFaultOccupied
+               << " validPages=" << firstFaultValidPages << ":"; 
         for (std::size_t i = 0; i < m64plus::n64::Tlb::kEntryCount; ++i) {
             m64plus::n64::TlbEntryData entry{};
             if (!cpu.readFirstFaultTlbEntry(i, entry) || !entry.occupied) continue;
