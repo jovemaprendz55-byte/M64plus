@@ -236,6 +236,9 @@ void MipsCpu::reset(std::uint64_t pc) {
     memoryWriteHistory_ = {};
     memoryWriteHistoryNext_ = 0;
     memoryWriteHistorySize_ = 0;
+    spMemoryWriteHistory_ = {};
+    spMemoryWriteHistoryNext_ = 0;
+    spMemoryWriteHistorySize_ = 0;
     tlbEnabled_ = false;
     haltOnExceptionEnabled_ = false;
     hasLastException_ = false;
@@ -615,6 +618,17 @@ void MipsCpu::recordMemoryWrite(std::uint64_t pc, std::uint32_t instruction,
         item.instructionContext[base + 12U] = snapshot.ra;
         item.instructionContext[base + 13U] = snapshot.a1;
     }
+    const bool isSpRegister =
+            (physicalAddress >= Bus::kSpMemAddr &&
+             physicalAddress <= Bus::kSpDmaBusy) ||
+            physicalAddress == Bus::kSpPc;
+    if (isSpRegister) {
+        spMemoryWriteHistory_[spMemoryWriteHistoryNext_] = item;
+        spMemoryWriteHistoryNext_ =
+                (spMemoryWriteHistoryNext_ + 1U) % kSpMemoryWriteHistoryCount;
+        if (spMemoryWriteHistorySize_ < kSpMemoryWriteHistoryCount)
+            ++spMemoryWriteHistorySize_;
+    }
     memoryWriteHistoryNext_ = (memoryWriteHistoryNext_ + 1U) % kMemoryWriteHistoryCount;
     if (memoryWriteHistorySize_ < kMemoryWriteHistoryCount) ++memoryWriteHistorySize_;
 }
@@ -625,6 +639,17 @@ bool MipsCpu::readMemoryWrite(std::size_t chronologicalIndex,
         (memoryWriteHistoryNext_ + kMemoryWriteHistoryCount - memoryWriteHistorySize_) %
         kMemoryWriteHistoryCount;
     output = memoryWriteHistory_[(oldest + chronologicalIndex) % kMemoryWriteHistoryCount];
+    return true;
+}
+
+bool MipsCpu::readSpMemoryWrite(std::size_t chronologicalIndex,
+                                  MemoryWriteSnapshot& output) const noexcept {
+    if (chronologicalIndex >= spMemoryWriteHistorySize_) return false;
+    const std::size_t oldest =
+        (spMemoryWriteHistoryNext_ + kSpMemoryWriteHistoryCount -
+         spMemoryWriteHistorySize_) % kSpMemoryWriteHistoryCount;
+    output = spMemoryWriteHistory_[
+        (oldest + chronologicalIndex) % kSpMemoryWriteHistoryCount];
     return true;
 }
 
