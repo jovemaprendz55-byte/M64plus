@@ -923,7 +923,14 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                    << " EntryLo1=0x" << operation.entryLo1
                    << " Index=0x" << operation.index
                    << " TargetIndex=0x" << operation.targetIndex
-                   << " Random=0x" << operation.random << std::dec;
+                   << " Random=0x" << operation.random
+                   << " Entry3Occupied=" << std::dec << (operation.entry3Occupied ? 1 : 0)
+                   << " Entry3VPN2=0x" << std::hex << operation.entry3Vpn2
+                   << " Entry3PageMask=0x" << operation.entry3PageMask
+                   << " Entry3PFN0=0x" << operation.entry3EvenPfn
+                   << " Entry3PFN1=0x" << operation.entry3OddPfn
+                   << " Entry3V0=" << std::dec << (operation.entry3EvenValid ? 1 : 0)
+                   << " Entry3V1=" << (operation.entry3OddValid ? 1 : 0) << std::hex << std::dec;
         }
     }
     const auto& eret = cpu.lastExceptionReturn();
