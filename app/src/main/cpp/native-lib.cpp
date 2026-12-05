@@ -1107,15 +1107,6 @@ Java_com_jsr_m64plus_MainActivity_nativeRunRdpSlice(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_jsr_m64plus_MainActivity_nativeBootCartridgeHle(
-        JNIEnv*, jclass, jlong handle) {
-    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
-            static_cast<std::uintptr_t>(handle));
-    if (machine == nullptr) return JNI_FALSE;
-    if (!machine->bootCartridgeHle()) return JNI_FALSE;
-    return JNI_TRUE;
-}
-
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeBootCartridgeIpl3Hle(
         JNIEnv*, jclass, jlong handle) {
