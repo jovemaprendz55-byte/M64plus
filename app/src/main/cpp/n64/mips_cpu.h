@@ -30,6 +30,7 @@ struct MemoryWriteSnapshot {
 };
 
 struct MemoryReadSnapshot {
+    static constexpr std::size_t kContextInstructionCount = 16;
     std::uint64_t pc = 0;
     std::uint32_t instruction = 0;
     std::uint32_t virtualAddress = 0;
@@ -38,6 +39,8 @@ struct MemoryReadSnapshot {
     std::uint64_t baseValue = 0;
     std::uint64_t targetRegister = 0;
     std::uint64_t loadedValue = 0;
+    std::size_t instructionContextCount = 0;
+    std::array<std::uint64_t, kContextInstructionCount * 14> instructionContext{};
 };
 
 struct InstructionSnapshot {
