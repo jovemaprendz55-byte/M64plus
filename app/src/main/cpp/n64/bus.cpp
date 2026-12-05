@@ -682,7 +682,7 @@ bool Bus::performAiDma() noexcept {
     const std::uint32_t address = aiRegisters_[0] & 0x00FFFFF8U;
     if (static_cast<std::uint64_t>(address) + byteCount > Rdram::kSize) {
         aiStatus_ |= kAiStatusFifoFull;
-        return false;
+        return true;
     }
     aiStatus_ |= kAiStatusDmaBusy;
     for (std::size_t i = 0; i < sampleCount; ++i) {
