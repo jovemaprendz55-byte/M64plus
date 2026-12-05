@@ -655,8 +655,10 @@ bool Bus::writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     case kAiStatus:
         // AI_STATUS is write-to-acknowledge, not a writable data register.
         aiStatus_ &= ~kAiStatusFifoFull;
-        if (aiFifoCount_ == 0U) aiStatus_ &= ~kAiStatusDmaBusy;
-        aiDmaPending_ = false;
+        if (aiFifoCount_ == 0U) {
+            aiStatus_ &= ~kAiStatusDmaBusy;
+            aiDmaPending_ = false;
+        }
         setMiInterrupt(2U, false);
         return true;
     case kAiDacRate:
