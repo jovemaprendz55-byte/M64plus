@@ -517,6 +517,33 @@ void MipsCpu::recordMemoryRead(std::uint64_t pc, std::uint32_t instruction,
     item.baseValue = baseValue;
     item.targetRegister = targetRegister;
     item.loadedValue = loadedValue;
+    // Freeze the nearby instruction/register context at the moment of the
+    // SI/PIF read, before later execution overwrites the instruction ring.
+    item.instructionContext.fill(0);
+    item.instructionContextCount = std::min<std::size_t>(
+        MemoryReadSnapshot::kContextInstructionCount, instructionHistorySize_);
+    const std::size_t oldest = (instructionHistoryNext_ + kInstructionHistoryCount -
+                                instructionHistorySize_) % kInstructionHistoryCount;
+    const std::size_t first = instructionHistorySize_ - item.instructionContextCount;
+    for (std::size_t i = 0; i < item.instructionContextCount; ++i) {
+        const auto& snapshot = instructionHistory_[
+            (oldest + first + i) % kInstructionHistoryCount];
+        const std::size_t base = i * 14U;
+        item.instructionContext[base] = snapshot.pc;
+        item.instructionContext[base + 1U] = snapshot.instruction;
+        item.instructionContext[base + 2U] = snapshot.t0;
+        item.instructionContext[base + 3U] = snapshot.t1;
+        item.instructionContext[base + 4U] = snapshot.v0;
+        item.instructionContext[base + 5U] = snapshot.v1;
+        item.instructionContext[base + 6U] = snapshot.a0;
+        item.instructionContext[base + 7U] = snapshot.k0;
+        item.instructionContext[base + 8U] = snapshot.k1;
+        item.instructionContext[base + 9U] = snapshot.t2;
+        item.instructionContext[base + 10U] = snapshot.t8;
+        item.instructionContext[base + 11U] = snapshot.sp;
+        item.instructionContext[base + 12U] = snapshot.ra;
+        item.instructionContext[base + 13U] = snapshot.a1;
+    }
     memoryReadHistoryNext_ = (memoryReadHistoryNext_ + 1U) % kMemoryReadHistoryCount;
     if (memoryReadHistorySize_ < kMemoryReadHistoryCount) ++memoryReadHistorySize_;
 }
