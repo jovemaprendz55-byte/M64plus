@@ -8173,7 +8173,7 @@ int main() {
     testCpuRunnerExecutesExceptionVectorAndPreservesSnapshot();
     testCpuTlbStoreMissHandlerMapsPageAndRetriesDelaySlotStore();
     testCpuTlbFetchMissHandlerMapsPageAndRetriesInstruction();
-    testCartridgeIpl3HleExecutesRealDmemBootBlockWithoutPreloadingPayload();
+    testCartridgeIpl3HleLoadsBootSegmentAndSkipsCartridgeIpl3();
     testMachineDoesNotRetryUnsupportedRspInstruction();
     testSharedCpuRspBusAndSpBreak();
     std::cout << "N64 machine CPU/RSP integration tests passed.\n";
