@@ -78,9 +78,7 @@ public final class MainActivity extends Activity {
     private static native int nativeGetAiSampleRate(long handle);
     private static native int nativeRunRspSlice(long handle, int instructionBudget);
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
-    private static native String nativeGetDiagnosticLog(long handle);
     private static native String nativeGetFramebufferDiagnostic(long handle);
-    private static native String nativeMachineBusDiagnostics(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
@@ -174,58 +172,37 @@ public final class MainActivity extends Activity {
         return text;
     }
 
-    private String diagnosticLine(String diagnostic, String prefix, String fallback) {
-        if (diagnostic == null) return fallback;
-        for (String line : diagnostic.split("\\r?\\n")) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith(prefix)) return trimmed;
-        }
-        return fallback;
-    }
-
     private void refreshRuntimeStatus() {
-        if (nativeMachineHandle == 0L) return;
-        final String diagnostic;
+        if (nativeMachineHandle == 0L || cpuStatusView == null) return;
+        final long cpuPc;
         final String framebuffer;
         synchronized (nativeMachineLock) {
             if (nativeMachineHandle == 0L) return;
-            diagnostic = nativeGetDiagnosticLog(nativeMachineHandle);
+            cpuPc = nativeMachineCpuPc(nativeMachineHandle);
             framebuffer = nativeGetFramebufferDiagnostic(nativeMachineHandle);
         }
-        if (cpuStatusView == null) return;
         cpuStatusView.setText(!cartridgeBooted
                 ? "M64PLUS • AGUARDANDO ROM"
                 : (cpuExecutionRequested ? "M64PLUS • PIPELINE EM EXECUÇÃO" : "M64PLUS • EXECUÇÃO PAUSADA"));
-        cpuRuntimeView.setText(diagnosticLine(diagnostic, "CPU PC=", "CPU: sem dados"));
-        rspRuntimeView.setText(diagnosticLine(diagnostic, "RSP halted=", "RSP: sem dados")
-                + " • total da sessão=" + rspInstructionsTotal);
-        String frameLine = diagnosticLine(diagnostic, "Framebuffer:", "Framebuffer: sem imagem selecionada");
+        cpuRuntimeView.setText("CPU MIPS • PC=0x" + Long.toHexString(cpuPc));
+        rspRuntimeView.setText("RSP • núcleo disponível • total da sessão=" + rspInstructionsTotal);
         String frameState = framebuffer == null ? "" : framebuffer.replace('\n', ' ').trim();
-        rdpRuntimeView.setText("RDP / VI • comandos=" + rdpCommandsTotal + "\n"
-                + frameLine + (frameState.isEmpty() ? "" : "\n" + frameState));
+        rdpRuntimeView.setText("RDP / VI • comandos=" + rdpCommandsTotal
+                + (frameState.isEmpty() ? "" : "\n" + frameState));
     }
 
     private void copyDiagnosticLogs() {
-        final String diagnostic;
-        synchronized (nativeMachineLock) {
-            diagnostic = nativeMachineHandle == 0L
-                    ? "M64plus: máquina não inicializada."
-                    : nativeGetDiagnosticLog(nativeMachineHandle);
-        }
-        String busDiagnostic;
-        synchronized (nativeMachineLock) {
-            busDiagnostic = nativeMachineHandle == 0L
-                    ? "" : nativeMachineBusDiagnostics(nativeMachineHandle);
-        }
-        String report = "M64plus Android diagnostic\n" +
-                "ROM iniciada: " + cartridgeBooted + "\n" +
-                "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n" +
-                (busDiagnostic.isEmpty() ? "" : busDiagnostic + "\n\n") +
-                (diagnostic == null ? "Diagnóstico nativo indisponível." : diagnostic);
+        String report = "M64plus — LOG NOVO\n"
+                + "ROM iniciada: " + cartridgeBooted + "\n"
+                + "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n"
+                + "CPU PC: " + (nativeMachineHandle == 0L ? "indisponível"
+                    : "0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle))) + "\n"
+                + "RSP instruções na sessão: " + rspInstructionsTotal + "\n"
+                + "RDP comandos na sessão: " + rdpCommandsTotal + "\n";
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("M64plus logs", report));
-            Toast.makeText(this, "Logs copiados. Cole aqui na conversa.", Toast.LENGTH_LONG).show();
+            clipboard.setPrimaryClip(ClipData.newPlainText("M64plus log novo", report));
+            Toast.makeText(this, "Log novo copiado.", Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(this, "Não foi possível acessar a área de transferência.", Toast.LENGTH_LONG).show();
         }
