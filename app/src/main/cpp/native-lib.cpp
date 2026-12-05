@@ -825,15 +825,10 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
 
     const auto& cpu = machine->cpu();
     const auto& cp0 = cpu.cp0();
-    std::uint32_t instruction = 0;
     const std::uint64_t pc = cpu.pc();
-    const bool instructionRead = pc <= 0xFFFFFFFFULL &&
-            machine->bus().read32(static_cast<std::uint32_t>(pc), instruction);
     std::ostringstream report;
     report << "CPU diagnóstico"
            << " PC=0x" << std::hex << pc
-           << " instr=" << (instructionRead ? "0x" : "indisponível")
-           << (instructionRead ? instruction : 0U)
            << " Cause=0x" << cp0.read(m64plus::n64::Cp0::kCause)
            << " Status=0x" << cp0.read(m64plus::n64::Cp0::kStatus)
            << " EPC=0x" << cp0.read(m64plus::n64::Cp0::kEpc)
