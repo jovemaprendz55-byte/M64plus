@@ -871,6 +871,47 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
     } else {
         report << "\nCPU primeira falha nao-interrupcao=nenhuma";
     }
+    if (cpu.hasFirstNonInterruptException()) {
+        report << "\nCPU contexto da primeira falha"
+               << " ASID=0x" << std::hex << static_cast<unsigned>(cpu.firstFaultTlbAsid())
+               << " Context=0x" << cpu.firstFaultContext()
+               << " XContext=0x" << cpu.firstFaultXContext()
+               << " PageMask=0x" << cpu.firstFaultPageMask()
+               << " EntryLo0=0x" << cpu.firstFaultEntryLo0()
+               << " EntryLo1=0x" << cpu.firstFaultEntryLo1() << std::dec;
+        for (unsigned base = 0; base < 32U; base += 4U) {
+            report << "\n  GPR";
+            for (unsigned reg = base; reg < base + 4U; ++reg)
+                report << " r" << reg << "=0x" << std::hex << cpu.firstFaultRegister(reg);
+            report << std::dec;
+        }
+        report << "\nCPU instrucoes anteriores a primeira falha:";
+        for (std::size_t i = 0; i < cpu.firstFaultInstructionCount(); ++i) {
+            m64plus::n64::InstructionSnapshot item{};
+            if (!cpu.readFirstFaultInstruction(i, item)) continue;
+            report << "\n  PC=0x" << std::hex << item.pc << " instr=0x" << item.instruction
+                   << " t0=0x" << item.t0 << " t1=0x" << item.t1
+                   << " v0=0x" << item.v0 << " v1=0x" << item.v1
+                   << " a0=0x" << item.a0 << " a1=0x" << item.a1
+                   << " a2=0x" << item.a2 << " a3=0x" << item.a3
+                   << " k0=0x" << item.k0 << " k1=0x" << item.k1
+                   << " t2=0x" << item.t2 << " t8=0x" << item.t8
+                   << " sp=0x" << item.sp << " ra=0x" << item.ra << std::dec;
+        }
+        report << "\nCPU TLB no instante da primeira falha:";
+        for (std::size_t i = 0; i < m64plus::n64::Tlb::kEntryCount; ++i) {
+            m64plus::n64::TlbEntryData entry{};
+            if (!cpu.readFirstFaultTlbEntry(i, entry) || !entry.occupied) continue;
+            report << "\n  index=" << std::dec << i << " VPN2=0x" << std::hex << entry.virtualPairBase
+                   << " PageMask=0x" << entry.pageMask << " ASID=0x" << static_cast<unsigned>(entry.asid)
+                   << " PFN0=0x" << entry.evenPfn << " PFN1=0x" << entry.oddPfn
+                   << " V0=" << std::dec << (entry.evenValid ? 1 : 0)
+                   << " V1=" << (entry.oddValid ? 1 : 0)
+                   << " D0=" << (entry.evenDirty ? 1 : 0)
+                   << " D1=" << (entry.oddDirty ? 1 : 0)
+                   << " G=" << (entry.global ? 1 : 0);
+        }
+    }
     const auto& eret = cpu.lastExceptionReturn();
     if (eret.valid) {
         report << "\nCPU ultimo ERET"
