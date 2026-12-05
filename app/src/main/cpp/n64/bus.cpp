@@ -677,7 +677,7 @@ bool Bus::performAiDma() noexcept {
     const std::size_t sampleCount = byteCount / 2U;
     if (sampleCount > kAiFifoSamples - aiFifoCount_) {
         aiStatus_ |= kAiStatusFifoFull;
-        return false;
+        return true;
     }
     const std::uint32_t address = aiRegisters_[0] & 0x00FFFFF8U;
     if (static_cast<std::uint64_t>(address) + byteCount > Rdram::kSize) {
@@ -716,6 +716,7 @@ std::size_t Bus::readAiSamples(std::int16_t* output, std::size_t sampleCount) no
 
 std::uint32_t Bus::aiSampleRate() const noexcept {
     constexpr std::uint64_t kN64NtscClock = 48681812ULL;
+    if ((aiRegisters_[4] & 0x3FFFU) == 0U) return 32000U;
     return static_cast<std::uint32_t>(kN64NtscClock /
         (static_cast<std::uint64_t>(aiRegisters_[4] & 0x3FFFU) + 1ULL));
 }
