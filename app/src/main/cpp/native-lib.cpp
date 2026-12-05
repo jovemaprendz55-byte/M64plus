@@ -929,6 +929,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
             if (!cpu.readTlbOperation(i, operation)) break;
             report << "\n  op=" << std::dec << static_cast<unsigned>(operation.operation)
                    << " PC=0x" << std::hex << operation.pc
+                   << " executed=" << std::dec << operation.executedAtOperation
                    << " EntryHi=0x" << operation.entryHi
                    << " PageMask=0x" << operation.pageMask
                    << " EntryLo0=0x" << operation.entryLo0
