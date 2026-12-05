@@ -329,6 +329,7 @@ bool MipsCpu::readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) co
 }
 void MipsCpu::requestNmi() noexcept { pendingNmi_ = true; }
 void MipsCpu::setTlbEnabled(bool enabled) noexcept { tlbEnabled_ = enabled; }
+bool MipsCpu::tlbEnabled() const noexcept { return tlbEnabled_; }
 void MipsCpu::setHaltOnException(bool enabled) noexcept {
     haltOnExceptionEnabled_ = enabled;
     if (!enabled) haltedOnException_ = false;
