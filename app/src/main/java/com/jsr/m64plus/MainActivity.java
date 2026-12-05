@@ -321,12 +321,20 @@ public final class MainActivity extends Activity {
             audioTrack.play();
             audioPlaybackThread = new Thread(() -> {
                 final short[] buffer = new short[AUDIO_SAMPLES_PER_WRITE];
+                int activeRate = rate;
                 while (audioPlaybackRequested) {
+                    int currentRate;
                     synchronized (nativeMachineLock) {
                         if (!audioPlaybackRequested || nativeMachineHandle == 0L) break;
                         nativeReadAiSamples(nativeMachineHandle, buffer);
+                        currentRate = Math.max(8000, Math.min(48000,
+                                nativeGetAiSampleRate(nativeMachineHandle)));
                     }
                     AudioTrack track = audioTrack;
+                    if (currentRate != activeRate) {
+                        try { track.setPlaybackRate(currentRate); activeRate = currentRate; }
+                        catch (IllegalStateException | IllegalArgumentException ignored) { }
+                    }
                     if (track == null) break;
                     if (track.write(buffer, 0, buffer.length) < 0) break;
                 }
