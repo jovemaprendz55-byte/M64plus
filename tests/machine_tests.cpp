@@ -18,6 +18,18 @@ using m64plus::n64::N64Machine;
 namespace {
 void require(bool condition, const char* message);
 
+void testTvTypeDetectionUsesCorrectN64CountryCodes() {
+    using m64plus::n64::TvType;
+    require(m64plus::n64::detectTvType('U') == TvType::Ntsc,
+            "USA country code U selects NTSC");
+    require(m64plus::n64::detectTvType('J') == TvType::Ntsc,
+            "Japan country code J selects NTSC");
+    require(m64plus::n64::detectTvType('P') == TvType::Pal,
+            "Europe country code P selects PAL");
+    require(m64plus::n64::detectTvType('B') == TvType::Mpal,
+            "Brazil country code B selects MPAL");
+}
+
 void testCicDetectionUsesCanonicalBigEndianIpl3Words() {
     std::vector<std::uint8_t> rom(0x1000U, 0U);
     // Distribute the known CIC-X101 IPL3 word sum across big-endian words.
@@ -7993,6 +8005,7 @@ void testCpuCop0TlbRoundTripsIndependentGlobalBits() {
 }
 
 int main() {
+    testTvTypeDetectionUsesCorrectN64CountryCodes();
     testCicDetectionUsesCanonicalBigEndianIpl3Words();
     testCicDetectionRejectsIncompleteIpl3();
     testViScanlineCounterAndInterruptAcknowledge();
