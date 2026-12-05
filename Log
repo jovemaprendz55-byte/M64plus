@@ -79,7 +79,7 @@ CPU recent instruction trace (oldest to newest):
 Estado MMIO no momento da parada:
 MI interruptMask=0x0000003f pending=0
 RSP pc=0x00000000 halted=0 faulted=0 instructions=0
-CPU CP0 Status=0x000000000000ff01 Cause=0x0000000000000000 Count=0x0000000000c417ff
+CPU CP0 Status=0x000000000000ff01 Cause=0x0000000000000000 Count=0x0000000000c027ff
 SP_PC[0x04080000]=0x00000000
 SP_MEM_ADDR[0x04040000]=0x00000000
 SP_DRAM_ADDR[0x04040004]=0x00000000
@@ -88,7 +88,7 @@ SP_WRITE_LENGTH[0x0404000c]=0x00000000
 MI_MODE[0x04300000]=0x00000080
 MI_VERSION[0x04300004]=0x02020102
 MI_INTR[0x04300008]=0x00000000
-VI_CURRENT[0x04400010]=0x000001e8
+VI_CURRENT[0x04400010]=0x0000013a
 VI_INTR[0x0440000c]=0x00000002
 SP_STATUS[0x04040010]=0x00000001
 SP_DMA_BUSY[0x04040018]=0x00000000
@@ -121,7 +121,7 @@ RDRAM sample around first-fault physical page (0x00340BC0-0x00340BE0):
 SI_STATUS[0x04800018]=0x00000000
 
 MI interrupt=0x0 mask=0x3f pending=0x0 sources[SP,SI,AI,VI,PI,DP]=000000 enabled=111111 CP0_Status=0xff01 CP0_Cause=0x0 CP0_Config=0x7006e463
-CPU PC=0x70000720 instrucoes=12851170
+CPU PC=0x70000720 instrucoes=12593122
 CPU ERET snapshot: present=true instructionPC=0x70010a7c targetPC=0x7000071c Status=0xff01 Cause=0x0 EPC=0x7000071c EntryHi=0x7f0bc000 Index=0x80000000 ASID=0x0 TLBProbe=1 TLBResult=0 Physical=0x71c
 CPU exception: present=true code=0 tlbRefill=false halted=false
 CPU exception detail: PC=0x70018e54 instruction=0x0 fetchAddress=0x70018e54 Cause=0x400 EPC=0x70018e54 Status=0xff03 BadVAddr=0x7f0bcc28
@@ -347,7 +347,7 @@ CPU SI/PIF memory reads (last 24 of 3):
     ctx#13 PC=0x70017ba0 instr=0xafa5001c t0=0x70201564 t1=0x70201568 v0=0x0 v1=0x0 a0=0x1fc007fc k0=0xffffffffa4300000 k1=0x1 t2=0x7020148c t8=0x0 sp=0xffffffff803ab378 ra=0x70017ba4 a1=0x8
     ctx#14 PC=0x7001f720 instr=0x3c0ea480 t0=0x70201564 t1=0x70201568 v0=0x0 v1=0x0 a0=0x1fc007fc k0=0xffffffffa4300000 k1=0x1 t2=0x7020148c t8=0x0 sp=0xffffffff803ab378 ra=0x70017ba4 a1=0x8
     ctx#15 PC=0x7001f724 instr=0x8dc40018 t0=0x70201564 t1=0x70201568 v0=0x0 v1=0x0 a0=0x1fc007fc k0=0xffffffffa4300000 k1=0x1 t2=0x7020148c t8=0x0 sp=0xffffffff803ab378 ra=0x70017ba4 a1=0x8
-CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0x1c
+CPU TLB: EntryHi=0x7f0bc000 EntryLo0=0xdb9f EntryLo1=0xdbdf Context=0x3f85e0 Index=0x80000000 Random=0x10
 
 CPU TLB atual (entradas ocupadas):
   index=0 VPN2=0xc00000ffc0000000 ASID=0x0 PageMask=0x0 PFN0=0x80000 PFN1=0x0 V0=1 V1=0 D0=1 D1=0 G=1
