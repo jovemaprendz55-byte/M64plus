@@ -1187,15 +1187,10 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
         << " | READ_LENGTH count=" << bus.spReadLengthWriteCount()
         << " | WRITE_LENGTH count=" << bus.spWriteLengthWriteCount() << "\n";
     std::size_t spStoreCount = 0;
-    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kMemoryWriteHistoryCount; ++i) {
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kSpMemoryWriteHistoryCount; ++i) {
         m64plus::n64::MemoryWriteSnapshot write{};
-        if (!cpu.readMemoryWrite(i, write)) break;
-        const bool isSpRegister =
-                (write.physicalAddress >= Bus::kSpMemAddr &&
-                 write.physicalAddress <= Bus::kSpDmaBusy) ||
-                write.physicalAddress == Bus::kSpPc;
-        if (!isSpRegister) continue;
-        if (spStoreCount == 0) out << "CPU SP store history:";
+        if (!cpu.readSpMemoryWrite(i, write)) break;
+        if (spStoreCount == 0) out << "CPU SP store history (dedicated ring):";
         ++spStoreCount;
         out << "\n  #" << std::dec << spStoreCount
             << " PC=0x" << std::hex << std::setw(16) << write.pc
@@ -1206,7 +1201,7 @@ Java_com_jsr_m64plus_MainActivity_nativeMachineBusDiagnostics(
             << " source=r" << std::dec << write.sourceRegister
             << " sourceValue=0x" << std::hex << std::setw(16) << write.sourceValue;
     }
-    if (spStoreCount == 0) out << "CPU SP store history: none captured";
+    if (spStoreCount == 0) out << "CPU SP store history (dedicated ring): none captured";
     out << "\nCPU instructions captured at first idle-loop entry:";
     if (cpu.waitLoopInstructionCount() == 0U) out << " not reached";
     m64plus::n64::InstructionSnapshot waitLoopEntry{};
