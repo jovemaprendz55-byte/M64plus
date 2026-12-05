@@ -39,9 +39,15 @@ void testAiRegisterWindowAndStatusAcknowledge() {
     require(bus.write32(Bus::kAiBitRate, 0xFFFFFFFFU) &&
             bus.read32(Bus::kAiBitRate, value) && value == 0xFU,
             "AI bit rate is masked to four bits");
-    require(bus.write32(Bus::kAiStatus, 0U) &&
-            bus.read32(Bus::kAiStatus, value) && value == 0U,
+    require(bus.write32(Bus::kAiStatus, 0U),
             "AI status write acknowledges without a bus error");
+    require(bus.read32(Bus::kAiStatus, value) &&
+            value == Bus::kAiStatusDmaBusy,
+            "AI status acknowledge preserves busy while FIFO still has samples");
+    std::int16_t drainedSamples[4096]{};
+    while (bus.readAiSamples(drainedSamples, 4096U) == 4096U) {}
+    require(bus.read32(Bus::kAiStatus, value) && value == 0U,
+            "AI DMA becomes idle after the queued samples are consumed");
     require(bus.region(Bus::kAiBase + 0x18U) == m64plus::n64::BusRegion::Unmapped,
             "AI mapping stops after the six defined registers");
     bus.reset();
