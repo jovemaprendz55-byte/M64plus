@@ -125,6 +125,7 @@ public:
     static constexpr std::size_t kInstructionHistoryCount = 64;
     static constexpr std::size_t kInitialInstructionTraceCount = 64;
     static constexpr std::size_t kMemoryWriteHistoryCount = 16;
+     static constexpr std::size_t kSpMemoryWriteHistoryCount = 16;
     static constexpr std::size_t kRefillTraceCount = 128;
     static constexpr std::size_t kMemoryReadHistoryCount = 128;
     static constexpr std::size_t kFirstFaultTraceCount = 16;
@@ -200,6 +201,8 @@ public:
                                  InstructionSnapshot& output) const noexcept;
     bool readMemoryWrite(std::size_t chronologicalIndex,
                          MemoryWriteSnapshot& output) const noexcept;
+    bool readSpMemoryWrite(std::size_t chronologicalIndex,
+                           MemoryWriteSnapshot& output) const noexcept;
     bool readRefillInstruction(std::size_t chronologicalIndex,
                                InstructionSnapshot& output) const noexcept;
     bool readMemoryRead(std::size_t chronologicalIndex,
@@ -265,6 +268,9 @@ private:
     std::array<MemoryWriteSnapshot, kMemoryWriteHistoryCount> memoryWriteHistory_{};
     std::size_t memoryWriteHistoryNext_ = 0;
     std::size_t memoryWriteHistorySize_ = 0;
+    std::array<MemoryWriteSnapshot, kSpMemoryWriteHistoryCount> spMemoryWriteHistory_{};
+    std::size_t spMemoryWriteHistoryNext_ = 0;
+    std::size_t spMemoryWriteHistorySize_ = 0;
     bool tlbEnabled_ = false;
     bool hasLastException_ = false;
     bool lastExceptionTlbRefill_ = false;
