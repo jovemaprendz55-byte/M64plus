@@ -55,7 +55,7 @@ CicInfo detectCicFromIpl3(const std::uint8_t* rom, std::size_t size) noexcept {
 TvType detectTvType(std::uint8_t countryCode) noexcept {
     switch (countryCode) {
         case 'P': case 'D': case 'F': case 'I': case 'S':
-        case 'U': case 'X': case 'Y': case 'A': case 'L':
+        case 'X': case 'Y': case 'A': case 'L':
             return TvType::Pal;
         case 'B':
             return TvType::Mpal;
