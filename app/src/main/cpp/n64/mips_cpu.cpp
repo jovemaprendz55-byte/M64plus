@@ -2546,6 +2546,11 @@ bool MipsCpu::stepMemory(Memory& memory) {
                     (storeAddress >= Bus::kSpMemAddr &&
                      storeAddress <= Bus::kSpDmaBusy) ||
                     storeAddress == Bus::kSpPc;
+            // SI PIF DMA trigger registers are write-only. Preserve the CPU
+            // store operand instead of requiring an MMIO readback that fails.
+            const bool writesSiRegister =
+                    storeAddress >= Bus::kSiBase &&
+                    storeAddress < Bus::kSiBase + 0x20U;
             const bool writesInterruptAcknowledge =
                     (storeAddress <= Bus::kViCurrent &&
                      writeEnd > Bus::kViCurrent) ||
@@ -2555,10 +2560,9 @@ bool MipsCpu::stepMemory(Memory& memory) {
                 writesSpRegister || writesInterruptAcknowledge || touchesSiPif) {
                 const std::uint32_t observedAddress = storeAddress & ~3U;
                 std::uint32_t observed = 0;
-                // MMIO registers are not backed by ordinary RDRAM, so
-                // memory.read32() cannot read them back. Preserve the CPU's
-                // actual store operand for SP task-register diagnostics.
-                const bool haveObservedValue = writesSpRegister
+                // MMIO registers are not backed by ordinary RDRAM. Preserve
+                // write-only SP and SI register operands without readback.
+                const bool haveObservedValue = (writesSpRegister || writesSiRegister)
                         ? (observed = static_cast<std::uint32_t>(b), true)
                         : memory.read32(observedAddress, observed);
                 if (haveObservedValue)
