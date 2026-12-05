@@ -1247,7 +1247,7 @@ Java_com_jsr_m64plus_MainActivity_nativeGetRdpDiagnostic(
            << " CURRENT=0x" << dpCurrent
            << " STATUS=0x" << dpStatus
            << std::dec
-           << " restantes=" << bus.dpCommandsRemaining()
+           << " palavras64_restantes=" << bus.dpCommandsRemaining()
            << " colorImage=" << (machine->rdp().hasColorImage ? "sim" : "nao");
     return env->NewStringUTF(report.str().c_str());
 }
