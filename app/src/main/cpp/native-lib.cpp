@@ -911,6 +911,20 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                    << " D1=" << (entry.oddDirty ? 1 : 0)
                    << " G=" << (entry.global ? 1 : 0);
         }
+        report << "\nCPU historico de operacoes TLB (1=TLBP 2=TLBR 3=TLBWI 4=TLBWR):";
+        for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
+            m64plus::n64::TlbOperationSnapshot operation{};
+            if (!cpu.readTlbOperation(i, operation)) break;
+            report << "\n  op=" << std::dec << static_cast<unsigned>(operation.operation)
+                   << " PC=0x" << std::hex << operation.pc
+                   << " EntryHi=0x" << operation.entryHi
+                   << " PageMask=0x" << operation.pageMask
+                   << " EntryLo0=0x" << operation.entryLo0
+                   << " EntryLo1=0x" << operation.entryLo1
+                   << " Index=0x" << operation.index
+                   << " TargetIndex=0x" << operation.targetIndex
+                   << " Random=0x" << operation.random << std::dec;
+        }
     }
     const auto& eret = cpu.lastExceptionReturn();
     if (eret.valid) {
