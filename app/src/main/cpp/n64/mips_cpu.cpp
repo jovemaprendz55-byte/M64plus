@@ -254,6 +254,7 @@ void MipsCpu::reset(std::uint64_t pc) {
     lastExceptionBadVAddr_ = 0;
     hasFirstNonInterruptException_ = false;
     firstFaultPc_ = 0;
+    firstFaultExecuted_ = 0;
     firstFaultInstruction_ = 0;
     firstFaultPhysicalAddress_ = 0;
     firstFaultCode_ = 0;
@@ -297,6 +298,7 @@ std::uint64_t MipsCpu::lastExceptionStatus() const noexcept { return lastExcepti
 std::uint64_t MipsCpu::lastExceptionBadVAddr() const noexcept { return lastExceptionBadVAddr_; }
 bool MipsCpu::hasFirstNonInterruptException() const noexcept { return hasFirstNonInterruptException_; }
 std::uint64_t MipsCpu::firstFaultPc() const noexcept { return firstFaultPc_; }
+std::uint64_t MipsCpu::firstFaultExecuted() const noexcept { return firstFaultExecuted_; }
 std::uint32_t MipsCpu::firstFaultInstruction() const noexcept { return firstFaultInstruction_; }
 std::uint32_t MipsCpu::firstFaultPhysicalAddress() const noexcept { return firstFaultPhysicalAddress_; }
 std::uint8_t MipsCpu::firstFaultCode() const noexcept { return firstFaultCode_; }
@@ -713,6 +715,7 @@ bool MipsCpu::stepMemory(Memory& memory) {
         if (code != ExceptionCode::Interrupt && !hasFirstNonInterruptException_) {
             hasFirstNonInterruptException_ = true;
             firstFaultPc_ = lastExceptionPc_;
+            firstFaultExecuted_ = executed_;
             firstFaultInstruction_ = lastExceptionInstruction_;
             firstFaultPhysicalAddress_ = lastExceptionPhysicalAddress_;
             firstFaultCode_ = lastExceptionCode_;
