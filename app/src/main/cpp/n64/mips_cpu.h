@@ -163,6 +163,7 @@ public:
     std::uint64_t lastExceptionBadVAddr() const noexcept;
     bool hasFirstNonInterruptException() const noexcept;
     std::uint64_t firstFaultPc() const noexcept;
+    std::uint64_t firstFaultExecuted() const noexcept;
     std::uint32_t firstFaultInstruction() const noexcept;
     std::uint32_t firstFaultPhysicalAddress() const noexcept;
     std::uint8_t firstFaultCode() const noexcept;
@@ -287,6 +288,7 @@ private:
     std::uint64_t lastExceptionBadVAddr_ = 0;
     bool hasFirstNonInterruptException_ = false;
     std::uint64_t firstFaultPc_ = 0;
+    std::uint64_t firstFaultExecuted_ = 0;
     std::uint32_t firstFaultInstruction_ = 0;
     std::uint32_t firstFaultPhysicalAddress_ = 0;
     std::uint8_t firstFaultCode_ = 0;
