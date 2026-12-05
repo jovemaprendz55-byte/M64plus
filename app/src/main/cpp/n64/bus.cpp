@@ -41,6 +41,8 @@ void Bus::reset() noexcept {
     viRegisters_.fill(0);
     aiRegisters_.fill(0);
     aiStatus_ = 0;
+    aiFifo_.fill(0);
+    aiFifoRead_ = aiFifoWrite_ = aiFifoCount_ = 0U;
     viClockRemainder_ = 0;
     viLineClock_ = 0;
     spMemAddr_ = 0;
@@ -644,15 +646,15 @@ bool Bus::writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept {
         aiRegisters_[0] = value & 0x00FFFFF8U;
         return true;
     case kAiLength:
-        // Retain the programmed length until the audio DMA engine is implemented.
         aiRegisters_[1] = value & 0x0003FFF8U;
-        return true;
+        return performAiDma();
     case kAiControl:
         aiRegisters_[2] = value & 1U;
         return true;
     case kAiStatus:
         // AI_STATUS is write-to-acknowledge, not a writable data register.
-        aiStatus_ &= ~(kAiStatusDmaBusy | kAiStatusFifoFull);
+        aiStatus_ &= ~kAiStatusFifoFull;
+        if (aiFifoCount_ == 0U) aiStatus_ &= ~kAiStatusDmaBusy;
         setMiInterrupt(2U, false);
         return true;
     case kAiDacRate:
@@ -664,6 +666,58 @@ bool Bus::writeAiRegister(std::uint32_t address, std::uint32_t value) noexcept {
     default:
         return false;
     }
+}
+
+
+bool Bus::performAiDma() noexcept {
+    const std::size_t requested = static_cast<std::size_t>(aiRegisters_[1] & 0x0003FFF8U);
+    if (requested == 0U) return true;
+    // AI transfers big-endian, interleaved signed 16-bit stereo PCM.
+    const std::size_t byteCount = requested & ~std::size_t(3U);
+    const std::size_t sampleCount = byteCount / 2U;
+    if (sampleCount > kAiFifoSamples - aiFifoCount_) {
+        aiStatus_ |= kAiStatusFifoFull;
+        return false;
+    }
+    const std::uint32_t address = aiRegisters_[0] & 0x00FFFFF8U;
+    if (static_cast<std::uint64_t>(address) + byteCount > Rdram::kSize) {
+        aiStatus_ |= kAiStatusFifoFull;
+        return false;
+    }
+    aiStatus_ |= kAiStatusDmaBusy;
+    for (std::size_t i = 0; i < sampleCount; ++i) {
+        std::uint16_t raw = 0U;
+        if (!rdram_.read16(address + static_cast<std::uint32_t>(i * 2U), raw)) {
+            aiStatus_ |= kAiStatusFifoFull;
+            return false;
+        }
+        aiFifo_[aiFifoWrite_] = static_cast<std::int16_t>(raw);
+        aiFifoWrite_ = (aiFifoWrite_ + 1U) % kAiFifoSamples;
+        ++aiFifoCount_;
+    }
+    aiRegisters_[0] = (address + static_cast<std::uint32_t>(byteCount)) & 0x00FFFFFFU;
+    return true;
+}
+
+std::size_t Bus::readAiSamples(std::int16_t* output, std::size_t sampleCount) noexcept {
+    if (output == nullptr || sampleCount == 0U) return 0U;
+    const std::size_t count = std::min(sampleCount, aiFifoCount_);
+    for (std::size_t i = 0; i < count; ++i) {
+        output[i] = aiFifo_[aiFifoRead_];
+        aiFifoRead_ = (aiFifoRead_ + 1U) % kAiFifoSamples;
+    }
+    aiFifoCount_ -= count;
+    if (aiFifoCount_ == 0U) {
+        aiStatus_ &= ~kAiStatusDmaBusy;
+        setMiInterrupt(2U, true);
+    }
+    return count;
+}
+
+std::uint32_t Bus::aiSampleRate() const noexcept {
+    constexpr std::uint64_t kN64NtscClock = 48681812ULL;
+    return static_cast<std::uint32_t>(kN64NtscClock /
+        (static_cast<std::uint64_t>(aiRegisters_[4] & 0x3FFFU) + 1ULL));
 }
 
 bool Bus::readViRegister(std::uint32_t address, std::uint32_t& value) const noexcept {
