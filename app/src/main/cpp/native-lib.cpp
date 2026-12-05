@@ -725,6 +725,31 @@ Java_com_jsr_m64plus_MainActivity_nativeLoadCartridge(
 }
 
 extern "C" JNIEXPORT jint JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeReadAiSamples(
+        JNIEnv* env, jclass, jlong handle, jshortArray output) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr || output == nullptr) return 0;
+    const jsize length = env->GetArrayLength(output);
+    if (length <= 0) return 0;
+    jshort* samples = env->GetShortArrayElements(output, nullptr);
+    if (samples == nullptr) return 0;
+    std::fill(samples, samples + length, static_cast<jshort>(0));
+    const std::size_t read = machine->bus().readAiSamples(
+            reinterpret_cast<std::int16_t*>(samples), static_cast<std::size_t>(length));
+    env->ReleaseShortArrayElements(output, samples, 0);
+    return static_cast<jint>(read);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeGetAiSampleRate(JNIEnv*, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    return machine == nullptr ? 32000 :
+            static_cast<jint>(machine->bus().aiSampleRate());
+}
+
+extern "C" JNIEXPORT jint JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeRunCpuSlice(
         JNIEnv*, jclass, jlong handle, jint instructionBudget) {
     auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
