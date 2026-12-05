@@ -816,6 +816,40 @@ Java_com_jsr_m64plus_MainActivity_nativeGetDiagnosticLog(
     return env->NewStringUTF(report.str().c_str());
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
+        JNIEnv* env, jclass, jlong handle) {
+    auto* machine = reinterpret_cast<m64plus::n64::N64Machine*>(
+            static_cast<std::uintptr_t>(handle));
+    if (machine == nullptr) return env->NewStringUTF("CPU: máquina indisponível");
+
+    const auto& cpu = machine->cpu();
+    const auto& cp0 = cpu.cp0();
+    std::uint32_t instruction = 0;
+    const std::uint64_t pc = cpu.pc();
+    const bool instructionRead = pc <= 0xFFFFFFFFULL &&
+            machine->bus().read32(static_cast<std::uint32_t>(pc), instruction);
+    std::ostringstream report;
+    report << "CPU diagnóstico"
+           << " PC=0x" << std::hex << pc
+           << " instr=" << (instructionRead ? "0x" : "indisponível")
+           << (instructionRead ? instruction : 0U)
+           << " Cause=0x" << cp0.read(m64plus::n64::Cp0::kCause)
+           << " Status=0x" << cp0.read(m64plus::n64::Cp0::kStatus)
+           << " EPC=0x" << cp0.read(m64plus::n64::Cp0::kEpc)
+           << " BadVAddr=0x" << cp0.read(m64plus::n64::Cp0::kBadVAddr)
+           << std::dec
+           << " instrucoes=" << cpu.instructionsExecuted()
+           << " exception=" << (cpu.hasLastException() ? "sim" : "nao")
+           << " exceptionCode=" << static_cast<unsigned>(cpu.lastExceptionCode())
+           << " exceptionPC=0x" << std::hex << cpu.lastExceptionPc()
+           << " exceptionInstr=0x" << cpu.lastExceptionInstruction()
+           << std::dec
+           << " haltedException=" << (cpu.haltedOnException() ? "sim" : "nao")
+           << " SP_HALT=" << (machine->bus().spHalted() ? "sim" : "nao");
+    return env->NewStringUTF(report.str().c_str());
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_jsr_m64plus_MainActivity_nativeRunRdpSlice(
         JNIEnv*, jclass, jlong handle, jint commandBudget) {
