@@ -80,6 +80,7 @@ public final class MainActivity extends Activity {
     private static native int nativeRunRdpSlice(long handle, int commandBudget);
     private static native String nativeGetFramebufferDiagnostic(long handle);
     private static native String nativeGetRdpDiagnostic(long handle);
+    private static native String nativeGetCpuExecutionDiagnostic(long handle);
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null);
         nativeMachineHandle = nativeCreateMachine();
@@ -194,13 +195,16 @@ public final class MainActivity extends Activity {
 
     private void copyDiagnosticLogs() {
         final String cpuPc;
+        final String cpuExecutionState;
         final String rdpState;
         synchronized (nativeMachineLock) {
             if (nativeMachineHandle == 0L) {
                 cpuPc = "indisponível";
+                cpuExecutionState = "indisponível";
                 rdpState = "indisponível";
             } else {
                 cpuPc = "0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle));
+                cpuExecutionState = nativeGetCpuExecutionDiagnostic(nativeMachineHandle);
                 rdpState = nativeGetRdpDiagnostic(nativeMachineHandle);
             }
         }
@@ -208,6 +212,7 @@ public final class MainActivity extends Activity {
                 + "ROM iniciada: " + cartridgeBooted + "\n"
                 + "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n"
                 + "CPU PC: " + cpuPc + "\n"
+                + "CPU execução: " + cpuExecutionState + "\n"
                 + "RSP instruções na sessão: " + rspInstructionsTotal + "\n"
                 + "RDP comandos na sessão: " + rdpCommandsTotal + "\n"
                 + "RDP estado: " + rdpState + "\n";
