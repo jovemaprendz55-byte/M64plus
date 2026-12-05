@@ -856,6 +856,34 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                << " sp=0x" << item.sp << " ra=0x" << item.ra
                << std::dec;
     }
+    if (cpu.hasFirstNonInterruptException()) {
+        report << "\nCPU primeira falha nao-interrupcao"
+               << " code=" << static_cast<unsigned>(cpu.firstFaultCode())
+               << " PC=0x" << std::hex << cpu.firstFaultPc()
+               << " instr=0x" << cpu.firstFaultInstruction()
+               << " EPC=0x" << cpu.firstFaultEpc()
+               << " BadVAddr=0x" << cpu.firstFaultBadVAddr()
+               << " Cause=0x" << cpu.firstFaultCause()
+               << " EntryHi=0x" << cpu.firstFaultEntryHi()
+               << " TLBchecked=" << std::dec << (cpu.firstFaultTlbChecked() ? 1 : 0)
+               << " TLBprobe=" << cpu.firstFaultTlbProbeIndex()
+               << " TLBresult=" << static_cast<unsigned>(cpu.firstFaultTlbResult());
+    } else {
+        report << "\nCPU primeira falha nao-interrupcao=nenhuma";
+    }
+    const auto& eret = cpu.lastExceptionReturn();
+    if (eret.valid) {
+        report << "\nCPU ultimo ERET"
+               << " instructionPC=0x" << std::hex << eret.instructionPc
+               << " targetPC=0x" << eret.targetPc
+               << " EPC=0x" << eret.epc
+               << " Status=0x" << eret.status
+               << " Cause=0x" << eret.cause
+               << " EntryHi=0x" << eret.entryHi
+               << " TLBprobe=" << std::dec << eret.tlbProbeIndex
+               << " TLBresult=" << static_cast<unsigned>(eret.tlbResult)
+               << " Physical=0x" << std::hex << eret.physicalAddress;
+    }
     return env->NewStringUTF(report.str().c_str());
 }
 
