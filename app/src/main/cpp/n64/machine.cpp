@@ -9,52 +9,98 @@ namespace m64plus::n64 {
 N64Machine::N64Machine() { reset(); }
 
 bool N64Machine::bootCartridgeIpl3Hle() noexcept {
-    constexpr std::size_t kBootBlockSize = 0x1000U;
+    constexpr std::size_t kIpl3ProbeSize = 0x1000U;
+    constexpr std::size_t kBootCodeOffset = 0x1000U;
+    constexpr std::size_t kBootCodeMaxSize = 0x100000U;
     constexpr std::uint64_t kBootStatus = 0x34000000ULL;
+    constexpr std::uint32_t kKseg0Base = 0x80000000U;
+    constexpr std::uint32_t kKseg1Base = 0xA0000000U;
 
-    // IPL3 occupies ROM offsets 0x40..0xFFF. Do not copy the game payload,
-    // initialize final OS boot parameters, or jump to the cartridge entry point:
-    // those are responsibilities of the IPL3 that we are about to execute.
-    if (bus_.cartridgeSize() < kBootBlockSize) return false;
+    const std::size_t romSize = bus_.cartridgeSize();
+    if (romSize < kBootCodeOffset + 4U) return false;
 
-    std::vector<std::uint8_t> bootBlock;
+    // Read the IPL3 bytes only to identify the CIC variant. They are never
+    // copied to SP DMEM and are never executed by the CPU.
+    std::vector<std::uint8_t> ipl3Probe;
+    std::vector<std::uint8_t> bootCode;
     try {
-        bootBlock.resize(kBootBlockSize);
+        ipl3Probe.resize(std::min(kIpl3ProbeSize, romSize));
+        const std::size_t availableBootCode = romSize - kBootCodeOffset;
+        bootCode.resize(std::min(kBootCodeMaxSize, availableBootCode));
     } catch (...) {
         return false;
     }
-    for (std::size_t i = 0; i < bootBlock.size(); ++i) {
+
+    for (std::size_t i = 0; i < ipl3Probe.size(); ++i) {
         if (!bus_.read8(Bus::kCartridgeBase + static_cast<std::uint32_t>(i),
-                        bootBlock[i])) return false;
+                        ipl3Probe[i])) return false;
     }
 
-    const CicInfo cicInfo = detectCicFromIpl3(bootBlock.data(), bootBlock.size());
-    const TvType tvType = detectTvType(bootBlock[0x3EU]);
+    std::uint32_t entryPoint = 0;
+    for (unsigned i = 0; i < 4U; ++i) {
+        std::uint8_t byte = 0;
+        if (!bus_.read8(Bus::kCartridgeBase + 8U + i, byte)) return false;
+        entryPoint = (entryPoint << 8U) | byte;
+    }
+    if ((entryPoint & 3U) != 0U) return false;
 
-    // HLE replaces the internal PIF boot ROM handoff. The inserted cartridge
-    // remains present across reset; only its first 4 KiB are staged in SP DMEM.
+    const CicInfo cicInfo = detectCicFromIpl3(ipl3Probe.data(), ipl3Probe.size());
+    const TvType tvType = detectTvType(ipl3Probe.size() > 0x3EU
+        ? ipl3Probe[0x3EU] : 0U);
+
+    // CIC-6103 and CIC-6106 IPL3 variants adjust the header boot address
+    // before transferring control. Preserve that hardware-visible result.
+    if (cicInfo.type == CicType::X103) entryPoint -= 0x00100000U;
+    else if (cicInfo.type == CicType::X106) entryPoint -= 0x00200000U;
+
+    const std::uint32_t segment = entryPoint & 0xE0000000U;
+    if (segment != kKseg0Base && segment != kKseg1Base) return false;
+    const std::uint32_t physicalEntry = entryPoint & 0x1FFFFFFFU;
+    if (physicalEntry >= Bus::kRdramBase + 0x00800000U ||
+        bootCode.size() > 0x00800000U - physicalEntry) return false;
+
+    for (std::size_t i = 0; i < bootCode.size(); ++i) {
+        if (!bus_.read8(Bus::kCartridgeBase +
+                            static_cast<std::uint32_t>(kBootCodeOffset + i),
+                        bootCode[i])) return false;
+    }
+
     reset();
-    for (std::uint32_t i = 0; i < kBootBlockSize; ++i) {
-        if (!bus_.write8(Bus::kSpDmemBase + i, bootBlock[i])) return false;
+
+    // HLE IPL3 work: load the cartridge's first boot segment into RDRAM.
+    // A short ROM leaves the remainder zeroed by reset(), matching zero-filled
+    // cartridge reads without copying or executing the ROM's IPL3 instructions.
+    for (std::size_t i = 0; i < bootCode.size(); ++i) {
+        if (!bus_.write8(physicalEntry + static_cast<std::uint32_t>(i),
+                         bootCode[i])) return false;
     }
 
-    // The VR4300 fetches the real IPL3 at A4000040 through the SP DMEM bus map.
-    // Keep the boot arguments consistent with the IPL2-to-IPL3 handoff profile.
-    const std::uint64_t bootPc = 0xFFFFFFFFA4000040ULL;
-    cpu_.reset(bootPc);
-    cpu_.setTlbEnabled(true);
-    cpu_.setRegister(11U, bootPc);                  // t3: IPL3 entry
-    cpu_.setRegister(19U, 0U);                      // s3: cartridge ROM
-    cpu_.setRegister(20U, static_cast<std::uint64_t>(tvType)); // s4: TV type
-    cpu_.setRegister(21U, 0U);                      // s5: cold reset
-    cpu_.setRegister(22U, cicInfo.seed);            // s6: CIC seed
-    cpu_.setRegister(23U, 0U);                      // s7: IPL2 version
-    cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL);   // sp: SP DMEM stack
-    // IPL2 configures the VR4300 cache algorithm before handing control to IPL3.
-    if (!cpu_.setCp0Register(Cp0::kConfig, 0x0006E463ULL)) return false;
-    return cpu_.setCp0Register(Cp0::kStatus, kBootStatus);
-}
+    const auto writeBootWord = [this](std::uint32_t address,
+                                      std::uint32_t value) noexcept {
+        return bus_.write32(address, value);
+    };
+    const std::uint32_t romBase = 0xB0000000U;
+    if (!writeBootWord(0x00000300U, static_cast<std::uint32_t>(tvType)) ||
+        !writeBootWord(0x00000304U, 0U) ||
+        !writeBootWord(0x00000308U, romBase) ||
+        !writeBootWord(0x0000030CU, 0U) ||
+        !writeBootWord(0x00000310U, cicInfo.osCicId) ||
+        !writeBootWord(0x00000314U, 0U) ||
+        !writeBootWord(0x00000318U, static_cast<std::uint32_t>(Bus::kRdramBase + 0x00800000U)) ||
+        !writeBootWord(0x000003F0U, static_cast<std::uint32_t>(Bus::kRdramBase + 0x00800000U)))
+        return false;
 
+    const std::uint64_t cpuEntry = static_cast<std::uint64_t>(
+        static_cast<std::int64_t>(static_cast<std::int32_t>(entryPoint)));
+    cpu_.reset(cpuEntry);
+    cpu_.setTlbEnabled(false);
+    if (!cpu_.setCp0Register(Cp0::kConfig, 0x0006E463ULL)) return false;
+    if (!cpu_.setCp0Register(Cp0::kStatus, kBootStatus)) return false;
+    cpu_.setRegister(29U, 0xFFFFFFFFA4001FF0ULL);
+    cpu_.setRegister(20U, static_cast<std::uint64_t>(tvType));
+    cpu_.setRegister(22U, cicInfo.seed);
+    return true;
+}
 void N64Machine::reset() noexcept {
     bus_.reset();
     cpu_.reset();
