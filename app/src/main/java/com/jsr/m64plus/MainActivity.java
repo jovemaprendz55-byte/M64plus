@@ -193,15 +193,24 @@ public final class MainActivity extends Activity {
     }
 
     private void copyDiagnosticLogs() {
+        final String cpuPc;
+        final String rdpState;
+        synchronized (nativeMachineLock) {
+            if (nativeMachineHandle == 0L) {
+                cpuPc = "indisponível";
+                rdpState = "indisponível";
+            } else {
+                cpuPc = "0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle));
+                rdpState = nativeGetRdpDiagnostic(nativeMachineHandle);
+            }
+        }
         String report = "M64plus — LOG NOVO\n"
                 + "ROM iniciada: " + cartridgeBooted + "\n"
                 + "Status: " + (cpuStatusView == null ? "indisponível" : cpuStatusView.getText()) + "\n"
-                + "CPU PC: " + (nativeMachineHandle == 0L ? "indisponível"
-                    : "0x" + Long.toHexString(nativeMachineCpuPc(nativeMachineHandle))) + "\n"
+                + "CPU PC: " + cpuPc + "\n"
                 + "RSP instruções na sessão: " + rspInstructionsTotal + "\n"
                 + "RDP comandos na sessão: " + rdpCommandsTotal + "\n"
-                + "RDP estado: " + (nativeMachineHandle == 0L ? "indisponível"
-                    : nativeGetRdpDiagnostic(nativeMachineHandle)) + "\n";
+                + "RDP estado: " + rdpState + "\n";
         ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (clipboard != null) {
             clipboard.setPrimaryClip(ClipData.newPlainText("M64plus log novo", report));
