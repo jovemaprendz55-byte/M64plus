@@ -923,6 +923,28 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                    << " D1=" << (entry.oddDirty ? 1 : 0)
                    << " G=" << (entry.global ? 1 : 0);
         }
+        report << "\nCPU ultimas gravacoes TLB antes da primeira falha (por indice):";
+        for (std::size_t i = 0; i < m64plus::n64::Tlb::kEntryCount; ++i) {
+            m64plus::n64::TlbOperationSnapshot write{};
+            if (!cpu.readPreFirstFaultTlbWrite(i, write)) continue;
+            report << "\n  index=" << std::dec << i
+                   << " op=" << static_cast<unsigned>(write.operation)
+                   << " PC=0x" << std::hex << write.pc
+                   << " executed=" << std::dec << write.executedAtOperation
+                   << " EntryHi=0x" << std::hex << write.entryHi
+                   << " PageMask=0x" << write.pageMask
+                   << " EntryLo0=0x" << write.entryLo0
+                   << " EntryLo1=0x" << write.entryLo1;
+            if (write.targetEntryRead) {
+                const auto& entry = write.targetEntry;
+                report << " VPN2=0x" << entry.virtualPairBase
+                       << " PFN0=0x" << entry.evenPfn << " PFN1=0x" << entry.oddPfn
+                       << " V0=" << std::dec << (entry.evenValid ? 1 : 0)
+                       << " V1=" << (entry.oddValid ? 1 : 0)
+                       << " G0=" << (entry.evenGlobal ? 1 : 0)
+                       << " G1=" << (entry.oddGlobal ? 1 : 0);
+            }
+        }
         report << "\nCPU historico de operacoes TLB (1=TLBP 2=TLBR 3=TLBWI 4=TLBWR):";
         for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kTlbHistoryCount; ++i) {
             m64plus::n64::TlbOperationSnapshot operation{};
