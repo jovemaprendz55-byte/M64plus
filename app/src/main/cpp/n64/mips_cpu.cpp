@@ -275,6 +275,8 @@ void MipsCpu::reset(std::uint64_t pc) {
     firstFaultTrace_ = {};
     firstFaultTraceSize_ = 0;
     firstFaultTlbEntries_ = {};
+    preFirstFaultTlbWrites_ = {};
+    preFirstFaultTlbWriteValid_.fill(false);
 }
 std::uint64_t MipsCpu::reg(unsigned index) const noexcept {
     return index < gpr_.size() ? (index == 0 ? 0 : gpr_[index]) : 0;
@@ -327,6 +329,13 @@ bool MipsCpu::readFirstFaultInstruction(std::size_t index, InstructionSnapshot& 
 bool MipsCpu::readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept {
     if (index >= firstFaultTlbEntries_.size()) return false;
     output = firstFaultTlbEntries_[index];
+    return true;
+}
+bool MipsCpu::readPreFirstFaultTlbWrite(std::size_t index,
+                                        TlbOperationSnapshot& output) const noexcept {
+    if (index >= preFirstFaultTlbWrites_.size() || !preFirstFaultTlbWriteValid_[index])
+        return false;
+    output = preFirstFaultTlbWrites_[index];
     return true;
 }
 void MipsCpu::requestNmi() noexcept { pendingNmi_ = true; }
@@ -396,6 +405,14 @@ void MipsCpu::recordTlbOperation(std::uint8_t operation, std::uint64_t targetInd
         item.entry3OddPfn = entry3.oddPfn;
         item.entry3EvenValid = entry3.evenValid;
         item.entry3OddValid = entry3.oddValid;
+    }
+    if ((operation == 3U || operation == 4U) && !hasFirstNonInterruptException_ &&
+        targetIndex < preFirstFaultTlbWrites_.size()) {
+        TlbOperationSnapshot write = item;
+        write.targetEntryRead = tlb_.readEntry(static_cast<std::size_t>(targetIndex),
+                                               write.targetEntry);
+        preFirstFaultTlbWrites_[static_cast<std::size_t>(targetIndex)] = write;
+        preFirstFaultTlbWriteValid_[static_cast<std::size_t>(targetIndex)] = true;
     }
     tlbHistoryNext_ = (tlbHistoryNext_ + 1U) % kTlbHistoryCount;
     if (tlbHistorySize_ < kTlbHistoryCount) ++tlbHistorySize_;
