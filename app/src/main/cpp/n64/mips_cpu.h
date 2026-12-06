@@ -88,6 +88,8 @@ struct TlbOperationSnapshot {
     std::uint32_t entry3OddPfn = 0;
     bool entry3EvenValid = false;
     bool entry3OddValid = false;
+    bool targetEntryRead = false;
+    TlbEntryData targetEntry{};
 };
 
 struct ExceptionEventSnapshot {
@@ -185,6 +187,7 @@ public:
     std::size_t firstFaultInstructionCount() const noexcept;
     bool readFirstFaultInstruction(std::size_t index, InstructionSnapshot& output) const noexcept;
     bool readFirstFaultTlbEntry(std::size_t index, TlbEntryData& output) const noexcept;
+    bool readPreFirstFaultTlbWrite(std::size_t index, TlbOperationSnapshot& output) const noexcept;
     const Cp0& cp0() const noexcept;
     const ExceptionReturnSnapshot& lastExceptionReturn() const noexcept;
     bool readExceptionEvent(std::size_t chronologicalIndex, ExceptionEventSnapshot& output) const noexcept;
@@ -310,5 +313,7 @@ private:
     std::array<InstructionSnapshot, kFirstFaultTraceCount> firstFaultTrace_{};
     std::size_t firstFaultTraceSize_ = 0;
     std::array<TlbEntryData, 32> firstFaultTlbEntries_{};
+    std::array<TlbOperationSnapshot, 32> preFirstFaultTlbWrites_{};
+    std::array<bool, 32> preFirstFaultTlbWriteValid_{};
 };
 }
