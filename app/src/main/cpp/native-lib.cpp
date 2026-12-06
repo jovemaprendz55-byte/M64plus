@@ -968,6 +968,35 @@ Java_com_jsr_m64plus_MainActivity_nativeGetCpuExecutionDiagnostic(
                    << " Entry3V1=" << (operation.entry3OddValid ? 1 : 0) << std::hex << std::dec;
         }
     }
+    report << "\nCPU historico de excecoes (vetor escolhido):";
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kExceptionHistoryCount; ++i) {
+        m64plus::n64::ExceptionEventSnapshot event{};
+        if (!cpu.readExceptionEvent(i, event)) break;
+        report << "\n  code=" << std::dec << static_cast<unsigned>(event.code)
+               << " PC=0x" << std::hex << event.pc
+               << " BadVAddr=0x" << event.badAddress
+               << " Cause=0x" << event.cause
+               << " EPC=0x" << event.epc
+               << " Status=0x" << event.status
+               << " vector=0x" << event.vector
+               << " TLBrefill=" << std::dec << (event.tlbRefill ? 1 : 0);
+    }
+    report << "\nCPU instrucoes executadas no vetor de refill:";
+    for (std::size_t i = 0; i < m64plus::n64::MipsCpu::kRefillTraceCount; ++i) {
+        m64plus::n64::InstructionSnapshot instruction{};
+        if (!cpu.readRefillInstruction(i, instruction)) break;
+        report << "\n  PC=0x" << std::hex << instruction.pc
+               << " instr=0x" << instruction.instruction
+               << " t0=0x" << instruction.t0
+               << " t1=0x" << instruction.t1
+               << " v0=0x" << instruction.v0
+               << " v1=0x" << instruction.v1
+               << " a0=0x" << instruction.a0
+               << " k0=0x" << instruction.k0
+               << " k1=0x" << instruction.k1
+               << " sp=0x" << instruction.sp
+               << " ra=0x" << instruction.ra << std::dec;
+    }
     const auto& eret = cpu.lastExceptionReturn();
     if (eret.valid) {
         report << "\nCPU ultimo ERET"
