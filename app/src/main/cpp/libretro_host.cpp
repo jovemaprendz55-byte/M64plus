@@ -3,6 +3,7 @@
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <cstdio>
+#include <atomic>
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
@@ -50,6 +51,7 @@ retro_hw_render_callback g_hw_callback{};
 std::string g_system_dir;
 std::string g_save_dir;
 bool g_game_loaded = false;
+std::atomic<uint16_t> g_pad_buttons{0};
 bool g_vulkan_ready = false;
 
 void log_message(enum retro_log_level level, const char* format, ...) {
@@ -66,7 +68,13 @@ void log_message(enum retro_log_level level, const char* format, ...) {
 void audio_sample(int16_t, int16_t) {}
 size_t audio_sample_batch(const int16_t*, size_t frames) { return frames; }
 void input_poll() {}
-int16_t input_state(unsigned, unsigned, unsigned, unsigned) { return 0; }
+int16_t input_state(unsigned port, unsigned device, unsigned, unsigned id) {
+    if (port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
+    const uint16_t buttons = g_pad_buttons.load(std::memory_order_relaxed);
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return static_cast<int16_t>(buttons);
+    if (id >= 16) return 0;
+    return (buttons & (static_cast<uint16_t>(1u) << id)) ? 1 : 0;
+}
 
 void video_refresh(const void* data, unsigned width, unsigned height, size_t) {
     if (!vkfe::is_active()) return;
@@ -284,4 +292,15 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     vkfe::shutdown_public();
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeSetButton(
+    JNIEnv*, jobject, jint buttonId, jboolean pressed) {
+    if (buttonId < 0 || buttonId >= 16) return;
+    const uint16_t mask = static_cast<uint16_t>(1u << buttonId);
+    if (pressed == JNI_TRUE)
+        g_pad_buttons.fetch_or(mask, std::memory_order_relaxed);
+    else
+        g_pad_buttons.fetch_and(static_cast<uint16_t>(~mask), std::memory_order_relaxed);
 }
