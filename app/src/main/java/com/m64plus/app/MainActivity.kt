@@ -340,7 +340,7 @@ private fun GameFolderScreen() {
         return tree.listFiles()
             .filter { file ->
                 file.isFile && file.name?.substringAfterLast('.', "")?.lowercase()
-                    in listOf("z64", "n64", "v64")
+                    ?.let { it in setOf("z64", "n64", "v64") } == true
             }
             .mapNotNull { it.name }
             .sortedBy { it.lowercase() }
