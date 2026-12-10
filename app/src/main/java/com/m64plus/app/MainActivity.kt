@@ -547,16 +547,17 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
                 when {
                     vulkanCapabilities < 0 -> "Verificando a GPU e os recursos Vulkan..."
                     !hasVulkan11 -> "Vulkan 1.1 não foi confirmado neste aparelho. O ParaLLEl-RDP pode não funcionar."
-                    has8BitStorage && has16BitStorage && hasExternalHost -> "Vulkan 1.1 e as três extensões exigidas foram detectados. Ainda falta validar a inicialização real do renderizador."
-                    else -> "Vulkan 1.1 detectado, mas faltam uma ou mais extensões exigidas pelo ParaLLEl-RDP."
+                    !has8BitStorage || !has16BitStorage -> "Vulkan 1.1 detectado, mas os recursos de armazenamento 8/16-bit necessários não foram confirmados."
+                    hasExternalHost -> "Recursos Vulkan principais detectados, incluindo memória externa de host. Ainda falta validar a inicialização real do renderizador."
+                    else -> "Recursos Vulkan principais detectados. Sem external memory host, o ParaLLEl-RDP pode usar um caminho alternativo mais lento."
                 },
-                color = if (hasVulkan11 && has8BitStorage && has16BitStorage && hasExternalHost) Color(0xFF83D6A5) else Color(0xFFFFB36B),
+                color = if (hasVulkan11 && has8BitStorage && has16BitStorage) Color(0xFF83D6A5) else Color(0xFFFFB36B),
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "8-bit storage: ${if (has8BitStorage) "OK" else "não detectado"}  •  16-bit storage: ${if (has16BitStorage) "OK" else "não detectado"}  •  external memory host: ${if (hasExternalHost) "OK" else "não detectado"}",
+                "8-bit storage: ${if (has8BitStorage) "OK" else "não detectado"}  •  16-bit storage: ${if (has16BitStorage) "OK" else "não detectado"}  •  external memory host: ${if (hasExternalHost) "OK" else "ausente (fallback mais lento)}",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 15.sp
