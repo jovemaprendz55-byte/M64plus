@@ -242,6 +242,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         if (g_core.deinit) g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
+        // The negotiated Vulkan destroy callback belongs to the core library.
+        // Tear down Vulkan while that library is still loaded.
+        vkfe::shutdown_public();
         g_core = Core{};
         dlclose(old);
     }
@@ -381,10 +384,13 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
         if (g_core.deinit) g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
+        // destroy_device may point into the core; invoke it before dlclose.
+        vkfe::shutdown_public();
         g_core = Core{};
         dlclose(h);
+    } else {
+        vkfe::shutdown_public();
     }
-    vkfe::shutdown_public();
     g_pad_buttons.store(0, std::memory_order_relaxed);
     g_analog_x.store(0, std::memory_order_relaxed);
     g_analog_y.store(0, std::memory_order_relaxed);
