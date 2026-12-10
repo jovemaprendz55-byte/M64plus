@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -47,13 +48,14 @@ private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
+    val favorites = remember { mutableStateListOf<String>() }
 
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             when (selectedTab) {
                 0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
-                1 -> LibraryScreen()
-                2 -> SimpleSection("Seus favoritos", "Marque seus jogos preferidos para encontrá-los rapidamente.")
+                1 -> LibraryScreen(favorites, onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) })
+                2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
                 else -> SimpleSection("Configurações", "Personalização visual e preferências do M64plus.")
             }
             NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
@@ -179,7 +181,7 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 
 @Composable
-private fun LibraryScreen() {
+private fun LibraryScreen(favorites: List<String>, onToggle: (String) -> Unit) {
     val games = listOf("Super Mario 64", "Mario Kart 64", "The Legend of Zelda: Ocarina of Time", "Star Fox 64", "Donkey Kong 64", "Banjo-Kazooie")
     Column(Modifier.fillMaxSize().background(Night).padding(22.dp).verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(24.dp))
@@ -197,9 +199,38 @@ private fun LibraryScreen() {
                     Text(game, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("Nintendo 64 • Demonstração", color = Muted, fontSize = 10.sp)
                 }
+                IconButton(onClick = { onToggle(game) }) {
+                    Icon(if (game in favorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = "Favoritar", tint = if (game in favorites) Color(0xFFFF6B8A) else Muted)
+                }
             }
         }
         Text("Lista demonstrativa. A importação de ROMs será adicionada em uma próxima etapa.", color = Muted, fontSize = 10.sp)
+    }
+}
+
+
+@Composable
+private fun FavoritesScreen(favorites: List<String>, onRemove: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().background(Night).padding(22.dp)) {
+        Spacer(Modifier.height(24.dp))
+        Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("Seus favoritos", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text(favorites.size.toString() + " jogos salvos", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(18.dp))
+        if (favorites.isEmpty()) {
+            Text("Sua lista está vazia. Favorite jogos na biblioteca.", color = Muted, fontSize = 13.sp)
+        } else {
+            favorites.forEach { game ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(15.dp)).background(Panel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Blue)
+                    Spacer(Modifier.width(12.dp))
+                    Text(game, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { onRemove(game) }) {
+                        Icon(Icons.Rounded.Favorite, contentDescription = "Remover dos favoritos", tint = Color(0xFFFF6B8A))
+                    }
+                }
+            }
+        }
     }
 }
 
