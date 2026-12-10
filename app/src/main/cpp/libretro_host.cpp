@@ -60,6 +60,7 @@ std::atomic<int16_t> g_analog_x{0};
 std::atomic<int16_t> g_analog_y{0};
 std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
+std::atomic<int> g_audio_sample_rate{44100};
 constexpr size_t MAX_AUDIO_SAMPLES = 176400;
 bool g_vulkan_ready = false;
 bool g_context_reset_done = false;
@@ -239,6 +240,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_hw_callback = retro_hw_render_callback{};
     g_vulkan_ready = false;
     g_context_reset_done = false;
+    g_audio_sample_rate.store(44100, std::memory_order_relaxed);
     g_pad_buttons.store(0, std::memory_order_relaxed);
     g_analog_x.store(0, std::memory_order_relaxed);
     g_analog_y.store(0, std::memory_order_relaxed);
@@ -329,6 +331,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_game_loaded = true;
     retro_system_av_info av_info{};
     g_core.get_system_av_info(&av_info);
+    if (av_info.timing.sample_rate >= 22050.0 && av_info.timing.sample_rate <= 96000.0)
+        g_audio_sample_rate.store(static_cast<int>(av_info.timing.sample_rate + 0.5), std::memory_order_relaxed);
     if (!vkfe::is_active() || !g_hw_callback.context_reset) {
         LOGE("Frontend Vulkan não concluiu a negociação do contexto.");
         g_core.unload_game();
@@ -379,6 +383,12 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
     g_context_reset_done = false;
+    g_audio_sample_rate.store(44100, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeGetAudioSampleRate(JNIEnv*, jobject) {
+    return static_cast<jint>(g_audio_sample_rate.load(std::memory_order_relaxed));
 }
 
 extern "C" JNIEXPORT void JNICALL
