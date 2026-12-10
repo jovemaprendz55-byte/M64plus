@@ -46,7 +46,7 @@ O GitHub Actions instala os componentes do Android SDK, compila a variante debug
 
 O M64plus compila o núcleo Mupen64Plus-Next para ARM64 com ParaLLEl-RDP habilitado e inclui o arquivo `libmupen64plus_next_libretro.so` no APK de debug. A ponte nativa usa a API Libretro e um frontend Vulkan Android para negociar a instância, o dispositivo e a apresentação da imagem. A tela experimental de jogo carrega a ROM selecionada pelo SAF, envia entradas básicas do controle virtual e encaminha amostras de áudio para o AudioTrack do Android.
 
-A sonda JNI verifica Vulkan 1.1, extensões de armazenamento 8/16 bits e memória externa de host; ela é apenas uma pré-verificação e não garante que o driver execute o renderizador corretamente. Ainda faltam validação em aparelho físico, ajuste de latência de áudio e acabamento dos controles.
+A sonda JNI verifica Vulkan 1.1, extensões de armazenamento 8/16 bits e `VK_EXT_external_memory_host`; ela é apenas uma pré-verificação e não garante que o driver execute o renderizador corretamente. O núcleo também é compilado com suporte GLES3 e inclui o plugin GLideN64, mas o frontend Android atual implementa somente a negociação/apresentação Vulkan. Portanto, GLideN64 ainda não é uma alternativa funcional: será necessário implementar um frontend OpenGL ES/EGL (criação do contexto, resolução de funções, ciclo de quadros e apresentação) antes de selecionar esse plugin. Não basta trocar a opção `mupen64plus-rdp-plugin`. Ainda faltam validação em aparelho físico, ajuste de latência de áudio e acabamento dos controles.
 
 ## Licenças
 
