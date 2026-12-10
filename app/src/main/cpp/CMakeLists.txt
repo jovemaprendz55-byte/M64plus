@@ -4,8 +4,7 @@ project(m64plus_native LANGUAGES CXX)
 add_library(vulkan_probe SHARED vulkan_probe.cpp)
 find_library(log-lib log)
 find_library(android-lib android)
-find_library(vulkan-lib vulkan)
-target_link_libraries(vulkan_probe PRIVATE ${log-lib} ${vulkan-lib})
+target_link_libraries(vulkan_probe PRIVATE ${log-lib} dl)
 
 add_library(m64plus_libretro SHARED
     libretro_host.cpp
