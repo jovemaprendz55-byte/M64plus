@@ -19,3 +19,6 @@ Interface inicial de um aplicativo de biblioteca de jogos para Android, com iden
 
 ## Escopo desta etapa
 Esta primeira versão contém somente a interface visual e navegação básica. Não inclui núcleo de emulação, leitura de ROMs ou integração com jogos.
+
+## Compilação automática
+O GitHub Actions instala o Android SDK Platform 37, compila a variante debug e publica o APK como artefato quando a compilação termina com sucesso.
