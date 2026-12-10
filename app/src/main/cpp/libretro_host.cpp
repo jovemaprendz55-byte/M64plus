@@ -168,14 +168,6 @@ bool load_symbol(T& target, const char* name) {
     return target != nullptr;
 }
 
-void unload_locked() {
-    if (g_game_loaded && g_core.unload_game) g_core.unload_game();
-    g_game_loaded = false;
-    if (g_core.deinit) g_core.deinit();
-    g_core = Core{};
-    if (g_core.handle) dlclose(g_core.handle);
-    // handle was reset above; close the saved handle explicitly.
-}
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
