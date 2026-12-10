@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
 private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var scannedRoms by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedGame by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
     val context = LocalContext.current
@@ -69,11 +70,20 @@ private fun M64plusApp() {
 
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            when (selectedTab) {
-                0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
-                1 -> LibraryScreen(favorites, scannedRoms, onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) })
-                2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
-                else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
+            if (selectedGame != null) {
+                GameDetailsScreen(selectedGame!!, selectedGame in favorites, { selectedGame = null }) {
+                    val game = selectedGame!!
+                    if (game in favorites) favorites.remove(game) else favorites.add(game)
+                }
+            } else {
+                when (selectedTab) {
+                    0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
+                    1 -> LibraryScreen(favorites, scannedRoms,
+                        onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) },
+                        onOpenGame = { selectedGame = it })
+                    2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
+                    else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
+                }
             }
             NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
                 tabs.forEachIndexed { index, title ->
@@ -198,7 +208,7 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 
 @Composable
-private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, onToggle: (String) -> Unit) {
+private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
     val demoGames = listOf(
         "Super Mario 64" to "Aventura",
         "Mario Kart 64" to "Corrida",
@@ -210,7 +220,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, on
     val games = demoGames + scannedRoms
         .filterNot { name -> demoGames.any { it.first.equals(name, ignoreCase = true) } }
         .map { it to "ROM importada" }
-    val genres = listOf("Todos", "Aventura", "Corrida", "Ação", "Plataforma")
+    val genres = listOf("Todos", "Aventura", "Corrida", "Ação", "Plataforma", "ROM importada")
     var query by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Todos") }
     val filteredGames = games.filter { (name, genre) ->
@@ -267,7 +277,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, on
                 filteredGames.forEach { (game, genre) ->
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                            .clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
+                            .clip(RoundedCornerShape(16.dp)).background(Panel).clickable { onOpenGame(game) }.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -293,13 +303,57 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, on
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Lista demonstrativa. A importação de ROMs será adicionada em uma próxima etapa.",
+                    "Toque em um jogo para ver os detalhes. Os títulos demonstrativos não representam ROMs instaladas.",
                     color = Muted,
                     fontSize = 10.sp
                 )
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun GameDetailsScreen(game: String, isFavorite: Boolean, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
+        Spacer(Modifier.height(22.dp))
+        TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+            Text("←  VOLTAR À BIBLIOTECA", color = Blue, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1D4777), Color(0xFF563B82), Color(0xFF17213A)))),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Color.White, modifier = Modifier.size(82.dp))
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("NINTENDO 64", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(game, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Detalhes do jogo", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Estado", color = Muted, fontSize = 10.sp)
+                Text("Pronto para integração", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text("N64", color = Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onToggleFavorite, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+            Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos")
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(onClick = { }, modifier = Modifier.fillMaxWidth(), enabled = false, shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF26334D))) {
+            Text("EMULADOR AINDA NÃO CONECTADO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Esta tela prepara a ficha do jogo. A execução será habilitada quando o núcleo do emulador estiver integrado.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Spacer(Modifier.height(24.dp))
     }
 }
 
