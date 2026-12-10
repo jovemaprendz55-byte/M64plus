@@ -30,7 +30,7 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           echo "Using $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platforms;android-37.2" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-37.2" "platform-tools" "ndk;30.0.14904198" "cmake;3.30.3"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
