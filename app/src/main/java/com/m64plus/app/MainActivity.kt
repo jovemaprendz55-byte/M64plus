@@ -86,8 +86,8 @@ private fun M64plusApp() {
     var selectedGame by remember { mutableStateOf<String?>(null) }
     var selectedRomUri by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
-    val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
-    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
+    val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar")
+    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections)
     val context = LocalContext.current
     val favorites = remember {
         mutableStateListOf<String>().apply {
@@ -130,6 +130,7 @@ private fun M64plusApp() {
                 when (selectedTab) {
                     0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
                     1 -> LibraryScreen(favorites, scannedRoms,
+                        onAddGames = { selectedTab = 3 },
                         onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) },
                         onOpenGame = { game ->
                             selectedGame = game
@@ -266,7 +267,7 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 
 @Composable
-private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
+private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, onAddGames: () -> Unit, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
     val demoGames = listOf(
         "Super Mario 64" to "Aventura",
         "Mario Kart 64" to "Corrida",
@@ -291,7 +292,18 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
         Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Sua biblioteca", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
         Text("Clássicos do Nintendo 64", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = onAddGames,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Blue)
+        ) {
+            Icon(Icons.Rounded.Collections, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("ADICIONAR JOGOS", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -609,7 +621,7 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "Por enquanto, o M64plus apenas localiza e lista os arquivos. A abertura e a execução dos jogos serão conectadas ao emulador em uma próxima etapa.",
+            "Selecione uma pasta com suas ROMs .z64, .n64 ou .v64. Os jogos encontrados aparecerão na biblioteca.",
             color = Muted,
             fontSize = 10.sp,
             lineHeight = 16.sp
