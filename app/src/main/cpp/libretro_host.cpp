@@ -60,6 +60,7 @@ std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 constexpr size_t MAX_AUDIO_SAMPLES = 176400;
 bool g_vulkan_ready = false;
+bool g_context_reset_done = false;
 
 void log_message(enum retro_log_level level, const char* format, ...) {
     if (!format) return;
