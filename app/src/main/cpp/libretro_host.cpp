@@ -334,10 +334,11 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
+        // Keep the core loaded until its negotiated Vulkan device is destroyed.
+        vkfe::shutdown_public();
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
-        vkfe::shutdown_public();
         return JNI_FALSE;
     }
     g_game_loaded = true;
@@ -352,10 +353,11 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
+        // Keep the core loaded until its negotiated Vulkan device is destroyed.
+        vkfe::shutdown_public();
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
-        vkfe::shutdown_public();
         return JNI_FALSE;
     }
     // O core inicializa o ParaLLEl-RDP no callback context_reset após a ROM
