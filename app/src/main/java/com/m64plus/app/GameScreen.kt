@@ -1,6 +1,9 @@
 package com.m64plus.app
 
 import android.net.Uri
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceHolder
@@ -39,6 +42,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                 if (!active.compareAndSet(false, true)) return
                 Thread({
                     var romFile: File? = null
+                    var audioTrack: AudioTrack? = null
                     try {
                         val directory = File(context.cacheDir, "m64plus-roms").apply { mkdirs() }
                         romFile = File(directory, "game-${System.nanoTime()}.rom")
@@ -52,9 +56,28 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         val saveDir = File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error("Não foi possível iniciar o núcleo Vulkan. Verifique a compatibilidade do aparelho.")
-                        Handler(Looper.getMainLooper()).post { status = "Em execução • ParaLLEl-RDP • áudio ainda não conectado" }
+                        val minBuffer = AudioTrack.getMinBufferSize(
+                            44100, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
+                        ).coerceAtLeast(8192)
+                        audioTrack = AudioTrack.Builder()
+                            .setAudioAttributes(AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_GAME)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build())
+                            .setAudioFormat(AudioFormat.Builder()
+                                .setSampleRate(44100)
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                                .build())
+                            .setBufferSizeInBytes(minBuffer * 4)
+                            .setTransferMode(AudioTrack.MODE_STREAM)
+                            .build()
+                        audioTrack?.play()
+                        Handler(Looper.getMainLooper()).post { status = "Em execução • ParaLLEl-RDP • áudio ativo" }
                         while (active.get()) {
                             bridge.nativeRunFrame()
+                            val pcm = bridge.nativeDrainAudioBuffer(8192)
+                            if (pcm.isNotEmpty()) audioTrack?.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING)
                             Thread.sleep(1)
                         }
                     } catch (error: Throwable) {
@@ -62,6 +85,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             status = error.message ?: "Falha ao iniciar o jogo."
                         }
                     } finally {
+                        runCatching { audioTrack?.stop() }
+                        runCatching { audioTrack?.release() }
                         runCatching { bridge.nativeStop() }
                         romFile?.delete()
                         active.set(false)
