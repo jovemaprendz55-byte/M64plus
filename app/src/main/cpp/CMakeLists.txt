@@ -12,4 +12,5 @@ add_library(m64plus_libretro SHARED
     libretro_vulkan.cpp
 )
 target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(m64plus_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)
 target_link_libraries(m64plus_libretro PRIVATE ${log-lib} ${android-lib} dl)
