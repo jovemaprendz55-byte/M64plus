@@ -141,14 +141,16 @@ private fun M64plusApp() {
                     else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
                 }
             }
-            NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
-                tabs.forEachIndexed { index, title ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(icons[index], contentDescription = title) },
-                        label = { Text(title, fontSize = 10.sp) }
-                    )
+            if (!isPlaying) {
+                NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
+                    tabs.forEachIndexed { index, title ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(icons[index], contentDescription = title) },
+                            label = { Text(title, fontSize = 10.sp) }
+                        )
+                    }
                 }
             }
         }
@@ -422,7 +424,7 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boo
             Text(if (romUri != null) "INICIAR JOGO • VULKAN" else "ROM NÃO ASSOCIADA", color = if (romUri != null) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(14.dp))
-        Text("Modo experimental: ParaLLEl-RDP via Vulkan. A compatibilidade depende das extensões disponíveis no aparelho; áudio e alguns controles ainda estão em desenvolvimento.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("Modo experimental: ParaLLEl-RDP via Vulkan. A compatibilidade depende das extensões e do driver do aparelho; áudio e controles ainda precisam de validação física.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(24.dp))
     }
 }
