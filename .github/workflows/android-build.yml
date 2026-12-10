@@ -32,6 +32,23 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platforms;android-37.2" "platform-tools" "ndk;30.0.14904198" "cmake;3.30.3"
 
+      - name: Build Mupen64Plus-Next with ParaLLEl-RDP (ARM64)
+        run: |
+          CORE_DIR="$RUNNER_TEMP/mupen64plus-libretro-nx"
+          git clone --filter=blob:none https://github.com/libretro/mupen64plus-libretro-nx.git "$CORE_DIR"
+          git -C "$CORE_DIR" checkout 8623e490a8773fcb6c10f424cebbdb0ac44e88ea
+          "$ANDROID_HOME/ndk/30.0.14904198/ndk-build" \
+            -C "$CORE_DIR/libretro/jni" \
+            APP_ABI=arm64-v8a \
+            APP_PLATFORM=android-26 \
+            APP_OPTIM=release \
+            NDK_DEBUG=0 \
+            GLES3=1 \
+            -j2
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$CORE_DIR/libretro/libs/arm64-v8a/libretro.so" \
+            app/src/main/jniLibs/arm64-v8a/libmupen64plus_next_libretro.so
+
       - name: Build debug APK
         run: gradle :app:assembleDebug
 
