@@ -111,7 +111,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF090D18)).navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF090D18))) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF131B2D)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
