@@ -150,14 +150,24 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("B", 0, bridge, 48)
-                    PadButton("A", 8, bridge, 54)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    PadButton("C↑", 9, bridge, 28)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        PadButton("C←", 10, bridge, 28)
+                        Spacer(Modifier.size(28.dp))
+                        PadButton("C→", 11, bridge, 28)
+                    }
+                    PadButton("C↓", 8, bridge, 28)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PadButton("L", 10, bridge, 40)
-                    PadButton("R", 11, bridge, 40)
-                    PadButton("START", 3, bridge, 54)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PadButton("B", 1, bridge, 42)
+                    PadButton("A", 0, bridge, 48)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PadButton("L", 2, bridge, 34)
+                    PadButton("Z", 12, bridge, 38)
+                    PadButton("R", 13, bridge, 34)
+                    PadButton("START", 3, bridge, 48)
                 }
             }
         }
