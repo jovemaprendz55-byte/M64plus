@@ -19,3 +19,9 @@ The M64plus project must comply with the GPL-2.0 obligations when distributing t
 - File adapted: `android/app/src/main/cpp/libretro_vulkan.cpp`
 - Upstream license: MIT. The MIT license notice is included at `licenses/LoopGamer-MIT-LICENSE.txt`.
 - This frontend implementation is used as a Vulkan/libretro integration component; LoopGamer's application and unrelated code are not included.
+
+
+## libretro API header
+- Upstream: https://github.com/libretro/RetroArch/blob/master/libretro-common/include/libretro.h
+- License: MIT (license statement is included in the header itself).
+- Used for the public libretro ABI declarations in the Android frontend.
