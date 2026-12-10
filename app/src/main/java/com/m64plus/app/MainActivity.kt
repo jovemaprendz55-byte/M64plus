@@ -1,8 +1,12 @@
 package com.m64plus.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
+import androidx.documentfile.provider.DocumentFile
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +72,7 @@ private fun M64plusApp() {
                 0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
                 1 -> LibraryScreen(favorites, onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) })
                 2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
-                else -> SimpleSection("Configurações", "Personalização visual e preferências do M64plus.")
+                else -> GameFolderScreen()
             }
             NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
                 tabs.forEachIndexed { index, title ->
@@ -316,6 +321,127 @@ private fun FavoritesScreen(favorites: List<String>, onRemove: (String) -> Unit)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GameFolderScreen() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("m64plus", 0) }
+    var folderUriText by remember { mutableStateOf(preferences.getString("rom_folder_uri", null)) }
+    var romFiles by remember { mutableStateOf<List<String>>(emptyList()) }
+    var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
+    var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
+
+    fun scanFolder(uri: Uri): List<String> {
+        val tree = DocumentFile.fromTreeUri(context, uri)
+            ?: return emptyList()
+        folderName = tree.name ?: "Pasta selecionada"
+        return tree.listFiles()
+            .filter { file ->
+                file.isFile && file.name?.substringAfterLast('.', "")?.lowercase()
+                    in listOf("z64", "n64", "v64")
+            }
+            .mapNotNull { it.name }
+            .sortedBy { it.lowercase() }
+    }
+
+    LaunchedEffect(folderUriText) {
+        if (folderUriText != null) {
+            val uri = Uri.parse(folderUriText)
+            val result = runCatching { scanFolder(uri) }
+            if (result.isSuccess) {
+                romFiles = result.getOrDefault(emptyList())
+                scanMessage = if (romFiles.isEmpty()) {
+                    "Nenhum arquivo .z64, .n64 ou .v64 encontrado nesta pasta."
+                } else {
+                    "${romFiles.size} arquivo(s) de jogo encontrado(s)."
+                }
+            } else {
+                romFiles = emptyList()
+                scanMessage = "Não foi possível acessar esta pasta. Selecione-a novamente."
+                folderName = "Acesso à pasta indisponível"
+            }
+        } else {
+            romFiles = emptyList()
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
+            preferences.edit().putString("rom_folder_uri", uri.toString()).apply()
+            folderUriText = uri.toString()
+            scanMessage = "Pasta selecionada. Procurando jogos..."
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp)
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("Pasta de jogos", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Encontre seus arquivos de Nintendo 64", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)
+        ) {
+            Text("LOCALIZAÇÃO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(folderName, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(scanMessage, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = { folderPicker.launch(null) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Blue),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Text(if (folderUriText == null) "Escolher pasta" else "Alterar pasta", color = Color.White)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Jogos encontrados", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(romFiles.size.toString(), color = Blue, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(12.dp))
+        if (romFiles.isEmpty()) {
+            Text("Os arquivos compatíveis encontrados na pasta aparecerão aqui.", color = Muted, fontSize = 12.sp)
+        } else {
+            romFiles.forEach { fileName ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(14.dp))
+                        .background(Panel).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Blue)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        fileName,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "Por enquanto, o M64plus apenas localiza e lista os arquivos. A abertura e a execução dos jogos serão conectadas ao emulador em uma próxima etapa.",
+            color = Muted,
+            fontSize = 10.sp,
+            lineHeight = 16.sp
+        )
+        Spacer(Modifier.height(18.dp))
     }
 }
 
