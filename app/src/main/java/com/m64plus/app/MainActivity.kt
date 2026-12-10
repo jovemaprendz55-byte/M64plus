@@ -119,7 +119,7 @@ private fun HomeScreen() {
             ) {
                 Box(
                     Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF294C83), Color(0xFF7553A8))),
+                        .background(Brush.linearGradient(listOf(Color(0xFF294C83), Color(0xFF7553A8)))),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.SportsEsports, null, tint = Color.White) }
                 Spacer(Modifier.width(12.dp))
