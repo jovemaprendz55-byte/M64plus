@@ -1,0 +1,294 @@
+#include <jni.h>
+#include <android/log.h>
+#include <android/native_window_jni.h>
+#include <dlfcn.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
+#include "libretro.h"
+#include "libretro_vulkan.h"
+
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "M64plusCore", __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "M64plusCore", __VA_ARGS__)
+
+namespace {
+using set_environment_t = void (*)(retro_environment_t);
+using set_video_refresh_t = void (*)(retro_video_refresh_t);
+using set_audio_sample_t = void (*)(retro_audio_sample_t);
+using set_audio_sample_batch_t = void (*)(retro_audio_sample_batch_t);
+using set_input_poll_t = void (*)(retro_input_poll_t);
+using set_input_state_t = void (*)(retro_input_state_t);
+using init_t = void (*)(void);
+using deinit_t = void (*)(void);
+using load_game_t = bool (*)(const retro_game_info*);
+using unload_game_t = void (*)(void);
+using run_t = void (*)(void);
+using api_version_t = unsigned (*)(void);
+
+struct Core {
+    void* handle = nullptr;
+    set_environment_t set_environment = nullptr;
+    set_video_refresh_t set_video_refresh = nullptr;
+    set_audio_sample_t set_audio_sample = nullptr;
+    set_audio_sample_batch_t set_audio_sample_batch = nullptr;
+    set_input_poll_t set_input_poll = nullptr;
+    set_input_state_t set_input_state = nullptr;
+    init_t init = nullptr;
+    deinit_t deinit = nullptr;
+    load_game_t load_game = nullptr;
+    unload_game_t unload_game = nullptr;
+    run_t run = nullptr;
+};
+Core g_core;
+std::mutex g_mutex;
+ANativeWindow* g_window = nullptr;
+retro_hw_render_callback g_hw_callback{};
+std::string g_system_dir;
+std::string g_save_dir;
+bool g_game_loaded = false;
+bool g_vulkan_ready = false;
+
+void log_message(enum retro_log_level level, const char* format, ...) {
+    if (!format) return;
+    char buffer[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    __android_log_print(level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR : ANDROID_LOG_INFO,
+                        "M64plusCore", "%s", buffer);
+}
+
+void audio_sample(int16_t, int16_t) {}
+size_t audio_sample_batch(const int16_t*, size_t frames) { return frames; }
+void input_poll() {}
+int16_t input_state(unsigned, unsigned, unsigned, unsigned) { return 0; }
+
+void video_refresh(const void* data, unsigned width, unsigned height, size_t) {
+    if (!vkfe::is_active()) return;
+    if (width == 0 || height == 0 || data == nullptr) {
+        vkfe::consume_signal_semaphore();
+        return;
+    }
+    if (data == RETRO_HW_FRAME_BUFFER_VALID)
+        vkfe::present(width, height);
+}
+
+bool environment(unsigned command, void* data) {
+    switch (command) {
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+            if (!data) return false;
+            *static_cast<const char**>(data) = g_system_dir.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+            if (!data) return false;
+            *static_cast<const char**>(data) = g_save_dir.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE: {
+            if (!data) return false;
+            auto* cb = static_cast<retro_log_callback*>(data);
+            cb->log = log_message;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+            auto* cb = static_cast<retro_hw_render_callback*>(data);
+            if (!cb || cb->context_type != RETRO_HW_CONTEXT_VULKAN || !vkfe::vulkan_requested())
+                return false;
+            g_hw_callback = *cb;
+            cb->get_current_framebuffer = nullptr;
+            cb->get_proc_address = nullptr;
+            cb->depth = false;
+            cb->stencil = false;
+            cb->bottom_left_origin = false;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE:
+            return data && g_window && vkfe::on_negotiation_iface(data, g_window);
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE:
+            return data && vkfe::get_render_interface(reinterpret_cast<void**>(data));
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: {
+            struct NegotiationSupport { int interface_type; unsigned interface_version; };
+            auto* support = static_cast<NegotiationSupport*>(data);
+            if (!support) return false;
+            support->interface_type = RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN;
+            support->interface_version = 2;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            auto* variable = static_cast<retro_variable*>(data);
+            if (!variable || !variable->key) return false;
+            if (std::strcmp(variable->key, "mupen64plus-rdp-plugin") == 0) {
+                variable->value = "parallel";
+                return true;
+            }
+            return false;
+        }
+        case RETRO_ENVIRONMENT_SET_VARIABLES:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK:
+        case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
+        case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
+        case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+            return true;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            if (data) *static_cast<unsigned*>(data) = 2;
+            return data != nullptr;
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE:
+            if (data) *static_cast<bool*>(data) = true;
+            return data != nullptr;
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
+            return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            if (data) *static_cast<bool*>(data) = false;
+            return data != nullptr;
+        case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE:
+            if (data) *static_cast<int*>(data) = RETRO_AV_ENABLE_VIDEO | RETRO_AV_ENABLE_AUDIO;
+            return data != nullptr;
+        case RETRO_ENVIRONMENT_GET_JIT_CAPABLE:
+            if (data) *static_cast<bool*>(data) = false;
+            return data != nullptr;
+        default:
+            return false;
+    }
+}
+
+template <typename T>
+bool load_symbol(T& target, const char* name) {
+    target = reinterpret_cast<T>(dlsym(g_core.handle, name));
+    if (!target) LOGE("Símbolo ausente: %s", name);
+    return target != nullptr;
+}
+
+void unload_locked() {
+    if (g_game_loaded && g_core.unload_game) g_core.unload_game();
+    g_game_loaded = false;
+    if (g_core.deinit) g_core.deinit();
+    g_core = Core{};
+    if (g_core.handle) dlclose(g_core.handle);
+    // handle was reset above; close the saved handle explicitly.
+}
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeStart(
+    JNIEnv* env, jobject, jobject surface, jstring corePath, jstring romPath,
+    jstring systemDir, jstring saveDir) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!env || !surface || !corePath || !romPath || !systemDir || !saveDir) return JNI_FALSE;
+    if (g_core.handle) {
+        void* old = g_core.handle;
+        if (g_game_loaded && g_core.unload_game) g_core.unload_game();
+        if (g_core.deinit) g_core.deinit();
+        g_core = Core{};
+        dlclose(old);
+    }
+    if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
+    g_window = ANativeWindow_fromSurface(env, surface);
+    if (!g_window) return JNI_FALSE;
+
+    const char* core = env->GetStringUTFChars(corePath, nullptr);
+    const char* rom = env->GetStringUTFChars(romPath, nullptr);
+    const char* sys = env->GetStringUTFChars(systemDir, nullptr);
+    const char* saves = env->GetStringUTFChars(saveDir, nullptr);
+    if (!core || !rom || !sys || !saves) {
+        if (core) env->ReleaseStringUTFChars(corePath, core);
+        if (rom) env->ReleaseStringUTFChars(romPath, rom);
+        if (sys) env->ReleaseStringUTFChars(systemDir, sys);
+        if (saves) env->ReleaseStringUTFChars(saveDir, saves);
+        return JNI_FALSE;
+    }
+    std::string core_file(core), rom_file(rom);
+    g_system_dir = sys;
+    g_save_dir = saves;
+    env->ReleaseStringUTFChars(corePath, core);
+    env->ReleaseStringUTFChars(romPath, rom);
+    env->ReleaseStringUTFChars(systemDir, sys);
+    env->ReleaseStringUTFChars(saveDir, saves);
+
+    FILE* file = std::fopen(rom_file.c_str(), "rb");
+    if (!file) { LOGE("Não foi possível abrir a ROM"); return JNI_FALSE; }
+    std::fseek(file, 0, SEEK_END);
+    long length = std::ftell(file);
+    std::rewind(file);
+    if (length <= 0 || length > 128 * 1024 * 1024) { std::fclose(file); return JNI_FALSE; }
+    std::vector<uint8_t> rom_data(static_cast<size_t>(length));
+    const size_t read = std::fread(rom_data.data(), 1, rom_data.size(), file);
+    std::fclose(file);
+    if (read != rom_data.size()) return JNI_FALSE;
+
+    g_core.handle = dlopen(core_file.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!g_core.handle) { LOGE("dlopen core: %s", dlerror()); return JNI_FALSE; }
+#define LOAD(name) if (!load_symbol(g_core.name, "retro_" #name)) { void* h=g_core.handle; g_core=Core{}; dlclose(h); return JNI_FALSE; }
+    LOAD(set_environment)
+    LOAD(set_video_refresh)
+    LOAD(set_audio_sample)
+    LOAD(set_audio_sample_batch)
+    LOAD(set_input_poll)
+    LOAD(set_input_state)
+    LOAD(init)
+    LOAD(deinit)
+    LOAD(load_game)
+    LOAD(unload_game)
+    LOAD(run)
+#undef LOAD
+
+    g_core.set_environment(environment);
+    g_core.set_video_refresh(video_refresh);
+    g_core.set_audio_sample(audio_sample);
+    g_core.set_audio_sample_batch(audio_sample_batch);
+    g_core.set_input_poll(input_poll);
+    g_core.set_input_state(input_state);
+    vkfe::set_backend(2);
+    g_vulkan_ready = vkfe::vulkan_requested();
+    if (!g_vulkan_ready) { LOGE("Vulkan/ParaLLEl-RDP não está disponível"); return JNI_FALSE; }
+    g_core.init();
+
+    retro_game_info game{};
+    game.path = rom_file.c_str();
+    game.data = rom_data.data();
+    game.size = rom_data.size();
+    if (!g_core.load_game(&game)) {
+        LOGE("retro_load_game falhou; confira suporte Vulkan/ParaLLEl-RDP");
+        g_core.deinit();
+        void* h = g_core.handle;
+        g_core = Core{};
+        dlclose(h);
+        vkfe::shutdown_public();
+        return JNI_FALSE;
+    }
+    g_game_loaded = true;
+    LOGI("Core N64 carregado com ParaLLEl-RDP");
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_game_loaded || !g_core.run) return;
+    if (vkfe::is_active() && !vkfe::begin_frame()) return;
+    g_core.run();
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_core.handle) {
+        void* h = g_core.handle;
+        if (g_game_loaded && g_core.unload_game) g_core.unload_game();
+        g_game_loaded = false;
+        if (g_core.deinit) g_core.deinit();
+        g_core = Core{};
+        dlclose(h);
+    }
+    vkfe::shutdown_public();
+    if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
+    g_vulkan_ready = false;
+}
