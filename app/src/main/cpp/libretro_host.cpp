@@ -136,6 +136,10 @@ bool environment(unsigned command, void* data) {
             cb->depth = false;
             cb->stencil = false;
             cb->bottom_left_origin = false;
+            cb->version_major = 1;
+            cb->version_minor = 0;
+            cb->cache_context = false;
+            cb->debug_context = false;
             return true;
         }
         case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE:
