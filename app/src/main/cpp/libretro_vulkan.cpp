@@ -1820,14 +1820,20 @@ void shutdown_internal(bool force) {
       g_fn.destroyCommandPool(fe.device, fe.cmdPool, nullptr);
       fe.cmdPool = VK_NULL_HANDLE;
     }
-    if (g_fn.destroyDevice) g_fn.destroyDevice(fe.device, nullptr);
+    // Quando o core criou o VkDevice pela negociação, ele também é o dono
+    // da destruição. Chamar vkDestroyDevice aqui e depois destroy_device()
+    // destruiria o mesmo handle duas vezes.
+    if (fe.deviceFromNegotiation && fe.neg && fe.neg->destroy_device) {
+      fe.neg->destroy_device();
+    } else if (g_fn.destroyDevice) {
+      g_fn.destroyDevice(fe.device, nullptr);
+    }
     fe.device = VK_NULL_HANDLE;
   } else {
     free_sync_objects();
-  }
-
-  if (fe.deviceFromNegotiation && fe.neg && fe.neg->destroy_device) {
-    fe.neg->destroy_device();
+    if (fe.deviceFromNegotiation && fe.neg && fe.neg->destroy_device) {
+      fe.neg->destroy_device();
+    }
   }
   fe.deviceFromNegotiation = false;
 
