@@ -211,7 +211,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     if (g_core.handle) {
         void* old = g_core.handle;
         if (g_game_loaded && g_core.unload_game) g_core.unload_game();
+        g_game_loaded = false;
         if (g_core.deinit) g_core.deinit();
+        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_core = Core{};
         dlclose(old);
     }
