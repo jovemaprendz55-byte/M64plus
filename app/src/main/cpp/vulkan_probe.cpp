@@ -56,11 +56,13 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
     uint32_t device_count = 0;
     if (enumerate_physical_devices(instance, &device_count, nullptr) != VK_SUCCESS || device_count == 0) {
         destroy_instance(instance, nullptr);
+        dlclose(vulkan_library);
         return 0;
     }
     std::vector<VkPhysicalDevice> devices(device_count);
     if (enumerate_physical_devices(instance, &device_count, devices.data()) != VK_SUCCESS) {
-        vkDestroyInstance(instance, nullptr);
+        destroy_instance(instance, nullptr);
+        dlclose(vulkan_library);
         return 0;
     }
 
@@ -97,6 +99,7 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
             __builtin_popcount(static_cast<unsigned int>(best))) best = flags;
     }
 
-    vkDestroyInstance(instance, nullptr);
+    destroy_instance(instance, nullptr);
+    dlclose(vulkan_library);
     return best;
 }
