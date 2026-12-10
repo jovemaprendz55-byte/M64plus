@@ -426,7 +426,9 @@ Java_com_m64plus_app_LibretroBridge_nativeDrainAudioBuffer(
     std::vector<int16_t> samples;
     {
         std::lock_guard<std::mutex> lock(g_audio_mutex);
-        const size_t count = std::min(static_cast<size_t>(maxSamples), g_audio_queue.size());
+        const size_t requested = std::min(static_cast<size_t>(maxSamples), g_audio_queue.size());
+        // Drain complete stereo frames only; never split a left/right pair.
+        const size_t count = requested & ~static_cast<size_t>(1);
         samples.reserve(count);
         for (size_t i = 0; i < count; ++i) {
             samples.push_back(g_audio_queue.front());
