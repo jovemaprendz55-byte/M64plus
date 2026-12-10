@@ -22,6 +22,7 @@ internal class LibretroBridge {
     ): Boolean
 
     external fun nativeRunFrame()
+    external fun nativeGetAudioSampleRate(): Int
     external fun nativeSetButton(buttonId: Int, pressed: Boolean)
     external fun nativeSetAnalog(axis: Int, value: Int)
     external fun nativeDrainAudioBuffer(maxSamples: Int): ShortArray
