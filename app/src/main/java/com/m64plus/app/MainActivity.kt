@@ -456,12 +456,16 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
     var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
     var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
 
-    val hasVulkan11 = remember {
-        context.packageManager.hasSystemFeature(
-            PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,
-            0x00401000
-        )
+    var vulkanCapabilities by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(Unit) {
+        vulkanCapabilities = withContext(Dispatchers.IO) {
+            runCatching { VulkanProbe().nativeGetCapabilities() }.getOrDefault(0)
+        }
     }
+    val hasVulkan11 = vulkanCapabilities and 0x01 != 0
+    val has8BitStorage = vulkanCapabilities and 0x02 != 0
+    val has16BitStorage = vulkanCapabilities and 0x04 != 0
+    val hasExternalHost = vulkanCapabilities and 0x08 != 0
 
 
     LaunchedEffect(folderUriText, scanVersion) {
@@ -520,15 +524,19 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
             Text("ParaLLEl-RDP • Vulkan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (hasVulkan11) "Vulkan 1.1 detectado no Android. Ainda falta validar as extensões e recursos específicos da GPU."
-                else "Vulkan 1.1 não foi confirmado neste aparelho. O ParaLLEl-RDP pode não funcionar.",
-                color = if (hasVulkan11) Color(0xFF83D6A5) else Color(0xFFFFB36B),
+                when {
+                    vulkanCapabilities < 0 -> "Verificando a GPU e os recursos Vulkan..."
+                    !hasVulkan11 -> "Vulkan 1.1 não foi confirmado neste aparelho. O ParaLLEl-RDP pode não funcionar."
+                    has8BitStorage && has16BitStorage && hasExternalHost -> "Vulkan 1.1 e as três extensões exigidas foram detectados. Ainda falta validar a inicialização real do renderizador."
+                    else -> "Vulkan 1.1 detectado, mas faltam uma ou mais extensões exigidas pelo ParaLLEl-RDP."
+                },
+                color = if (hasVulkan11 && has8BitStorage && has16BitStorage && hasExternalHost) Color(0xFF83D6A5) else Color(0xFFFFB36B),
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Requisitos adicionais: armazenamento de inteiros 8/16 bits e importação de memória externa Vulkan.",
+                "8-bit storage: ${if (has8BitStorage) "OK" else "não detectado"}  •  16-bit storage: ${if (has16BitStorage) "OK" else "não detectado"}  •  external memory host: ${if (hasExternalHost) "OK" else "não detectado"}",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 15.sp
