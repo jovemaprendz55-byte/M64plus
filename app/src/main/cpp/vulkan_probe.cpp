@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <dlfcn.h>
 #include <vulkan/vulkan.h>
 #include <algorithm>
 #include <cstdint>
@@ -20,11 +21,18 @@ bool has_extension(const std::vector<VkExtensionProperties>& extensions, const c
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
+    void* vulkan_library = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!vulkan_library) return 0;
+    auto get_proc = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(vulkan_library, "vkGetInstanceProcAddr"));
+    if (!get_proc) { dlclose(vulkan_library); return 0; }
+    auto create_instance = reinterpret_cast<PFN_vkCreateInstance>(get_proc(VK_NULL_HANDLE, "vkCreateInstance"));
+    if (!create_instance) { dlclose(vulkan_library); return 0; }
+
     uint32_t loader_version = VK_API_VERSION_1_0;
     auto enumerate_version = reinterpret_cast<PFN_vkEnumerateInstanceVersion>(
-        vkGetInstanceProcAddr(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
-    if (enumerate_version && enumerate_version(&loader_version) != VK_SUCCESS) return 0;
-    if (loader_version < VK_API_VERSION_1_1) return 0;
+        get_proc(VK_NULL_HANDLE, "vkEnumerateInstanceVersion"));
+    if (enumerate_version && enumerate_version(&loader_version) != VK_SUCCESS) { dlclose(vulkan_library); return 0; }
+    if (loader_version < VK_API_VERSION_1_1) { dlclose(vulkan_library); return 0; }
 
     VkApplicationInfo app_info{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app_info.pApplicationName = "M64plus Vulkan Probe";
@@ -33,15 +41,25 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
     create_info.pApplicationInfo = &app_info;
 
     VkInstance instance = VK_NULL_HANDLE;
-    if (vkCreateInstance(&create_info, nullptr, &instance) != VK_SUCCESS) return 0;
+    if (create_instance(&create_info, nullptr, &instance) != VK_SUCCESS) { dlclose(vulkan_library); return 0; }
+    auto enumerate_physical_devices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(get_proc(instance, "vkEnumeratePhysicalDevices"));
+    auto destroy_instance = reinterpret_cast<PFN_vkDestroyInstance>(get_proc(instance, "vkDestroyInstance"));
+    auto get_physical_device_properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(get_proc(instance, "vkGetPhysicalDeviceProperties"));
+    auto enumerate_device_extensions = reinterpret_cast<PFN_vkEnumerateDeviceExtensionProperties>(get_proc(instance, "vkEnumerateDeviceExtensionProperties"));
+    auto get_features2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(get_proc(instance, "vkGetPhysicalDeviceFeatures2"));
+    if (!enumerate_physical_devices || !destroy_instance || !get_physical_device_properties || !enumerate_device_extensions) {
+        destroy_instance ? destroy_instance(instance, nullptr) : (void)0;
+        dlclose(vulkan_library);
+        return 0;
+    }
 
     uint32_t device_count = 0;
-    if (vkEnumeratePhysicalDevices(instance, &device_count, nullptr) != VK_SUCCESS || device_count == 0) {
-        vkDestroyInstance(instance, nullptr);
+    if (enumerate_physical_devices(instance, &device_count, nullptr) != VK_SUCCESS || device_count == 0) {
+        destroy_instance(instance, nullptr);
         return 0;
     }
     std::vector<VkPhysicalDevice> devices(device_count);
-    if (vkEnumeratePhysicalDevices(instance, &device_count, devices.data()) != VK_SUCCESS) {
+    if (enumerate_physical_devices(instance, &device_count, devices.data()) != VK_SUCCESS) {
         vkDestroyInstance(instance, nullptr);
         return 0;
     }
@@ -49,14 +67,14 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
     jint best = 0;
     for (VkPhysicalDevice device : devices) {
         VkPhysicalDeviceProperties properties{};
-        vkGetPhysicalDeviceProperties(device, &properties);
+        get_physical_device_properties(device, &properties);
         jint flags = properties.apiVersion >= VK_API_VERSION_1_1 ? HAS_VULKAN_11 : 0;
 
         uint32_t extension_count = 0;
-        vkEnumerateDeviceExtensionProperties(device, nullptr, &extension_count, nullptr);
+        enumerate_device_extensions(device, nullptr, &extension_count, nullptr);
         std::vector<VkExtensionProperties> extensions(extension_count);
         if (extension_count > 0) {
-            vkEnumerateDeviceExtensionProperties(device, nullptr, &extension_count, extensions.data());
+            enumerate_device_extensions(device, nullptr, &extension_count, extensions.data());
         }
         if (has_extension(extensions, "VK_KHR_8bit_storage")) flags |= HAS_8BIT_STORAGE;
         if (has_extension(extensions, "VK_KHR_16bit_storage")) flags |= HAS_16BIT_STORAGE;
@@ -67,8 +85,6 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
         storage8.pNext = &storage16;
         VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         features.pNext = &storage8;
-        auto get_features2 = reinterpret_cast<PFN_vkGetPhysicalDeviceFeatures2>(
-            vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceFeatures2"));
         if (get_features2 && (flags & HAS_VULKAN_11)) {
             get_features2(device, &features);
             if (!storage8.storageBuffer8BitAccess) flags &= ~HAS_8BIT_STORAGE;
