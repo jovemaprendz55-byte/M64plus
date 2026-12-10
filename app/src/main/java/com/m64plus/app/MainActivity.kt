@@ -557,7 +557,7 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "8-bit storage: ${if (has8BitStorage) "OK" else "não detectado"}  •  16-bit storage: ${if (has16BitStorage) "OK" else "não detectado"}  •  external memory host: ${if (hasExternalHost) "OK" else "ausente (fallback mais lento)}",
+                "8-bit storage: ${if (has8BitStorage) "OK" else "não detectado"}  •  16-bit storage: ${if (has16BitStorage) "OK" else "não detectado"}  •  external memory host: ${if (hasExternalHost) "OK" else "ausente (fallback mais lento)"}",
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 15.sp
