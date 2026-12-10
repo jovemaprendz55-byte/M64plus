@@ -71,7 +71,7 @@ private fun M64plusApp() {
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
-                GameDetailsScreen(selectedGame!!, selectedGame in favorites, { selectedGame = null }) {
+                GameDetailsScreen(selectedGame!!, selectedGame in favorites, selectedGame in scannedRoms, { selectedGame = null }) {
                     val game = selectedGame!!
                     if (game in favorites) favorites.remove(game) else favorites.add(game)
                 }
@@ -314,7 +314,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, on
 }
 
 @Composable
-private fun GameDetailsScreen(game: String, isFavorite: Boolean, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
         TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -331,12 +331,12 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, onBack: () -> U
         Spacer(Modifier.height(6.dp))
         Text(game, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Detalhes do jogo", color = Muted, fontSize = 13.sp)
+        Text(if (isImported) "Arquivo detectado pelo M64plus" else "Prévia de título da biblioteca", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Estado", color = Muted, fontSize = 10.sp)
-                Text("Pronto para integração", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (isImported) "ROM encontrada na pasta" else "Título demonstrativo", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Text("N64", color = Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
