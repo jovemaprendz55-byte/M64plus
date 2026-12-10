@@ -82,7 +82,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         while (active.get()) {
                             bridge.nativeRunFrame()
                             val pcm = bridge.nativeDrainAudioBuffer(8192)
-                            if (pcm.isNotEmpty()) audioTrack?.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING)
+                            if (pcm.isNotEmpty()) runCatching { audioTrack?.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING) }
                             Thread.sleep(1)
                         }
                     } catch (error: Throwable) {
