@@ -22,5 +22,6 @@ internal class LibretroBridge {
     ): Boolean
 
     external fun nativeRunFrame()
+    external fun nativeSetButton(buttonId: Int, pressed: Boolean)
     external fun nativeStop()
 }
