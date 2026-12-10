@@ -89,10 +89,19 @@ size_t audio_sample_batch(const int16_t* data, size_t frames) {
     if (!data) return 0;
     std::lock_guard<std::mutex> lock(g_audio_mutex);
     const size_t count = frames * 2;
-    for (size_t i = 0; i < count; ++i) {
-        if (g_audio_queue.size() >= MAX_AUDIO_SAMPLES) g_audio_queue.pop_front();
-        g_audio_queue.push_back(data[i]);
+    // Keep stereo channel alignment when the bounded queue overflows.
+    // If one callback is larger than the queue, retain only its newest samples.
+    const size_t first = count > MAX_AUDIO_SAMPLES ? count - MAX_AUDIO_SAMPLES : 0;
+    const size_t incoming = count - first;
+    while (g_audio_queue.size() + incoming > MAX_AUDIO_SAMPLES) {
+        if (g_audio_queue.size() >= 2) {
+            g_audio_queue.pop_front();
+            g_audio_queue.pop_front();
+        } else {
+            g_audio_queue.clear();
+        }
     }
+    for (size_t i = first; i < count; ++i) g_audio_queue.push_back(data[i]);
     return frames;
 }
 void input_poll() {}
