@@ -1,14 +1,15 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(vulkan_probe LANGUAGES CXX)
+project(m64plus_native LANGUAGES CXX)
 
-add_library(vulkan_probe SHARED
-    vulkan_probe.cpp
-    libretro_vulkan.cpp
-)
-
+add_library(vulkan_probe SHARED vulkan_probe.cpp)
 find_library(log-lib log)
 find_library(android-lib android)
+find_library(vulkan-lib vulkan)
+target_link_libraries(vulkan_probe PRIVATE ${log-lib} ${vulkan-lib})
 
-# The Vulkan frontend loads libvulkan.so dynamically so devices without
-# Vulkan support can still install and launch the application.
-target_link_libraries(vulkan_probe PRIVATE ${log-lib} ${android-lib} dl)
+add_library(m64plus_libretro SHARED
+    libretro_host.cpp
+    libretro_vulkan.cpp
+)
+target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(m64plus_libretro PRIVATE ${log-lib} ${android-lib} dl)
