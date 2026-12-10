@@ -85,6 +85,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             status = if (audioTrack != null) "Em execução • ParaLLEl-RDP • áudio ativo"
                                 else "Em execução • ParaLLEl-RDP • áudio indisponível"
                         }
+                        var pendingPcm = ShortArray(0)
+                        var pendingPcmOffset = 0
                         while (active.get()) {
                             if (paused.get()) {
                                 if (audioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -97,8 +99,24 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                 runCatching { audioTrack?.play() }
                             }
                             bridge.nativeRunFrame()
-                            val pcm = bridge.nativeDrainAudioBuffer(8192)
-                            if (pcm.isNotEmpty()) runCatching { audioTrack?.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING) }
+                            if (audioTrack != null) {
+                                if (pendingPcmOffset >= pendingPcm.size) {
+                                    pendingPcm = bridge.nativeDrainAudioBuffer(8192)
+                                    pendingPcmOffset = 0
+                                }
+                                if (pendingPcmOffset < pendingPcm.size) {
+                                    val written = runCatching {
+                                        audioTrack.write(
+                                            pendingPcm, pendingPcmOffset,
+                                            pendingPcm.size - pendingPcmOffset,
+                                            AudioTrack.WRITE_NON_BLOCKING
+                                        )
+                                    }.getOrDefault(0)
+                                    if (written > 0) pendingPcmOffset += written
+                                }
+                            } else {
+                                bridge.nativeDrainAudioBuffer(8192)
+                            }
                             Thread.sleep(1)
                         }
                     } catch (error: Throwable) {
