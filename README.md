@@ -25,7 +25,7 @@ Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visua
 - A integração Vulkan/ParaLLEl-RDP está em fase experimental e ainda precisa ser validada em aparelho físico.
 - A sonda Vulkan é uma pré-verificação; a compatibilidade final depende da negociação do dispositivo, extensões e recursos exigidos pelo core.
 - O áudio do core é encaminhado para o AudioTrack do Android; a latência e a estabilidade ainda precisam ser validadas em aparelho físico.
-- Os controles virtuais iniciais cobrem os botões direcionais, A/B, L/R e Start; mapeamentos adicionais e controles físicos ainda serão completados.
+- Os controles virtuais cobrem direcional, A/B, quatro botões C independentes, Z, L/R e Start; mapeamento de controle físico ainda será completado.
 - Alguns títulos exibidos são exemplos de interface e não representam ROMs instaladas.
 - O sucesso da compilação não comprova que todos os jogos iniciem corretamente em todos os aparelhos.
 
