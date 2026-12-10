@@ -18,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -189,7 +188,7 @@ private fun VirtualStick(bridge: LibretroBridge) {
             .background(Color(0xFF1A2942))
             .pointerInput(Unit) {
                 fun update(position: Offset) {
-                    val radius = size.minDimension / 2f
+                    val radius = minOf(size.width, size.height) / 2f
                     val dx = (position.x - radius) / (radius * 0.72f)
                     val dy = (position.y - radius) / (radius * 0.72f)
                     val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
@@ -222,9 +221,10 @@ private fun VirtualStick(bridge: LibretroBridge) {
     ) {
         Box(Modifier.size(82.dp).clip(CircleShape).background(Color(0xFF263653)))
         Box(
-            Modifier.offset {
-                IntOffset((stickX * 25f).roundToInt(), (stickY * 25f).roundToInt())
-            }.size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
+            Modifier.offset(
+                x = (stickX * 25f).dp,
+                y = (stickY * 25f).dp
+            ).size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
             contentAlignment = Alignment.Center
         ) {
             Text("●", color = Color(0xFF17243A), fontSize = 16.sp)
