@@ -24,7 +24,7 @@ Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visua
 ## Limitações atuais
 - A integração Vulkan/ParaLLEl-RDP está em fase experimental e ainda precisa ser validada em aparelho físico.
 - A sonda Vulkan é uma pré-verificação; a compatibilidade final depende da negociação do dispositivo, extensões e recursos exigidos pelo core.
-- O áudio ainda não está conectado à saída Android.
+- O áudio do core é encaminhado para o AudioTrack do Android; a latência e a estabilidade ainda precisam ser validadas em aparelho físico.
 - Os controles virtuais iniciais cobrem os botões direcionais, A/B, L/R e Start; mapeamentos adicionais e controles físicos ainda serão completados.
 - Alguns títulos exibidos são exemplos de interface e não representam ROMs instaladas.
 - O sucesso da compilação não comprova que todos os jogos iniciem corretamente em todos os aparelhos.
@@ -44,9 +44,9 @@ O GitHub Actions instala os componentes do Android SDK, compila a variante debug
 
 ## Renderização ParaLLEl-RDP (experimental)
 
-O M64plus compila o núcleo Mupen64Plus-Next para ARM64 com ParaLLEl-RDP habilitado e inclui o arquivo `libmupen64plus_next_libretro.so` no APK de debug. A ponte nativa usa a API Libretro e um frontend Vulkan Android para negociar a instância, o dispositivo e a apresentação da imagem. A tela experimental de jogo carrega a ROM selecionada pelo SAF e envia entradas básicas do controle virtual.
+O M64plus compila o núcleo Mupen64Plus-Next para ARM64 com ParaLLEl-RDP habilitado e inclui o arquivo `libmupen64plus_next_libretro.so` no APK de debug. A ponte nativa usa a API Libretro e um frontend Vulkan Android para negociar a instância, o dispositivo e a apresentação da imagem. A tela experimental de jogo carrega a ROM selecionada pelo SAF, envia entradas básicas do controle virtual e encaminha amostras de áudio para o AudioTrack do Android.
 
-A sonda JNI verifica Vulkan 1.1, extensões de armazenamento 8/16 bits e memória externa de host; ela é apenas uma pré-verificação e não garante que o driver execute o renderizador corretamente. Ainda faltam validação em aparelho físico, saída de áudio e acabamento dos controles.
+A sonda JNI verifica Vulkan 1.1, extensões de armazenamento 8/16 bits e memória externa de host; ela é apenas uma pré-verificação e não garante que o driver execute o renderizador corretamente. Ainda faltam validação em aparelho físico, ajuste de latência de áudio e acabamento dos controles.
 
 ## Licenças
 
