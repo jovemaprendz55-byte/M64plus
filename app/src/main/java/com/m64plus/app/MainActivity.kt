@@ -42,6 +42,8 @@ private val Blue = Color(0xFF4F8CFF)
 private val Violet = Color(0xFF9B72F2)
 private val Muted = Color(0xFF9AA8C2)
 
+private data class RomEntry(val name: String, val uri: String)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +54,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    var scannedRoms by remember { mutableStateOf<List<String>>(emptyList()) }
+    var scannedRoms by remember { mutableStateOf<List<RomEntry>>(emptyList()) }
     var selectedGame by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
@@ -71,7 +73,7 @@ private fun M64plusApp() {
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
-                GameDetailsScreen(selectedGame!!, selectedGame in favorites, selectedGame in scannedRoms, { selectedGame = null }) {
+                GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, { selectedGame = null }) {
                     val game = selectedGame!!
                     if (game in favorites) favorites.remove(game) else favorites.add(game)
                 }
@@ -208,7 +210,7 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 
 @Composable
-private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
+private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
     val demoGames = listOf(
         "Super Mario 64" to "Aventura",
         "Mario Kart 64" to "Corrida",
@@ -218,8 +220,8 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<String>, on
         "Banjo-Kazooie" to "Plataforma"
     )
     val games = demoGames + scannedRoms
-        .filterNot { name -> demoGames.any { it.first.equals(name, ignoreCase = true) } }
-        .map { it to "ROM importada" }
+        .filterNot { rom -> demoGames.any { it.first.equals(rom.name, ignoreCase = true) } }
+        .map { it.name to "ROM importada" }
     val genres = listOf("Todos", "Aventura", "Corrida", "Ação", "Plataforma", "ROM importada")
     var query by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Todos") }
@@ -383,20 +385,20 @@ private fun FavoritesScreen(favorites: List<String>, onRemove: (String) -> Unit)
 }
 
 @Composable
-private fun GameFolderScreen(onRomsFound: (List<String>) -> Unit) {
+private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("m64plus", 0) }
     var folderUriText by remember { mutableStateOf(preferences.getString("rom_folder_uri", null)) }
-    var romFiles by remember { mutableStateOf<List<String>>(emptyList()) }
+    var romFiles by remember { mutableStateOf<List<RomEntry>>(emptyList()) }
     var scanVersion by remember { mutableIntStateOf(0) }
     var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
     var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
 
-    fun scanFolder(uri: Uri): List<String> {
+    fun scanFolder(uri: Uri): List<RomEntry> {
         val tree = DocumentFile.fromTreeUri(context, uri)
             ?: return emptyList()
         folderName = tree.name ?: "Pasta selecionada"
-        val found = mutableListOf<String>()
+        val found = mutableListOf<RomEntry>()
         val pending = ArrayDeque<Pair<DocumentFile, Int>>()
         pending.add(tree to 0)
         var visited = 0
@@ -411,12 +413,12 @@ private fun GameFolderScreen(onRomsFound: (List<String>) -> Unit) {
                 } else if (file.isFile) {
                     val extension = file.name?.substringAfterLast('.', "")?.lowercase()
                     if (extension in setOf("z64", "n64", "v64")) {
-                        found.add(file.name ?: "Arquivo N64")
+                        found.add(RomEntry(file.name ?: "Arquivo N64", file.uri.toString()))
                     }
                 }
             }
         }
-        return found.sortedBy { it.lowercase() }
+        return found.sortedBy { it.name.lowercase() }
     }
 
     LaunchedEffect(folderUriText, scanVersion) {
@@ -502,7 +504,7 @@ private fun GameFolderScreen(onRomsFound: (List<String>) -> Unit) {
         if (romFiles.isEmpty()) {
             Text("Os arquivos compatíveis encontrados na pasta aparecerão aqui.", color = Muted, fontSize = 12.sp)
         } else {
-            romFiles.forEach { fileName ->
+            romFiles.forEach { rom ->
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 9.dp).clip(RoundedCornerShape(14.dp))
                         .background(Panel).padding(14.dp),
@@ -511,7 +513,7 @@ private fun GameFolderScreen(onRomsFound: (List<String>) -> Unit) {
                     Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Blue)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        fileName,
+                        rom.name,
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
