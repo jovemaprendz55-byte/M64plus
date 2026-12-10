@@ -1,0 +1,26 @@
+package com.m64plus.app
+
+import android.view.Surface
+
+/**
+ * Native libretro host. The game loop must run on a dedicated worker thread;
+ * never call nativeRunFrame from the Compose/UI thread.
+ */
+internal class LibretroBridge {
+    companion object {
+        init {
+            System.loadLibrary("m64plus_libretro")
+        }
+    }
+
+    external fun nativeStart(
+        surface: Surface,
+        corePath: String,
+        romPath: String,
+        systemDirectory: String,
+        saveDirectory: String
+    ): Boolean
+
+    external fun nativeRunFrame()
+    external fun nativeStop()
+}
