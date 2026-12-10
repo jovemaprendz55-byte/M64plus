@@ -7,6 +7,8 @@
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <algorithm>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -52,6 +54,9 @@ std::string g_system_dir;
 std::string g_save_dir;
 bool g_game_loaded = false;
 std::atomic<uint16_t> g_pad_buttons{0};
+std::mutex g_audio_mutex;
+std::deque<int16_t> g_audio_queue;
+constexpr size_t MAX_AUDIO_SAMPLES = 176400;
 bool g_vulkan_ready = false;
 
 void log_message(enum retro_log_level level, const char* format, ...) {
@@ -65,8 +70,25 @@ void log_message(enum retro_log_level level, const char* format, ...) {
                         "M64plusCore", "%s", buffer);
 }
 
-void audio_sample(int16_t, int16_t) {}
-size_t audio_sample_batch(const int16_t*, size_t frames) { return frames; }
+void audio_sample(int16_t left, int16_t right) {
+    std::lock_guard<std::mutex> lock(g_audio_mutex);
+    while (g_audio_queue.size() + 2 > MAX_AUDIO_SAMPLES) {
+        g_audio_queue.pop_front();
+        if (!g_audio_queue.empty()) g_audio_queue.pop_front();
+    }
+    g_audio_queue.push_back(left);
+    g_audio_queue.push_back(right);
+}
+size_t audio_sample_batch(const int16_t* data, size_t frames) {
+    if (!data) return 0;
+    std::lock_guard<std::mutex> lock(g_audio_mutex);
+    const size_t count = frames * 2;
+    for (size_t i = 0; i < count; ++i) {
+        if (g_audio_queue.size() >= MAX_AUDIO_SAMPLES) g_audio_queue.pop_front();
+        g_audio_queue.push_back(data[i]);
+    }
+    return frames;
+}
 void input_poll() {}
 int16_t input_state(unsigned port, unsigned device, unsigned, unsigned id) {
     if (port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
@@ -290,6 +312,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
         dlclose(h);
     }
     vkfe::shutdown_public();
+    g_pad_buttons.store(0, std::memory_order_relaxed);
+    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
 }
@@ -303,4 +327,25 @@ Java_com_m64plus_app_LibretroBridge_nativeSetButton(
         g_pad_buttons.fetch_or(mask, std::memory_order_relaxed);
     else
         g_pad_buttons.fetch_and(static_cast<uint16_t>(~mask), std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT jshortArray JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeDrainAudioBuffer(
+    JNIEnv* env, jobject, jint maxSamples) {
+    if (!env || maxSamples <= 0) return env ? env->NewShortArray(0) : nullptr;
+    std::vector<int16_t> samples;
+    {
+        std::lock_guard<std::mutex> lock(g_audio_mutex);
+        const size_t count = std::min(static_cast<size_t>(maxSamples), g_audio_queue.size());
+        samples.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            samples.push_back(g_audio_queue.front());
+            g_audio_queue.pop_front();
+        }
+    }
+    jshortArray result = env->NewShortArray(static_cast<jsize>(samples.size()));
+    if (result && !samples.empty())
+        env->SetShortArrayRegion(result, 0, static_cast<jsize>(samples.size()),
+                                 reinterpret_cast<const jshort*>(samples.data()));
+    return result;
 }
