@@ -138,7 +138,15 @@ private fun M64plusApp() {
                                 rom.name.equals(game, ignoreCase = true)
                             }?.uri
                         })
-                    2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
+                    2 -> FavoritesScreen(
+                        favorites = favorites,
+                        scannedRoms = scannedRoms,
+                        onOpenGame = { game ->
+                            selectedGame = game
+                            selectedRomUri = scannedRoms.firstOrNull { it.name.equals(game, ignoreCase = true) }?.uri
+                        },
+                        onRemove = { game -> favorites.remove(game) }
+                    )
                     else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
                 }
             }
@@ -432,18 +440,32 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boo
 }
 
 @Composable
-private fun FavoritesScreen(favorites: List<String>, onRemove: (String) -> Unit) {
+private fun FavoritesScreen(
+    favorites: List<String>,
+    scannedRoms: List<RomEntry>,
+    onOpenGame: (String) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    val availableFavorites = favorites.filter { favorite ->
+        scannedRoms.any { it.name.equals(favorite, ignoreCase = true) }
+    }
+
     Column(Modifier.fillMaxSize().background(Night).padding(22.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Seus favoritos", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text(favorites.size.toString() + " jogos salvos", color = Muted, fontSize = 12.sp)
+        Text(availableFavorites.size.toString() + " jogos salvos", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(18.dp))
-        if (favorites.isEmpty()) {
-            Text("Sua lista está vazia. Favorite jogos na biblioteca.", color = Muted, fontSize = 13.sp)
+        if (availableFavorites.isEmpty()) {
+            Text("Nenhum favorito disponível. Adicione jogos à biblioteca e favorite-os.", color = Muted, fontSize = 13.sp)
         } else {
-            favorites.forEach { game ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(15.dp)).background(Panel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            availableFavorites.forEach { game ->
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                        .clip(RoundedCornerShape(15.dp)).background(Panel)
+                        .clickable { onOpenGame(game) }.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Blue)
                     Spacer(Modifier.width(12.dp))
                     Text(game, color = Color.White, modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
