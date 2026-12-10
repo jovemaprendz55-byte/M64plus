@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -50,7 +51,7 @@ private fun M64plusApp() {
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             when (selectedTab) {
-                0 -> HomeScreen()
+                0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
                 1 -> SimpleSection("Sua biblioteca", "Seus jogos aparecerão aqui quando adicionarmos a biblioteca.")
                 2 -> SimpleSection("Seus favoritos", "Marque seus jogos preferidos para encontrá-los rapidamente.")
                 else -> SimpleSection("Configurações", "Personalização visual e preferências do M64plus.")
@@ -70,7 +71,7 @@ private fun M64plusApp() {
 }
 
 @Composable
-private fun HomeScreen() {
+private fun HomeScreen(onOpenLibrary: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).padding(top = 22.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
@@ -98,18 +99,18 @@ private fun HomeScreen() {
             Text("BEM-VINDO DE VOLTA", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text("Pronto para jogar?", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
             Spacer(Modifier.height(18.dp))
-            FeaturedCard()
+            FeaturedCard(onClick = onOpenLibrary)
             Spacer(Modifier.height(25.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sua coleção", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("VER TODOS", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("VER TODOS", modifier = Modifier.clickable { onOpenLibrary() }, color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(13.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GameCard("Aventura", "Clássicos 3D", listOf(Color(0xFF174C58), Color(0xFF277D82)), "01")
-                GameCard("Corrida", "Velocidade", listOf(Color(0xFF633B69), Color(0xFFB35A73)), "02")
-                GameCard("Exploração", "Mundos abertos", listOf(Color(0xFF66502D), Color(0xFFB18A43)), "03")
+                GameCard("Aventura", "Clássicos 3D", listOf(Color(0xFF174C58), Color(0xFF277D82)), "01", onOpenLibrary)
+                GameCard("Corrida", "Velocidade", listOf(Color(0xFF633B69), Color(0xFFB35A73)), "02", onOpenLibrary)
+                GameCard("Exploração", "Mundos abertos", listOf(Color(0xFF66502D), Color(0xFFB18A43)), "03", onOpenLibrary)
             }
             Spacer(Modifier.height(24.dp))
             Text("CONTINUE DE ONDE PAROU", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
@@ -135,10 +136,11 @@ private fun HomeScreen() {
 }
 
 @Composable
-private fun FeaturedCard() {
+private fun FeaturedCard(onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF182C52), Color(0xFF38265D), Color(0xFF171D37))))
+            .clickable(onClick = onClick)
             .padding(20.dp)
     ) {
         Box(
@@ -157,8 +159,8 @@ private fun FeaturedCard() {
 }
 
 @Composable
-private fun GameCard(title: String, subtitle: String, colors: List<Color>, number: String) {
-    Column(Modifier.width(142.dp)) {
+private fun GameCard(title: String, subtitle: String, colors: List<Color>, number: String, onClick: () -> Unit) {
+    Column(Modifier.width(142.dp).clickable(onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp))
                 .background(Brush.linearGradient(colors)).padding(12.dp)
