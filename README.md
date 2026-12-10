@@ -1,12 +1,28 @@
 # M64plus
 
-Interface inicial de um aplicativo de biblioteca de jogos para Android, com identidade visual moderna e inspiração retrô.
+Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visual moderna e inspiração retrô.
 
 ## Tecnologias
 - Kotlin
-- Jetpack Compose
-- Material 3
+- Jetpack Compose e Material 3
 - Android 17 (API 37)
+- Java 17
+
+## Recursos implementados
+- Tela inicial e navegação entre Início, Jogos, Favoritos e Ajustes.
+- Biblioteca com títulos demonstrativos e ROMs encontradas no dispositivo.
+- Pesquisa por nome e filtros por categoria.
+- Favoritos salvos localmente.
+- Seleção de pasta de ROMs pelo seletor de documentos do Android (SAF).
+- Permissão persistente para a pasta selecionada e leitura automática da pasta salva ao abrir o app.
+- Busca de arquivos `.z64`, `.n64` e `.v64`, incluindo subpastas (até 8 níveis e 5.000 entradas por varredura).
+- Tela de detalhes com indicação quando uma ROM foi associada à ficha do jogo.
+
+## Limitações atuais
+- O projeto ainda não inclui um núcleo de emulação Nintendo 64.
+- A associação da URI identifica o arquivo, mas ainda não carrega nem executa a ROM.
+- O botão de iniciar jogo permanece desativado até a integração e validação do emulador.
+- Alguns títulos exibidos são exemplos de interface e não representam ROMs instaladas.
 
 ## Abrir o projeto
 1. Instale uma versão recente do Android Studio.
@@ -15,10 +31,7 @@ Interface inicial de um aplicativo de biblioteca de jogos para Android, com iden
 4. Aguarde a sincronização do Gradle.
 5. Execute a configuração `app` em um emulador ou dispositivo Android.
 
-É necessário usar JDK 17 ou a versão de JDK recomendada pelo Android Studio/Gradle.
-
-## Escopo desta etapa
-Esta primeira versão contém somente a interface visual e navegação básica. Não inclui núcleo de emulação, leitura de ROMs ou integração com jogos.
+É necessário usar JDK 17 ou a versão recomendada pelo Android Studio/Gradle.
 
 ## Compilação automática
-O GitHub Actions instala o Android SDK Platform 37, compila a variante debug e publica o APK como artefato quando a compilação termina com sucesso.
+O GitHub Actions instala os componentes do Android SDK, compila a variante debug e publica o APK como artefato quando a compilação termina com sucesso.
