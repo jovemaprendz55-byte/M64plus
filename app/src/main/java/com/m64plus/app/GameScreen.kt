@@ -110,7 +110,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     PadButton("◀", 6, bridge)
-                    PadButton("●", 5, bridge)
+                    Spacer(Modifier.size(42.dp))
                     PadButton("▶", 7, bridge)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
