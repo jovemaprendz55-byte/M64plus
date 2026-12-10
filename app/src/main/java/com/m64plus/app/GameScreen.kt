@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 @Composable
 internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
@@ -37,6 +38,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val bridge = remember { LibretroBridge() }
     val surfaceView = remember { SurfaceView(context) }
     val active = remember { AtomicBoolean(false) }
+    val sessionId = remember { AtomicLong(0L) }
     val paused = remember { AtomicBoolean(false) }
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
@@ -44,6 +46,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     DisposableEffect(surfaceView, romUri) {
         val callback = object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
+                val session = sessionId.incrementAndGet()
                 if (!active.compareAndSet(false, true)) return
                 Thread({
                     var romFile: File? = null
@@ -82,12 +85,12 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         }.getOrNull()
                         audioTrack?.play()
                         Handler(Looper.getMainLooper()).post {
-                            status = if (audioTrack != null) "Em execução • ParaLLEl-RDP • áudio ativo"
+                            if (sessionId.get() == session) status = if (audioTrack != null) "Em execução • ParaLLEl-RDP • áudio ativo"
                                 else "Em execução • ParaLLEl-RDP • áudio indisponível"
                         }
                         var pendingPcm = ShortArray(0)
                         var pendingPcmOffset = 0
-                        while (active.get()) {
+                        while (active.get() && sessionId.get() == session) {
                             if (paused.get()) {
                                 if (audioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
                                     runCatching { audioTrack?.pause(); audioTrack?.flush() }
@@ -121,14 +124,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         }
                     } catch (error: Throwable) {
                         Handler(Looper.getMainLooper()).post {
-                            status = error.message ?: "Falha ao iniciar o jogo."
+                            if (sessionId.get() == session) status = error.message ?: "Falha ao iniciar o jogo."
                         }
                     } finally {
                         runCatching { audioTrack?.stop() }
                         runCatching { audioTrack?.release() }
-                        runCatching { bridge.nativeStop() }
+                        if (sessionId.get() == session) runCatching { bridge.nativeStop() }
                         romFile?.delete()
-                        active.set(false)
+                        if (sessionId.get() == session) active.set(false)
                     }
                 }, "M64plus-Emulation").apply { priority = Thread.MAX_PRIORITY }.start()
             }
