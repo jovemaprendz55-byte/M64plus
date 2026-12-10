@@ -35,3 +35,8 @@ Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visua
 
 ## Compilação automática
 O GitHub Actions instala os componentes do Android SDK, compila a variante debug e publica o APK como artefato quando a compilação termina com sucesso.
+
+
+## Renderização ParaLLEl-RDP (em desenvolvimento)
+
+O renderizador desejado para o M64plus é o ParaLLEl-RDP, integrado ao núcleo Mupen64Plus-Next por Vulkan. O ParaLLEl-RDP requer Vulkan 1.1, `VK_KHR_8bit_storage`, `VK_KHR_16bit_storage` e, para integração em emuladores, `VK_EXT_external_memory_host`. O app declara Vulkan 1.1 como recurso opcional e mostra uma verificação inicial nos ajustes. Essa verificação do Android não comprova a presença das extensões Vulkan nem significa que o núcleo já esteja integrado. A ponte Vulkan/libretro e o teste real em aparelho ainda precisam ser implementados.
