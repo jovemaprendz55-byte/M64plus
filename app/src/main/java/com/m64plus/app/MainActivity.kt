@@ -3,6 +3,7 @@ package com.m64plus.app
 import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,6 +36,8 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Night = Color(0xFF090D18)
 private val Panel = Color(0xFF131B2D)
@@ -43,6 +46,30 @@ private val Violet = Color(0xFF9B72F2)
 private val Muted = Color(0xFF9AA8C2)
 
 private data class RomEntry(val name: String, val uri: String)
+
+private fun scanRomFolder(context: Context, uri: Uri): List<RomEntry> {
+    val tree = DocumentFile.fromTreeUri(context, uri) ?: return emptyList()
+    val found = mutableListOf<RomEntry>()
+    val pending = ArrayDeque<Pair<DocumentFile, Int>>()
+    pending.add(tree to 0)
+    var visited = 0
+    while (pending.isNotEmpty() && visited < 5000) {
+        val (directory, depth) = pending.removeFirst()
+        for (file in directory.listFiles()) {
+            visited++
+            if (visited >= 5000) break
+            if (file.isDirectory && depth < 8) {
+                pending.add(file to depth + 1)
+            } else if (file.isFile) {
+                val extension = file.name?.substringAfterLast('.', "")?.lowercase()
+                if (extension in setOf("z64", "n64", "v64")) {
+                    found.add(RomEntry(file.name ?: "Arquivo N64", file.uri.toString()))
+                }
+            }
+        }
+    }
+    return found.sortedBy { it.name.lowercase() }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +95,17 @@ private fun M64plusApp() {
         context.getSharedPreferences("m64plus", 0).edit()
             .putStringSet("favorites", favorites.toSet())
             .apply()
+    }
+
+    LaunchedEffect(Unit) {
+        val savedFolder = context.getSharedPreferences("m64plus", 0)
+            .getString("rom_folder_uri", null)
+        if (savedFolder != null) {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { scanRomFolder(context, Uri.parse(savedFolder)) }
+            }
+            scannedRoms = result.getOrDefault(emptyList())
+        }
     }
 
     Surface(Modifier.fillMaxSize(), color = Night) {
@@ -394,37 +432,14 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
     var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
     var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
 
-    fun scanFolder(uri: Uri): List<RomEntry> {
-        val tree = DocumentFile.fromTreeUri(context, uri)
-            ?: return emptyList()
-        folderName = tree.name ?: "Pasta selecionada"
-        val found = mutableListOf<RomEntry>()
-        val pending = ArrayDeque<Pair<DocumentFile, Int>>()
-        pending.add(tree to 0)
-        var visited = 0
-        while (pending.isNotEmpty() && visited < 5000) {
-            val (directory, depth) = pending.removeFirst()
-            val children = directory.listFiles()
-            for (file in children) {
-                visited++
-                if (visited >= 5000) break
-                if (file.isDirectory && depth < 8) {
-                    pending.add(file to depth + 1)
-                } else if (file.isFile) {
-                    val extension = file.name?.substringAfterLast('.', "")?.lowercase()
-                    if (extension in setOf("z64", "n64", "v64")) {
-                        found.add(RomEntry(file.name ?: "Arquivo N64", file.uri.toString()))
-                    }
-                }
-            }
-        }
-        return found.sortedBy { it.name.lowercase() }
-    }
 
     LaunchedEffect(folderUriText, scanVersion) {
         if (folderUriText != null) {
             val uri = Uri.parse(folderUriText)
-            val result = runCatching { scanFolder(uri) }
+            folderName = DocumentFile.fromTreeUri(context, uri)?.name ?: "Pasta selecionada"
+            val result = withContext(Dispatchers.IO) {
+                runCatching { scanRomFolder(context, uri) }
+            }
             if (result.isSuccess) {
                 romFiles = result.getOrDefault(emptyList())
                 onRomsFound(romFiles)
