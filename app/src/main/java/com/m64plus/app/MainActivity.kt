@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,7 +49,17 @@ private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
-    val favorites = remember { mutableStateListOf<String>() }
+    val context = LocalContext.current
+    val favorites = remember {
+        mutableStateListOf<String>().apply {
+            addAll(context.getSharedPreferences("m64plus", 0).getStringSet("favorites", emptySet()) ?: emptySet())
+        }
+    }
+    LaunchedEffect(favorites.toList()) {
+        context.getSharedPreferences("m64plus", 0).edit()
+            .putStringSet("favorites", favorites.toSet())
+            .apply()
+    }
 
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
