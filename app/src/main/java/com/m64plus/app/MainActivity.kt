@@ -52,7 +52,7 @@ private fun M64plusApp() {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             when (selectedTab) {
                 0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
-                1 -> SimpleSection("Sua biblioteca", "Seus jogos aparecerão aqui quando adicionarmos a biblioteca.")
+                1 -> LibraryScreen()
                 2 -> SimpleSection("Seus favoritos", "Marque seus jogos preferidos para encontrá-los rapidamente.")
                 else -> SimpleSection("Configurações", "Personalização visual e preferências do M64plus.")
             }
@@ -174,6 +174,32 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
         Spacer(Modifier.height(8.dp))
         Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(subtitle, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+@Composable
+private fun LibraryScreen() {
+    val games = listOf("Super Mario 64", "Mario Kart 64", "The Legend of Zelda: Ocarina of Time", "Star Fox 64", "Donkey Kong 64", "Banjo-Kazooie")
+    Column(Modifier.fillMaxSize().background(Night).padding(22.dp).verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(24.dp))
+        Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("Sua biblioteca", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Clássicos do Nintendo 64", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        games.forEachIndexed { index, game ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Blue, Violet))), contentAlignment = Alignment.Center) {
+                    Text((index + 1).toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(13.dp))
+                Column {
+                    Text(game, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Nintendo 64 • Demonstração", color = Muted, fontSize = 10.sp)
+                }
+            }
+        }
+        Text("Lista demonstrativa. A importação de ROMs será adicionada em uma próxima etapa.", color = Muted, fontSize = 10.sp)
     }
 }
 
