@@ -330,6 +330,7 @@ private fun GameFolderScreen() {
     val preferences = remember { context.getSharedPreferences("m64plus", 0) }
     var folderUriText by remember { mutableStateOf(preferences.getString("rom_folder_uri", null)) }
     var romFiles by remember { mutableStateOf<List<String>>(emptyList()) }
+    var scanVersion by remember { mutableIntStateOf(0) }
     var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
     var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
 
@@ -337,16 +338,30 @@ private fun GameFolderScreen() {
         val tree = DocumentFile.fromTreeUri(context, uri)
             ?: return emptyList()
         folderName = tree.name ?: "Pasta selecionada"
-        return tree.listFiles()
-            .filter { file ->
-                file.isFile && file.name?.substringAfterLast('.', "")?.lowercase()
-                    ?.let { it in setOf("z64", "n64", "v64") } == true
+        val found = mutableListOf<String>()
+        val pending = ArrayDeque<Pair<DocumentFile, Int>>()
+        pending.add(tree to 0)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < 5000) {
+            val (directory, depth) = pending.removeFirst()
+            val children = directory.listFiles()
+            for (file in children) {
+                visited++
+                if (visited >= 5000) break
+                if (file.isDirectory && depth < 8) {
+                    pending.add(file to depth + 1)
+                } else if (file.isFile) {
+                    val extension = file.name?.substringAfterLast('.', "")?.lowercase()
+                    if (extension in setOf("z64", "n64", "v64")) {
+                        found.add(file.name ?: "Arquivo N64")
+                    }
+                }
             }
-            .mapNotNull { it.name }
-            .sortedBy { it.lowercase() }
+        }
+        return found.sortedBy { it.lowercase() }
     }
 
-    LaunchedEffect(folderUriText) {
+    LaunchedEffect(folderUriText, scanVersion) {
         if (folderUriText != null) {
             val uri = Uri.parse(folderUriText)
             val result = runCatching { scanFolder(uri) }
@@ -397,6 +412,16 @@ private fun GameFolderScreen() {
             Spacer(Modifier.height(6.dp))
             Text(scanMessage, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(14.dp))
+            OutlinedButton(
+                onClick = { scanVersion++ },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                shape = RoundedCornerShape(13.dp),
+                enabled = folderUriText != null
+            ) {
+                Text("Atualizar lista de jogos")
+            }
+            Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { folderPicker.launch(null) },
                 modifier = Modifier.fillMaxWidth(),
