@@ -48,7 +48,7 @@ private fun M64plusApp() {
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
 
     Surface(Modifier.fillMaxSize(), color = Night) {
-        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             when (selectedTab) {
                 0 -> HomeScreen()
                 1 -> SimpleSection("Sua biblioteca", "Seus jogos aparecerão aqui quando adicionarmos a biblioteca.")
