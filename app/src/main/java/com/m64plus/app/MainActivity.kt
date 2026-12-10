@@ -83,6 +83,7 @@ private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var scannedRoms by remember { mutableStateOf<List<RomEntry>>(emptyList()) }
     var selectedGame by remember { mutableStateOf<String?>(null) }
+    var selectedRomUri by remember { mutableStateOf<String?>(null) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
     val context = LocalContext.current
@@ -111,7 +112,10 @@ private fun M64plusApp() {
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
-                GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, { selectedGame = null }) {
+                GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, {
+                    selectedGame = null
+                    selectedRomUri = null
+                }) {
                     val game = selectedGame!!
                     if (game in favorites) favorites.remove(game) else favorites.add(game)
                 }
@@ -120,7 +124,12 @@ private fun M64plusApp() {
                     0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
                     1 -> LibraryScreen(favorites, scannedRoms,
                         onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) },
-                        onOpenGame = { selectedGame = it })
+                        onOpenGame = { game ->
+                            selectedGame = game
+                            selectedRomUri = scannedRoms.firstOrNull { rom ->
+                                rom.name.equals(game, ignoreCase = true)
+                            }?.uri
+                        })
                     2 -> FavoritesScreen(favorites, onRemove = { game -> favorites.remove(game) })
                     else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
                 }
@@ -354,7 +363,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
 }
 
 @Composable
-private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, romUri: String?, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
         TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -379,6 +388,20 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boo
                 Text(if (isImported) "ROM encontrada na pasta" else "Título demonstrativo", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Text("N64", color = Blue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        if (romUri != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.Collections, contentDescription = null, tint = Blue)
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("ARQUIVO ASSOCIADO", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("ROM vinculada a esta ficha", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onToggleFavorite, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
