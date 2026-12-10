@@ -56,6 +56,8 @@ std::string g_system_dir;
 std::string g_save_dir;
 bool g_game_loaded = false;
 std::atomic<uint16_t> g_pad_buttons{0};
+std::atomic<int16_t> g_analog_x{0};
+std::atomic<int16_t> g_analog_y{0};
 std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 constexpr size_t MAX_AUDIO_SAMPLES = 176400;
@@ -93,8 +95,14 @@ size_t audio_sample_batch(const int16_t* data, size_t frames) {
     return frames;
 }
 void input_poll() {}
-int16_t input_state(unsigned port, unsigned device, unsigned, unsigned id) {
-    if (port != 0 || device != RETRO_DEVICE_JOYPAD) return 0;
+int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
+    if (port != 0) return 0;
+    if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
+        if (id == RETRO_DEVICE_ID_ANALOG_X) return g_analog_x.load(std::memory_order_relaxed);
+        if (id == RETRO_DEVICE_ID_ANALOG_Y) return g_analog_y.load(std::memory_order_relaxed);
+        return 0;
+    }
+    if (device != RETRO_DEVICE_JOYPAD) return 0;
     const uint16_t buttons = g_pad_buttons.load(std::memory_order_relaxed);
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return static_cast<int16_t>(buttons);
     if (id >= 16) return 0;
@@ -232,6 +240,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_vulkan_ready = false;
     g_context_reset_done = false;
     g_pad_buttons.store(0, std::memory_order_relaxed);
+    g_analog_x.store(0, std::memory_order_relaxed);
+    g_analog_y.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) return JNI_FALSE;
@@ -363,6 +373,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     }
     vkfe::shutdown_public();
     g_pad_buttons.store(0, std::memory_order_relaxed);
+    g_analog_x.store(0, std::memory_order_relaxed);
+    g_analog_y.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
@@ -378,6 +390,14 @@ Java_com_m64plus_app_LibretroBridge_nativeSetButton(
         g_pad_buttons.fetch_or(mask, std::memory_order_relaxed);
     else
         g_pad_buttons.fetch_and(static_cast<uint16_t>(~mask), std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeSetAnalog(
+    JNIEnv*, jobject, jint axis, jint value) {
+    const int16_t clamped = static_cast<int16_t>(std::clamp(value, -32768, 32767));
+    if (axis == 0) g_analog_x.store(clamped, std::memory_order_relaxed);
+    else if (axis == 1) g_analog_y.store(clamped, std::memory_order_relaxed);
 }
 
 extern "C" JNIEXPORT jshortArray JNICALL
