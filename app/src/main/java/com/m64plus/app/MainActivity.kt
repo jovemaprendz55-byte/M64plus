@@ -182,32 +182,106 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 @Composable
 private fun LibraryScreen(favorites: List<String>, onToggle: (String) -> Unit) {
-    val games = listOf("Super Mario 64", "Mario Kart 64", "The Legend of Zelda: Ocarina of Time", "Star Fox 64", "Donkey Kong 64", "Banjo-Kazooie")
-    Column(Modifier.fillMaxSize().background(Night).padding(22.dp).verticalScroll(rememberScrollState())) {
+    val games = listOf(
+        "Super Mario 64" to "Aventura",
+        "Mario Kart 64" to "Corrida",
+        "The Legend of Zelda: Ocarina of Time" to "Aventura",
+        "Star Fox 64" to "Ação",
+        "Donkey Kong 64" to "Plataforma",
+        "Banjo-Kazooie" to "Plataforma"
+    )
+    val genres = listOf("Todos", "Aventura", "Corrida", "Ação", "Plataforma")
+    var query by remember { mutableStateOf("") }
+    var selectedGenre by remember { mutableStateOf("Todos") }
+    val filteredGames = games.filter { (name, genre) ->
+        name.contains(query.trim(), ignoreCase = true) &&
+            (selectedGenre == "Todos" || genre == selectedGenre)
+    }
+
+    Column(Modifier.fillMaxSize().background(Night).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Sua biblioteca", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
         Text("Clássicos do Nintendo 64", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(20.dp))
-        games.forEachIndexed { index, game ->
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Blue, Violet))), contentAlignment = Alignment.Center) {
-                    Text((index + 1).toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-                }
-                Spacer(Modifier.width(13.dp))
-                Column {
-                    Text(game, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Nintendo 64 • Demonstração", color = Muted, fontSize = 10.sp)
-                }
-                IconButton(onClick = { onToggle(game) }) {
-                    Icon(if (game in favorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, contentDescription = "Favoritar", tint = if (game in favorites) Color(0xFFFF6B8A) else Muted)
-                }
+        Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Pesquisar jogos...", color = Muted, fontSize = 13.sp) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = Blue,
+                unfocusedBorderColor = Color(0xFF34415A),
+                cursorColor = Blue
+            ),
+            shape = RoundedCornerShape(15.dp)
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            genres.forEach { genre ->
+                FilterChip(
+                    selected = selectedGenre == genre,
+                    onClick = { selectedGenre = genre },
+                    label = { Text(genre, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF263F70),
+                        selectedLabelColor = Color.White,
+                        labelColor = Muted
+                    )
+                )
             }
         }
-        Text("Lista demonstrativa. A importação de ROMs será adicionada em uma próxima etapa.", color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("${filteredGames.size} jogos encontrados", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        if (filteredGames.isEmpty()) {
+            Text("Nenhum jogo encontrado. Tente outro nome ou gênero.", color = Muted, fontSize = 13.sp)
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                filteredGames.forEach { (game, genre) ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(58.dp).clip(RoundedCornerShape(12.dp))
+                                .background(Brush.linearGradient(listOf(Blue, Violet))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Color.White)
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(game, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Nintendo 64 • $genre", color = Muted, fontSize = 10.sp)
+                        }
+                        IconButton(onClick = { onToggle(game) }) {
+                            Icon(
+                                if (game in favorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "Favoritar",
+                                tint = if (game in favorites) Color(0xFFFF6B8A) else Muted
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Lista demonstrativa. A importação de ROMs será adicionada em uma próxima etapa.",
+                    color = Muted,
+                    fontSize = 10.sp
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
     }
 }
-
 
 @Composable
 private fun FavoritesScreen(favorites: List<String>, onRemove: (String) -> Unit) {
