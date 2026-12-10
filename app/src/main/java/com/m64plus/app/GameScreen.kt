@@ -10,12 +10,16 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -132,23 +136,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Spacer(Modifier.size(42.dp))
-                    PadButton("▲", 4, bridge)
-                    Spacer(Modifier.size(42.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    PadButton("◀", 6, bridge)
-                    Spacer(Modifier.size(42.dp))
-                    PadButton("▶", 7, bridge)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Spacer(Modifier.size(42.dp))
-                    PadButton("▼", 5, bridge)
-                    Spacer(Modifier.size(42.dp))
-                }
-            }
+            VirtualStick(bridge)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     PadButton("C↑", 9, bridge, 28)
@@ -188,5 +176,58 @@ private fun PadButton(label: String, buttonId: Int, bridge: LibretroBridge, diam
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = Color.White, fontSize = if (label.length > 2) 8.sp else 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+@Composable
+private fun VirtualStick(bridge: LibretroBridge) {
+    var stickX by remember { mutableFloatStateOf(0f) }
+    var stickY by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier.size(116.dp).clip(CircleShape)
+            .background(Color(0xFF1A2942))
+            .pointerInput(Unit) {
+                fun update(position: Offset) {
+                    val radius = size.minDimension / 2f
+                    val dx = (position.x - radius) / (radius * 0.72f)
+                    val dy = (position.y - radius) / (radius * 0.72f)
+                    val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (magnitude > 1f) 1f / magnitude else 1f
+                    val x = (dx * scale).coerceIn(-1f, 1f)
+                    val y = (dy * scale).coerceIn(-1f, 1f)
+                    stickX = x
+                    stickY = y
+                    bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
+                    bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
+                }
+                detectDragGestures(
+                    onDragStart = { update(it) },
+                    onDrag = { change, _ -> update(change.position) },
+                    onDragEnd = {
+                        stickX = 0f
+                        stickY = 0f
+                        bridge.nativeSetAnalog(0, 0)
+                        bridge.nativeSetAnalog(1, 0)
+                    },
+                    onDragCancel = {
+                        stickX = 0f
+                        stickY = 0f
+                        bridge.nativeSetAnalog(0, 0)
+                        bridge.nativeSetAnalog(1, 0)
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(82.dp).clip(CircleShape).background(Color(0xFF263653)))
+        Box(
+            Modifier.offset {
+                IntOffset((stickX * 25f).roundToInt(), (stickY * 25f).roundToInt())
+            }.size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("●", color = Color(0xFF17243A), fontSize = 16.sp)
+        }
     }
 }
