@@ -37,6 +37,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val bridge = remember { LibretroBridge() }
     val surfaceView = remember { SurfaceView(context) }
     val active = remember { AtomicBoolean(false) }
+    val paused = remember { AtomicBoolean(false) }
+    var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
 
     DisposableEffect(surfaceView, romUri) {
@@ -84,6 +86,16 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                 else "Em execução • ParaLLEl-RDP • áudio indisponível"
                         }
                         while (active.get()) {
+                            if (paused.get()) {
+                                if (audioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                                    runCatching { audioTrack?.pause(); audioTrack?.flush() }
+                                }
+                                Thread.sleep(20)
+                                continue
+                            }
+                            if (audioTrack != null && audioTrack?.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                                runCatching { audioTrack?.play() }
+                            }
                             bridge.nativeRunFrame()
                             val pcm = bridge.nativeDrainAudioBuffer(8192)
                             if (pcm.isNotEmpty()) runCatching { audioTrack?.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING) }
@@ -112,6 +124,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         onDispose {
             surfaceView.holder.removeCallback(callback)
             active.set(false)
+            paused.set(false)
         }
     }
 
@@ -127,6 +140,13 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(game, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(status, color = Color(0xFF9AA8C2), fontSize = 9.sp, maxLines = 2)
+            }
+            TextButton(onClick = {
+                isPaused = !isPaused
+                paused.set(isPaused)
+                status = if (isPaused) "Pausado • ParaLLEl-RDP" else "Em execução • ParaLLEl-RDP"
+            }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text(if (isPaused) "RETOMAR" else "PAUSAR", color = Color(0xFF8FB2FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
             Text("N64", color = Color(0xFF8FB2FF), fontWeight = FontWeight.ExtraBold)
         }
