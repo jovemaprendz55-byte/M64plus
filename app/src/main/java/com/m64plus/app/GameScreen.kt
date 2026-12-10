@@ -146,12 +146,16 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                // Invalida também threads que ainda estejam aguardando a sessão anterior.
+                sessionId.incrementAndGet()
                 active.set(false)
             }
         }
         surfaceView.holder.addCallback(callback)
         onDispose {
             surfaceView.holder.removeCallback(callback)
+            // Impede que uma thread atrasada inicie o core após a tela sair da composição.
+            sessionId.incrementAndGet()
             active.set(false)
             paused.set(false)
         }
