@@ -59,21 +59,26 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         val minBuffer = AudioTrack.getMinBufferSize(
                             44100, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
                         ).coerceAtLeast(8192)
-                        audioTrack = AudioTrack.Builder()
-                            .setAudioAttributes(AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build())
-                            .setAudioFormat(AudioFormat.Builder()
-                                .setSampleRate(44100)
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                                .build())
-                            .setBufferSizeInBytes(minBuffer * 4)
-                            .setTransferMode(AudioTrack.MODE_STREAM)
-                            .build()
+                        audioTrack = runCatching {
+                            AudioTrack.Builder()
+                                .setAudioAttributes(AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_GAME)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build())
+                                .setAudioFormat(AudioFormat.Builder()
+                                    .setSampleRate(44100)
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                                    .build())
+                                .setBufferSizeInBytes(minBuffer * 4)
+                                .setTransferMode(AudioTrack.MODE_STREAM)
+                                .build()
+                        }.getOrNull()
                         audioTrack?.play()
-                        Handler(Looper.getMainLooper()).post { status = "Em execução • ParaLLEl-RDP • áudio ativo" }
+                        Handler(Looper.getMainLooper()).post {
+                            status = if (audioTrack != null) "Em execução • ParaLLEl-RDP • áudio ativo"
+                                else "Em execução • ParaLLEl-RDP • áudio indisponível"
+                        }
                         while (active.get()) {
                             bridge.nativeRunFrame()
                             val pcm = bridge.nativeDrainAudioBuffer(8192)
