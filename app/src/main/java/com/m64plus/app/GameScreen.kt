@@ -38,6 +38,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val bridge = remember { LibretroBridge() }
     val surfaceView = remember { SurfaceView(context) }
     val active = remember { AtomicBoolean(false) }
+    val workerRunning = remember { AtomicBoolean(false) }
     val sessionId = remember { AtomicLong(0L) }
     val paused = remember { AtomicBoolean(false) }
     var isPaused by remember { mutableStateOf(false) }
@@ -49,10 +50,11 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                 val session = sessionId.incrementAndGet()
                 Thread({
                     // Aguarda a sessão anterior liberar o core e o frontend Vulkan.
-                    while (active.get() && sessionId.get() == session) {
+                    while (workerRunning.get() && sessionId.get() == session) {
                         Thread.sleep(10)
                     }
-                    if (sessionId.get() != session || !active.compareAndSet(false, true)) return@Thread
+                    if (sessionId.get() != session || !workerRunning.compareAndSet(false, true)) return@Thread
+                    active.set(true)
                     var romFile: File? = null
                     var audioTrack: AudioTrack? = null
                     var nativeStarted = false
@@ -139,6 +141,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         if (nativeStarted) runCatching { bridge.nativeStop() }
                         romFile?.delete()
                         active.set(false)
+                        workerRunning.set(false)
                     }
                 }, "M64plus-Emulation").apply { priority = Thread.MAX_PRIORITY }.start()
             }
