@@ -319,7 +319,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.unload_game();
         g_game_loaded = false;
         g_core.deinit();
-        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        g_context_reset_done = false;
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
@@ -350,7 +351,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
         if (g_game_loaded && g_core.unload_game) g_core.unload_game();
         g_game_loaded = false;
         if (g_core.deinit) g_core.deinit();
-        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        g_context_reset_done = false;
         g_core = Core{};
         dlclose(h);
     }
