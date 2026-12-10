@@ -217,13 +217,15 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         if (g_game_loaded && g_core.unload_game) g_core.unload_game();
         g_game_loaded = false;
         if (g_core.deinit) g_core.deinit();
-        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        g_context_reset_done = false;
         g_core = Core{};
         dlclose(old);
     }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_hw_callback = retro_hw_render_callback{};
     g_vulkan_ready = false;
+    g_context_reset_done = false;
     g_pad_buttons.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
@@ -301,7 +303,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     if (!g_core.load_game(&game)) {
         LOGE("retro_load_game falhou; confira suporte Vulkan/ParaLLEl-RDP");
         g_core.deinit();
-        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
+        g_context_reset_done = false;
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
@@ -326,6 +329,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     // O core inicializa o ParaLLEl-RDP no callback context_reset após a ROM
     // estar carregada e a interface Vulkan já estar disponível.
     g_hw_callback.context_reset();
+    g_context_reset_done = true;
     LOGI("Core N64 inicializado com ParaLLEl-RDP (%ux%u)", av_info.geometry.base_width, av_info.geometry.base_height);
     return JNI_TRUE;
 }
@@ -355,6 +359,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
+    g_context_reset_done = false;
 }
 
 extern "C" JNIEXPORT void JNICALL
