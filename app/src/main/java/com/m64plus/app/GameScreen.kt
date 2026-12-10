@@ -47,10 +47,15 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         val callback = object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 val session = sessionId.incrementAndGet()
-                if (!active.compareAndSet(false, true)) return
                 Thread({
+                    // Aguarda a sessão anterior liberar o core e o frontend Vulkan.
+                    while (active.get() && sessionId.get() == session) {
+                        Thread.sleep(10)
+                    }
+                    if (sessionId.get() != session || !active.compareAndSet(false, true)) return@Thread
                     var romFile: File? = null
                     var audioTrack: AudioTrack? = null
+                    var nativeStarted = false
                     try {
                         val directory = File(context.cacheDir, "m64plus-roms").apply { mkdirs() }
                         romFile = File(directory, "game-${System.nanoTime()}.rom")
@@ -64,6 +69,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         val saveDir = File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error("Não foi possível iniciar o núcleo Vulkan. Verifique a compatibilidade do aparelho.")
+                        nativeStarted = true
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
                         val minBuffer = AudioTrack.getMinBufferSize(
                             sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
@@ -129,9 +135,10 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                     } finally {
                         runCatching { audioTrack?.stop() }
                         runCatching { audioTrack?.release() }
-                        if (sessionId.get() == session) runCatching { bridge.nativeStop() }
+                        // A sessão proprietária sempre libera o core antes de permitir outra.
+                        if (nativeStarted) runCatching { bridge.nativeStop() }
                         romFile?.delete()
-                        if (sessionId.get() == session) active.set(false)
+                        active.set(false)
                     }
                 }, "M64plus-Emulation").apply { priority = Thread.MAX_PRIORITY }.start()
             }
