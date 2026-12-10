@@ -85,6 +85,7 @@ private fun M64plusApp() {
     var scannedRoms by remember { mutableStateOf<List<RomEntry>>(emptyList()) }
     var selectedGame by remember { mutableStateOf<String?>(null) }
     var selectedRomUri by remember { mutableStateOf<String?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Ajustes")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Settings)
     val context = LocalContext.current
@@ -113,12 +114,17 @@ private fun M64plusApp() {
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
-                GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, {
-                    selectedGame = null
-                    selectedRomUri = null
-                }) {
-                    val game = selectedGame!!
-                    if (game in favorites) favorites.remove(game) else favorites.add(game)
+                if (isPlaying && selectedRomUri != null) {
+                    GameScreen(selectedGame!!, selectedRomUri!!) { isPlaying = false }
+                } else {
+                    GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, {
+                        selectedGame = null
+                        selectedRomUri = null
+                        isPlaying = false
+                    }, onToggleFavorite = {
+                        val game = selectedGame!!
+                        if (game in favorites) favorites.remove(game) else favorites.add(game)
+                    }, onPlay = { isPlaying = true })
                 }
             } else {
                 when (selectedTab) {
@@ -364,7 +370,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
 }
 
 @Composable
-private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, romUri: String?, onBack: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, romUri: String?, onBack: () -> Unit, onToggleFavorite: () -> Unit, onPlay: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
         TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -411,12 +417,12 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boo
             Text(if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos")
         }
         Spacer(Modifier.height(10.dp))
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth(), enabled = false, shape = RoundedCornerShape(14.dp),
+        Button(onClick = onPlay, modifier = Modifier.fillMaxWidth(), enabled = romUri != null, shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF26334D))) {
-            Text("EMULADOR AINDA NÃO CONECTADO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(if (romUri != null) "INICIAR JOGO • VULKAN" else "ROM NÃO ASSOCIADA", color = if (romUri != null) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(14.dp))
-        Text("Esta tela prepara a ficha do jogo. A execução será habilitada quando o núcleo do emulador estiver integrado.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Text("Modo experimental: ParaLLEl-RDP via Vulkan. A compatibilidade depende das extensões disponíveis no aparelho; áudio e alguns controles ainda estão em desenvolvimento.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(24.dp))
     }
 }
