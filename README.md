@@ -16,13 +16,18 @@ Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visua
 - Seleção de pasta de ROMs pelo seletor de documentos do Android (SAF).
 - Permissão persistente para a pasta selecionada e leitura automática da pasta salva ao abrir o app.
 - Busca de arquivos `.z64`, `.n64` e `.v64`, incluindo subpastas (até 8 níveis e 5.000 entradas por varredura).
-- Tela de detalhes com indicação quando uma ROM foi associada à ficha do jogo.
+- Tela de detalhes com associação da ROM selecionada.
+- Núcleo Mupen64Plus-Next compilado para ARM64 e incluído no APK de debug.
+- Frontend Vulkan/libretro nativo em C++ com negociação Vulkan do core.
+- Tela experimental de jogo com SurfaceView, carregamento da ROM e controles virtuais básicos.
 
 ## Limitações atuais
-- O projeto ainda não inclui um núcleo de emulação Nintendo 64.
-- A associação da URI identifica o arquivo, mas ainda não carrega nem executa a ROM.
-- O botão de iniciar jogo permanece desativado até a integração e validação do emulador.
+- A integração Vulkan/ParaLLEl-RDP está em fase experimental e ainda precisa ser validada em aparelho físico.
+- A sonda Vulkan é uma pré-verificação; a compatibilidade final depende da negociação do dispositivo, extensões e recursos exigidos pelo core.
+- O áudio ainda não está conectado à saída Android.
+- Os controles virtuais iniciais cobrem os botões direcionais, A/B, L/R e Start; mapeamentos adicionais e controles físicos ainda serão completados.
 - Alguns títulos exibidos são exemplos de interface e não representam ROMs instaladas.
+- O sucesso da compilação não comprova que todos os jogos iniciem corretamente em todos os aparelhos.
 
 ## Abrir o projeto
 1. Instale uma versão recente do Android Studio.
@@ -37,6 +42,12 @@ Aplicativo Android de biblioteca para jogos do Nintendo 64, com identidade visua
 O GitHub Actions instala os componentes do Android SDK, compila a variante debug e publica o APK como artefato quando a compilação termina com sucesso.
 
 
-## Renderização ParaLLEl-RDP (em desenvolvimento)
+## Renderização ParaLLEl-RDP (experimental)
 
-O renderizador desejado para o M64plus é o ParaLLEl-RDP, integrado ao núcleo Mupen64Plus-Next por Vulkan. O ParaLLEl-RDP requer Vulkan 1.1, `VK_KHR_8bit_storage`, `VK_KHR_16bit_storage` e, para integração em emuladores, `VK_EXT_external_memory_host`. O app declara Vulkan 1.1 como recurso opcional e inclui uma pequena sonda JNI que verifica a versão da API, o suporte a armazenamento 8/16 bits e a extensão de memória externa. O resultado aparece nos ajustes. Essa sonda é apenas uma pré-verificação de compatibilidade: ela ainda não inicializa o ParaLLEl-RDP. A ponte frontend Vulkan/libretro e o teste real em aparelho ainda precisam ser implementados.
+O M64plus compila o núcleo Mupen64Plus-Next para ARM64 com ParaLLEl-RDP habilitado e inclui o arquivo `libmupen64plus_next_libretro.so` no APK de debug. A ponte nativa usa a API Libretro e um frontend Vulkan Android para negociar a instância, o dispositivo e a apresentação da imagem. A tela experimental de jogo carrega a ROM selecionada pelo SAF e envia entradas básicas do controle virtual.
+
+A sonda JNI verifica Vulkan 1.1, extensões de armazenamento 8/16 bits e memória externa de host; ela é apenas uma pré-verificação e não garante que o driver execute o renderizador corretamente. Ainda faltam validação em aparelho físico, saída de áudio e acabamento dos controles.
+
+## Licenças
+
+O núcleo Mupen64Plus-Next é GPL-2.0; o ParaLLEl-RDP, o frontend Vulkan de referência e o cabeçalho da API Libretro têm avisos MIT. Consulte `LICENSE`, `licenses/` e `THIRD_PARTY_NOTICES.md`. Distribuir o aplicativo com o core exige cumprir as obrigações da GPL-2.0, inclusive disponibilizar o código-fonte correspondente.
