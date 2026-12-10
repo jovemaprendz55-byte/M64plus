@@ -57,7 +57,6 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                     active.set(true)
                     var romFile: File? = null
                     var audioTrack: AudioTrack? = null
-                    var nativeStarted = false
                     try {
                         val directory = File(context.cacheDir, "m64plus-roms").apply { mkdirs() }
                         romFile = File(directory, "game-${System.nanoTime()}.rom")
@@ -71,7 +70,6 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         val saveDir = File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error("Não foi possível iniciar o núcleo Vulkan. Verifique a compatibilidade do aparelho.")
-                        nativeStarted = true
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
                         val minBuffer = AudioTrack.getMinBufferSize(
                             sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
@@ -137,8 +135,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                     } finally {
                         runCatching { audioTrack?.stop() }
                         runCatching { audioTrack?.release() }
-                        // A sessão proprietária sempre libera o core antes de permitir outra.
-                        if (nativeStarted) runCatching { bridge.nativeStop() }
+                        // nativeStart pode falhar após reservar Surface/Vulkan; stop também limpa inicializações parciais.
+                        runCatching { bridge.nativeStop() }
                         romFile?.delete()
                         active.set(false)
                         workerRunning.set(false)
