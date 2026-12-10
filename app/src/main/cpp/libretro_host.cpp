@@ -216,6 +216,10 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         dlclose(old);
     }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
+    g_hw_callback = retro_hw_render_callback{};
+    g_vulkan_ready = false;
+    g_pad_buttons.store(0, std::memory_order_relaxed);
+    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) return JNI_FALSE;
 
@@ -291,6 +295,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     if (!g_core.load_game(&game)) {
         LOGE("retro_load_game falhou; confira suporte Vulkan/ParaLLEl-RDP");
         g_core.deinit();
+        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
@@ -305,6 +310,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.unload_game();
         g_game_loaded = false;
         g_core.deinit();
+        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
@@ -334,6 +340,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
         if (g_game_loaded && g_core.unload_game) g_core.unload_game();
         g_game_loaded = false;
         if (g_core.deinit) g_core.deinit();
+        if (g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_core = Core{};
         dlclose(h);
     }
