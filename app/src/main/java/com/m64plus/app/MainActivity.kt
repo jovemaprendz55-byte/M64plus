@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -455,6 +456,13 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
     var folderName by remember { mutableStateOf("Nenhuma pasta selecionada") }
     var scanMessage by remember { mutableStateOf("Escolha a pasta onde você guarda seus jogos de Nintendo 64.") }
 
+    val hasVulkan11 = remember {
+        context.packageManager.hasSystemFeature(
+            PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,
+            0x00401000
+        )
+    }
+
 
     LaunchedEffect(folderUriText, scanVersion) {
         if (folderUriText != null) {
@@ -503,7 +511,30 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
         Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Pasta de jogos", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
         Text("Encontre seus arquivos de Nintendo 64", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)
+        ) {
+            Text("RENDERIZADOR GRÁFICO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("ParaLLEl-RDP • Vulkan", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (hasVulkan11) "Vulkan 1.1 detectado no Android. Ainda falta validar as extensões e recursos específicos da GPU."
+                else "Vulkan 1.1 não foi confirmado neste aparelho. O ParaLLEl-RDP pode não funcionar.",
+                color = if (hasVulkan11) Color(0xFF83D6A5) else Color(0xFFFFB36B),
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Requisitos adicionais: armazenamento de inteiros 8/16 bits e importação de memória externa Vulkan.",
+                color = Muted,
+                fontSize = 10.sp,
+                lineHeight = 15.sp
+            )
+        }
+        Spacer(Modifier.height(16.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp)
         ) {
