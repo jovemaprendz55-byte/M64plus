@@ -3,6 +3,7 @@
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <cstdio>
+#include <cstdarg>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -248,7 +249,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_input_state(input_state);
     vkfe::set_backend(2);
     g_vulkan_ready = vkfe::vulkan_requested();
-    if (!g_vulkan_ready) { LOGE("Vulkan/ParaLLEl-RDP não está disponível"); return JNI_FALSE; }
+    if (!g_vulkan_ready) {\n        LOGE("Vulkan/ParaLLEl-RDP não está disponível");\n        void* h = g_core.handle;\n        g_core = Core{};\n        dlclose(h);\n        vkfe::shutdown_public();\n        return JNI_FALSE;\n    }
     g_core.init();
 
     retro_game_info game{};
