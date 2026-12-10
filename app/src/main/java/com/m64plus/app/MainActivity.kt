@@ -268,30 +268,19 @@ private fun GameCard(title: String, subtitle: String, colors: List<Color>, numbe
 
 @Composable
 private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, onAddGames: () -> Unit, onToggle: (String) -> Unit, onOpenGame: (String) -> Unit) {
-    val demoGames = listOf(
-        "Super Mario 64" to "Aventura",
-        "Mario Kart 64" to "Corrida",
-        "The Legend of Zelda: Ocarina of Time" to "Aventura",
-        "Star Fox 64" to "Ação",
-        "Donkey Kong 64" to "Plataforma",
-        "Banjo-Kazooie" to "Plataforma"
-    )
-    val games = demoGames + scannedRoms
-        .filterNot { rom -> demoGames.any { it.first.equals(rom.name, ignoreCase = true) } }
+    val games = scannedRoms
+        .distinctBy { it.uri }
         .map { it.name to "ROM importada" }
-    val genres = listOf("Todos", "Aventura", "Corrida", "Ação", "Plataforma", "ROM importada")
     var query by remember { mutableStateOf("") }
-    var selectedGenre by remember { mutableStateOf("Todos") }
-    val filteredGames = games.filter { (name, genre) ->
-        name.contains(query.trim(), ignoreCase = true) &&
-            (selectedGenre == "Todos" || genre == selectedGenre)
+    val filteredGames = games.filter { (name, _) ->
+        name.contains(query.trim(), ignoreCase = true)
     }
 
     Column(Modifier.fillMaxSize().background(Night).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Sua biblioteca", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Clássicos do Nintendo 64", color = Muted, fontSize = 12.sp)
+        Text("Seus jogos de Nintendo 64", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(14.dp))
         Button(
             onClick = onAddGames,
@@ -319,29 +308,36 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
             ),
             shape = RoundedCornerShape(15.dp)
         )
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            genres.forEach { genre ->
-                FilterChip(
-                    selected = selectedGenre == genre,
-                    onClick = { selectedGenre = genre },
-                    label = { Text(genre, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF263F70),
-                        selectedLabelColor = Color.White,
-                        labelColor = Muted
-                    )
-                )
-            }
-        }
         Spacer(Modifier.height(14.dp))
         Text("${filteredGames.size} jogos encontrados", color = Muted, fontSize = 11.sp)
         Spacer(Modifier.height(10.dp))
         if (filteredGames.isEmpty()) {
-            Text("Nenhum jogo encontrado. Tente outro nome ou gênero.", color = Muted, fontSize = 13.sp)
+            Column(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.SportsEsports, contentDescription = null, tint = Blue, modifier = Modifier.size(54.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    if (games.isEmpty()) "Sua biblioteca está vazia" else "Nenhum jogo encontrado",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (games.isEmpty()) "Adicione a pasta onde estão suas ROMs .z64, .n64 ou .v64." else "Tente pesquisar por outro nome.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                if (games.isEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(onClick = onAddGames, shape = RoundedCornerShape(14.dp)) {
+                        Text("ESCOLHER PASTA DE JOGOS")
+                    }
+                }
+            }
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 filteredGames.forEach { (game, genre) ->
@@ -371,12 +367,6 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Toque em um jogo para ver os detalhes. Os títulos demonstrativos não representam ROMs instaladas.",
-                    color = Muted,
-                    fontSize = 10.sp
-                )
                 Spacer(Modifier.height(12.dp))
             }
         }
