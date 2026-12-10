@@ -30,6 +30,7 @@ using deinit_t = void (*)(void);
 using load_game_t = bool (*)(const retro_game_info*);
 using unload_game_t = void (*)(void);
 using run_t = void (*)(void);
+using get_system_av_info_t = void (*)(retro_system_av_info*);
 using api_version_t = unsigned (*)(void);
 
 struct Core {
@@ -45,6 +46,7 @@ struct Core {
     load_game_t load_game = nullptr;
     unload_game_t unload_game = nullptr;
     run_t run = nullptr;
+    get_system_av_info_t get_system_av_info = nullptr;
 };
 Core g_core;
 std::mutex g_mutex;
@@ -261,6 +263,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     LOAD(load_game)
     LOAD(unload_game)
     LOAD(run)
+    LOAD(get_system_av_info)
 #undef LOAD
 
     g_core.set_environment(environment);
@@ -295,7 +298,23 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         return JNI_FALSE;
     }
     g_game_loaded = true;
-    LOGI("Core N64 carregado com ParaLLEl-RDP");
+    retro_system_av_info av_info{};
+    g_core.get_system_av_info(&av_info);
+    if (!vkfe::is_active() || !g_hw_callback.context_reset) {
+        LOGE("Frontend Vulkan não concluiu a negociação do contexto.");
+        g_core.unload_game();
+        g_game_loaded = false;
+        g_core.deinit();
+        void* h = g_core.handle;
+        g_core = Core{};
+        dlclose(h);
+        vkfe::shutdown_public();
+        return JNI_FALSE;
+    }
+    // O core inicializa o ParaLLEl-RDP no callback context_reset após a ROM
+    // estar carregada e a interface Vulkan já estar disponível.
+    g_hw_callback.context_reset();
+    LOGI("Core N64 inicializado com ParaLLEl-RDP (%ux%u)", av_info.geometry.base_width, av_info.geometry.base_height);
     return JNI_TRUE;
 }
 
