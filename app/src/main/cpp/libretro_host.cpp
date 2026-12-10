@@ -162,6 +162,10 @@ bool environment(unsigned command, void* data) {
                 variable->value = "parallel";
                 return true;
             }
+            if (std::strcmp(variable->key, "mupen64plus-alt-map") == 0) {
+                variable->value = "True";
+                return true;
+            }
             return false;
         }
         case RETRO_ENVIRONMENT_SET_VARIABLES:
