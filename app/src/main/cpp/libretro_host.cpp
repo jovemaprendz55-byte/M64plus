@@ -50,6 +50,7 @@ struct Core {
 };
 Core g_core;
 std::mutex g_mutex;
+std::string g_last_error = "Aguardando inicialização.";
 ANativeWindow* g_window = nullptr;
 retro_hw_render_callback g_hw_callback{};
 std::string g_system_dir;
@@ -234,7 +235,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     JNIEnv* env, jobject, jobject surface, jstring corePath, jstring romPath,
     jstring systemDir, jstring saveDir) {
     std::lock_guard<std::mutex> lock(g_mutex);
-    if (!env || !surface || !corePath || !romPath || !systemDir || !saveDir) return JNI_FALSE;
+    g_last_error = "Preparando núcleo...";
+    if (!env || !surface || !corePath || !romPath || !systemDir || !saveDir) { g_last_error = "Parâmetros inválidos ao iniciar o núcleo."; return JNI_FALSE; }
     if (g_core.handle) {
         void* old = g_core.handle;
         if (g_game_loaded && g_core.unload_game) g_core.unload_game();
@@ -258,13 +260,14 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_analog_y.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
-    if (!g_window) return JNI_FALSE;
+    if (!g_window) { g_last_error = "Não foi possível criar a superfície gráfica Android."; return JNI_FALSE; }
 
     const char* core = env->GetStringUTFChars(corePath, nullptr);
     const char* rom = env->GetStringUTFChars(romPath, nullptr);
     const char* sys = env->GetStringUTFChars(systemDir, nullptr);
     const char* saves = env->GetStringUTFChars(saveDir, nullptr);
     if (!core || !rom || !sys || !saves) {
+        g_last_error = "Não foi possível ler os caminhos do núcleo ou da ROM.";
         if (core) env->ReleaseStringUTFChars(corePath, core);
         if (rom) env->ReleaseStringUTFChars(romPath, rom);
         if (sys) env->ReleaseStringUTFChars(systemDir, sys);
@@ -280,19 +283,19 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     env->ReleaseStringUTFChars(saveDir, saves);
 
     FILE* file = std::fopen(rom_file.c_str(), "rb");
-    if (!file) { LOGE("Não foi possível abrir a ROM"); return JNI_FALSE; }
+    if (!file) { g_last_error = "Não foi possível abrir a ROM temporária."; LOGE("Não foi possível abrir a ROM"); return JNI_FALSE; }
     std::fseek(file, 0, SEEK_END);
     long length = std::ftell(file);
     std::rewind(file);
-    if (length <= 0 || length > 128 * 1024 * 1024) { std::fclose(file); return JNI_FALSE; }
+    if (length <= 0 || length > 128 * 1024 * 1024) { std::fclose(file); g_last_error = "Tamanho da ROM inválido."; return JNI_FALSE; }
     std::vector<uint8_t> rom_data(static_cast<size_t>(length));
     const size_t read = std::fread(rom_data.data(), 1, rom_data.size(), file);
     std::fclose(file);
-    if (read != rom_data.size()) return JNI_FALSE;
+    if (read != rom_data.size()) { g_last_error = "Falha ao ler todos os dados da ROM."; return JNI_FALSE; }
 
     g_core.handle = dlopen(core_file.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!g_core.handle) { LOGE("dlopen core: %s", dlerror()); return JNI_FALSE; }
-#define LOAD(name) if (!load_symbol(g_core.name, "retro_" #name)) { void* h=g_core.handle; g_core=Core{}; dlclose(h); return JNI_FALSE; }
+    if (!g_core.handle) { g_last_error = "Não foi possível carregar a biblioteca do núcleo."; LOGE("dlopen core: %s", dlerror()); return JNI_FALSE; }
+#define LOAD(name) if (!load_symbol(g_core.name, "retro_" #name)) { g_last_error = "Símbolo obrigatório do núcleo ausente: retro_" #name; void* h=g_core.handle; g_core=Core{}; dlclose(h); return JNI_FALSE; }
     LOAD(set_environment)
     LOAD(set_video_refresh)
     LOAD(set_audio_sample)
@@ -316,6 +319,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     vkfe::set_backend(2);
     g_vulkan_ready = vkfe::vulkan_requested();
     if (!g_vulkan_ready) {
+        g_last_error = "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
         LOGE("Vulkan/ParaLLEl-RDP não está disponível");
         void* h = g_core.handle;
         g_core = Core{};
@@ -330,6 +334,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     game.data = rom_data.data();
     game.size = rom_data.size();
     if (!g_core.load_game(&game)) {
+        g_last_error = "O núcleo recusou a ROM ao iniciar ParaLLEl-RDP. Falha possível na negociação Vulkan ou em recurso exigido pela GPU.";
         LOGE("retro_load_game falhou; confira suporte Vulkan/ParaLLEl-RDP");
         g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
@@ -347,6 +352,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     if (av_info.timing.sample_rate >= 22050.0 && av_info.timing.sample_rate <= 96000.0)
         g_audio_sample_rate.store(static_cast<int>(av_info.timing.sample_rate + 0.5), std::memory_order_relaxed);
     if (!vkfe::is_active() || !g_hw_callback.context_reset) {
+        g_last_error = "A ROM foi carregada, mas a negociação do contexto Vulkan não foi concluída.";
         LOGE("Frontend Vulkan não concluiu a negociação do contexto.");
         g_core.unload_game();
         g_game_loaded = false;
@@ -364,6 +370,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     // estar carregada e a interface Vulkan já estar disponível.
     g_hw_callback.context_reset();
     g_context_reset_done = true;
+    g_last_error = "Núcleo iniciado com sucesso.";
     LOGI("Core N64 inicializado com ParaLLEl-RDP (%ux%u)", av_info.geometry.base_width, av_info.geometry.base_height);
     return JNI_TRUE;
 }
@@ -401,6 +408,12 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     g_vulkan_ready = false;
     g_context_reset_done = false;
     g_audio_sample_rate.store(44100, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeGetLastError(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return env->NewStringUTF(g_last_error.c_str());
 }
 
 extern "C" JNIEXPORT jint JNICALL
