@@ -69,7 +69,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         val systemDir = File(context.filesDir, "n64-system").apply { mkdirs() }.absolutePath
                         val saveDir = File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
-                        if (!started) error("Não foi possível iniciar o núcleo Vulkan. Verifique a compatibilidade do aparelho.")
+                        if (!started) error(bridge.nativeGetLastError().ifBlank { "Falha desconhecida ao iniciar Vulkan." })
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
                         val minBuffer = AudioTrack.getMinBufferSize(
                             sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
