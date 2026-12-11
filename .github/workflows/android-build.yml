@@ -48,6 +48,9 @@ jobs:
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp "$CORE_DIR/libretro/libs/arm64-v8a/libretro.so" \
             app/src/main/jniLibs/arm64-v8a/libmupen64plus_next_libretro.so
+          mkdir -p "$RUNNER_TEMP/core-symbols"
+          cp "$CORE_DIR/libretro/obj/local/arm64-v8a/libretro.so" \
+            "$RUNNER_TEMP/core-symbols/libmupen64plus_next_libretro-unstripped.so"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
@@ -57,4 +60,11 @@ jobs:
         with:
           name: M64plus-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload unstripped core symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: M64plus-core-symbols
+          path: ${{ runner.temp }}/core-symbols/libmupen64plus_next_libretro-unstripped.so
           if-no-files-found: error
