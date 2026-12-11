@@ -1,0 +1,564 @@
+M64plus - RELATÓRIO DE DIAGNÓSTICO
+Coletado: 2026-12-11 06:02:56
+Dispositivo: Xiaomi 25078PC3EG / Android 17 (SDK 37)
+Pacote: com.m64plus.app
+--- LOGCAT COMPLETO (buffers disponíveis, últimas 6000 linhas) ---
+--------- beginning of main
+12-11 06:02:10.544 12905 12905 I Zygote  : Process 12905 created for com.m64plus.app
+12-11 06:02:10.544 12905 12905 I com.m64plus.app: Late-enabling -Xcheck:jni
+12-11 06:02:10.601 12905 12905 I com.m64plus.app: Using generational CollectorTypeCMC GC.
+--------- beginning of system
+12-11 06:02:10.681 12905 12905 I ActivityThread: Current dynamic renderEngine type=0
+12-11 06:02:10.995 12905 12921 W libbinder.Binder: Binder transaction to android.app.IApplicationThread, function: UNKNOWN_FUNCTION_NAME, code: 5, took 240ms. Data bytes: 9988 Reply bytes: 0 Flags: 17
+12-11 06:02:11.001 12905 12905 I HardwareRenderer: Process RenderPipelineType: 2
+12-11 06:02:11.001 12905 12943 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
+12-11 06:02:11.001 12905 12905 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=com.m64plus.app, renderType=2
+12-11 06:02:11.713 12905 12931 W com.m64plus.app: Long monitor contention with owner main (12905) at void android.app.ActivityThread.handleBindApplication(android.app.ActivityThread$AppBindData)(ActivityThread.java:9120) waiters=0 in android.content.res.Configuration android.app.ConfigurationController.updatePendingConfiguration(android.content.res.Configuration) for 564ms
+--------- beginning of events
+12-11 06:02:11.716 12905 12931 I dvm_lock_sample: [com.m64plus.app,0,binder:12905_4,564,ConfigurationController.java,69,android.content.res.Configuration android.app.ConfigurationController.updatePendingConfiguration(android.content.res.Configuration),ActivityThread.java,9120,void android.app.ActivityThread.handleBindApplication(android.app.ActivityThread$AppBindData),100]
+12-11 06:02:11.716 12905 12931 W libbinder.Binder: Binder transaction to android.app.IApplicationThread, function: UNKNOWN_FUNCTION_NAME, code: 55, took 703ms. Data bytes: 3892 Reply bytes: 0 Flags: 17
+12-11 06:02:12.068 12905 12931 W libbinder.Binder: Binder transaction to android.app.IApplicationThread, function: UNKNOWN_FUNCTION_NAME, code: 45, took 352ms. Data bytes: 108 Reply bytes: 0 Flags: 17
+12-11 06:02:12.134 12905 12905 W ActivityThread: handleBindApplication operation in createAppContext takes 863ms pid: 12905 processName: com.m64plus.app
+12-11 06:02:12.167 12905 12943 I ActivityThread: TrafficStats init done
+12-11 06:02:12.170 12905 12943 E ForceDarkHelperStubImpl: select = com.m64plus.app  check = false
+12-11 06:02:12.170 12905 12943 I ForceDarkHelperStubImpl: initialize for com.m64plus.app , ForceDarkAppConfig: null
+12-11 06:02:12.172 12905 12943 I MiuiForceDarkConfig: setConfig density:2.000000, mainRule:0, secondaryRule:0, tertiaryRule:0
+12-11 06:02:12.232 12905 12943 I ComputilityLevel: getComputilityLevel(): 1
+12-11 06:02:12.232 12905 12943 I ActivityThread: Miui Feature Init done
+12-11 06:02:12.375 12905 12905 I ComputilityLevel: getComputilityLevelV2(): 1
+12-11 06:02:12.380 12905 12905 W libc    : Access denied finding property "ro.vendor.perf.scroll_opt"
+12-11 06:02:12.413 12905 12905 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:12.413 12905 12905 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:12.414 12905 12905 I M-ProMotion: M-ProMotion is disabled
+12-11 06:02:12.420 12905 12980 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-11 06:02:12.457 12905 13013 E com.m64plus.app: setpriority success to 100 : mali-cmar-backend
+12-11 06:02:12.467 12905 12980 E HWUI    : ARCHI_PipelineCache, LoadPipelineInfoFile /data/user_de/0/com.m64plus.app/cache/com.android.vulkan.pipelineinfo failed
+12-11 06:02:12.705 12905 12905 I wm_on_create_called: [0,125884682,com.m64plus.app.MainActivity,performCreate,156]
+12-11 06:02:12.741 12905 12905 I wm_on_start_called: [0,125884682,com.m64plus.app.MainActivity,handleStartActivity,0]
+12-11 06:02:12.781 12905 12905 I wm_on_resume_called: [0,125884682,com.m64plus.app.MainActivity,RESUME_ACTIVITY,35]
+12-11 06:02:12.797 12905 12905 I SurfaceFactory: [static] sSurfaceFactory = com.mediatek.view.impl.SurfaceFactoryImpl@2b18841
+12-11 06:02:12.817 12905 12905 E MI-PreRender: init cloud whiteList failed
+12-11 06:02:12.820 12905 12905 I auditd  : type=1400 audit(0.0:688169): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:12.823 12905 12905 W HWUI    : Unknown dataspace 0
+12-11 06:02:12.820 12905 12905 W RenderThread: type=1400 audit(0.0:688169): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:12.824 12905 12980 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:12.824 12905 12980 I pwIrisCR: isCnVersion = 0, isSupportIris = 0
+12-11 06:02:12.838 12905 12905 I ViewRootImpl: com.m64plus.app/com.m64plus.app.MainActivity use first frame acceleration
+12-11 06:02:12.846 12905 12976 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:12.877 12905 12905 I Choreographer: Skipped 38 frames!  The application may be doing too much work on its main thread.
+12-11 06:02:12.889 12905 13018 I service_manager_slow: [60,ProcessManager]
+12-11 06:02:14.170 12905 12905 I HWUI    : Using FreeType backend (prop=Auto)
+12-11 06:02:14.790 12905 12905 I Surface : Creating surface for consumer VRI[MainActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-11 06:02:14.793 12905 12905 E com.m64plus.app: [perfctl] 12905 12905 FPSGO ver:7
+12-11 06:02:14.793 12905 12905 E com.m64plus.app: [perfctl] 1 1 1 0
+12-11 06:02:14.794 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,applyTransactionOnDraw applyImmediately]
+12-11 06:02:15.213 12905 12980 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:15.247 12905 12980 I SKIA    : [Skia] ARCHI_PipelineCache, buildType: user, version: OS4.0.8.0.XBNMIXM, is user build: true
+12-11 06:02:15.247 12905 12980 I SKIA    : [Skia] ARCHI_PipelineCache, version: OS4.0.8.0.XBNMIXM, buildType: user, is stable: true, isUserBuild: true
+12-11 06:02:15.247 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 372
+12-11 06:02:15.253 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:15.324 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 69.20 ms.
+12-11 06:02:15.325 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 224
+12-11 06:02:15.326 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:15.380 12905 12944 W MIUIScout App: Enter APP_SCOUT_WARNING State
+12-11 06:02:15.381 12905 12944 W MIUIScout App:  (Current message: duration=2505ms seq=7 late=646ms h=android.view.Choreographer$FrameHandler c=android.view.Choreographer$FrameDisplayEventReceiver)
+12-11 06:02:15.540 12905 13393 W MIUIScout App: Event:APP_SCOUT_WARNING Thread:main backtrace:
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.graphics.HardwareRenderer.nSetStopped(Native Method)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.graphics.HardwareRenderer.setStopped(HardwareRenderer.java:755)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.ViewRootImpl.performDraw(ViewRootImpl.java:7279)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.ViewRootImpl.performTraversals(ViewRootImpl.java:6049)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.ViewRootImpl.doTraversal(ViewRootImpl.java:4270)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.ViewRootImpl$TraversalCallback.onVsync(ViewRootImpl.java:13498)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.Choreographer$CallbackRecord.run(Choreographer.java:2264)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.Choreographer.doCallbacks(Choreographer.java:1700)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.Choreographer.doFrame(Choreographer.java:1590)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.view.Choreographer$FrameDisplayEventReceiver.run(Choreographer.java:2214)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.os.Handler.handleCallback(Handler.java:1129)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.os.Handler.dispatchMessageImpl(Handler.java:139)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.os.Handler.dispatchMessage(Handler.java:129)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.os.Looper.loopOnce(Looper.java:319)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.os.Looper.loop(Looper.java:430)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at android.app.ActivityThread.main(ActivityThread.java:10847)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at java.lang.reflect.Method.invoke(Native Method)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:598)
+12-11 06:02:15.540 12905 13393 W MIUIScout App:     at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1150)
+12-11 06:02:15.665 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 339.24 ms.
+12-11 06:02:15.666 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:15.666 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:15.682 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 15.38 ms.
+12-11 06:02:15.683 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 372
+12-11 06:02:15.687 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:15.813 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 125.18 ms.
+12-11 06:02:15.813 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 372
+12-11 06:02:15.815 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:15.985 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 169.61 ms.
+12-11 06:02:15.985 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 108
+12-11 06:02:15.986 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:16.006 12905 13326 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#0) as ready
+12-11 06:02:16.007 12905 13326 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,reportDrawFinished seqId=1]
+12-11 06:02:16.009 12905 13326 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#1) as ready
+12-11 06:02:16.414 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 427.31 ms.
+12-11 06:02:16.415 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:16.422 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:16.591 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 135.10 ms.
+12-11 06:02:16.606 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 136
+12-11 06:02:16.616 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:16.957 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 341.03 ms.
+12-11 06:02:16.963 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 372
+12-11 06:02:16.968 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:16.971 12905 12980 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.34 ms.
+12-11 06:02:16.971 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 100
+12-11 06:02:16.975 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:17.009 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 33.89 ms.
+12-11 06:02:17.009 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:17.009 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:17.031 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 21.67 ms.
+12-11 06:02:17.055 12905 12980 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:17.062 12905 12980 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:17.060 12905 12905 I auditd  : type=1400 audit(0.0:688182): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:17.060 12905 12905 W RenderThread: type=1400 audit(0.0:688182): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:17.087 12905 12905 I Choreographer: first vsync insert message into MessageQueue Head
+12-11 06:02:17.095 12905 12921 I HWUI    : Davey! duration=4846ms; Flags=161, FrameTimelineVsyncId=133688109, IntendedVsync=520196501660723, Vsync=520197134523059, InputEventId=0, HandleInputStart=520197150038389, AnimationStart=520197150071235, PerformTraversalsStart=520197151296235, DrawStart=520199277574005, FrameDeadline=520196521660723, FrameStartTime=520197148299235, FrameInterval=16654272, WorkloadTarget=20000000, AnimationTime=520197134523059, FlingPosition=0, FlingFrameInterval=0, InputEventTime=0, InputEventAction=0, FirstTimeForInputEventAction=0, InputEventSignal=0, WindowMode=0, SyncQueued=520199477642005, SyncStart=520199477819851, IssueDrawCommandsStart=520199478130005, SwapBuffers=520201305546928, FrameCompleted=520201348353697, DequeueBufferDuration=18231, QueueBufferDuration=18386385, GpuCompleted=520201308325466, SwapBuffersCompleted=520201348353697, DisplayPresentTime=0, CommandSubmissionCompleted=520201305546928, 
+12-11 06:02:17.116 12905 12905 I Choreographer: Skipped 367 frames!  The application may be doing too much work on its main thread.
+12-11 06:02:17.233 12905 12905 I com.m64plus.app: hiddenapi: Accessing hidden method Landroid/os/SystemProperties;->addChangeCallback(Ljava/lang/Runnable;)V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/compose/ui/platform/AndroidComposeView$Companion; (domain=app, TargetSdkVersion=37) using reflection: allowed
+12-11 06:02:17.311 12905 12905 I wm_on_idle_called: com.m64plus.app.MainActivity
+12-11 06:02:17.833 12905 12911 I com.m64plus.app: Thread[2,tid=12911,WaitingInMainSignalCatcherLoop,Thread*=0xb400007bea034a60,peer=0x2ce0020,"Signal Catcher"]: reacting to signal 3
+12-11 06:02:17.833 12905 12911 I com.m64plus.app: 
+12-11 06:02:17.882 12905 12944 W MIUIScout App: Enter APP_SCOUT_SLOW state
+12-11 06:02:19.457 12905 12905 I input_focus: ViewRootImpl focus=true for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:19.463 12905 12905 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{e5c082d V.E...... R....... 0,0-720,1600}[MainActivity]
+12-11 06:02:19.468 12905 12905 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-11 06:02:19.474 12905 12905 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:19.519 12905 12905 I ImeTracker: com.m64plus.app:afb48e6f: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-11 06:02:19.594 12905 12905 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:20.170 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520204438, downTime=520204438, phoneEventTime=1796979740167 } moveCount:0
+12-11 06:02:20.185 12905 12905 W MirrorManager: this model don't Support
+12-11 06:02:20.251 12905 12980 E com.m64plus.app: DynamicFPS DF open fail: No such file or directory
+12-11 06:02:20.256 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520204526, downTime=520204438, phoneEventTime=1796979740255 } moveCount:2
+12-11 06:02:20.972 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:20.973 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:20.974 12905 12980 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.31 ms.
+12-11 06:02:21.007 12905 12980 W RenderInspector: QueueBuffer time out on com.m64plus.app/com.m64plus.app.MainActivity, count=1, avg=18 ms, max=18 ms.
+12-11 06:02:21.094 12905 12917 I com.m64plus.app: Background concurrent mark compact GC freed 15MB AllocSpace bytes, 5(164KB) LOS objects, 56% free, 4668KB/10MB, paused 24.824ms,7.192ms total 472.709ms
+12-11 06:02:21.646 12905 12911 I libc    : tombstoned_notify_completion, socket: 200
+12-11 06:02:21.646 12905 12911 I com.m64plus.app: Wrote stack traces to tombstoned
+12-11 06:02:22.403 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520206669, downTime=520206669, phoneEventTime=1796979742398 } moveCount:0
+12-11 06:02:22.434 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 140
+12-11 06:02:22.437 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:22.591 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 152.49 ms.
+12-11 06:02:22.594 12905 12980 E com.m64plus.app: FrameInsert open fail: No such file or directory
+12-11 06:02:22.597 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520206752, downTime=520206669, phoneEventTime=1796979742480 } moveCount:0
+12-11 06:02:23.900 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520208168, downTime=520208168, phoneEventTime=1796979743897 } moveCount:0
+12-11 06:02:24.017 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520208285, downTime=520208168, phoneEventTime=1796979744014 } moveCount:0
+12-11 06:02:24.093 12905 12905 I PowerHalMgrImpl: perfLockAcq sbeVersion = 2 
+12-11 06:02:24.093 12905 12905 I PowerHalMgrImpl: perfLockAcq is supported. 
+12-11 06:02:24.094 12905 12905 I wm_on_paused_called: [0,125884682,com.m64plus.app.MainActivity,performPause,1]
+12-11 06:02:24.151 12905 12905 I input_focus: ViewRootImpl focus=false for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:24.152 12905 12905 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{e5c082d V.E...... R....... 0,0-720,1600 aid=1073741825}[MainActivity]
+12-11 06:02:24.229 12905 12980 E LB      : fail to open file: No such file or directory
+12-11 06:02:24.229 12905 12980 E LB      : fail to open node: No such file or directory
+12-11 06:02:24.229 12905 12980 E LB      : fail to open node: No such file or directory
+12-11 06:02:25.067 12905 12905 W libbinder.Binder: Binder 0xb400007c0a037e20 destroyed after setInheritRt before being parceled.
+12-11 06:02:25.072 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility]
+12-11 06:02:25.083 12905 12905 I wm_on_stop_called: [0,125884682,com.m64plus.app.MainActivity,STOP_ACTIVITY_ITEM,1]
+12-11 06:02:25.849 12905 12916 I com.m64plus.app: Compiler allocated 6806KB to compile void android.view.ViewRootImpl.performTraversals(long)
+12-11 06:02:26.722 12905 12905 I wm_on_restart_called: [0,125884682,com.m64plus.app.MainActivity,,0]
+12-11 06:02:26.723 12905 12905 I wm_on_start_called: [0,125884682,com.m64plus.app.MainActivity,handleStartActivity,0]
+12-11 06:02:26.727 12905 12905 E ActivityThread:  fail in deliverResultsIfNeeded java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.String android.os.Bundle.getString(java.lang.String)' on a null object reference
+12-11 06:02:26.736 12905 12905 I wm_on_activity_result_called: [0,125884682,com.m64plus.app.MainActivity,ACTIVITY_RESULT,5]
+12-11 06:02:26.739 12905 12905 I wm_on_resume_called: [0,125884682,com.m64plus.app.MainActivity,RESUME_ACTIVITY,2]
+12-11 06:02:26.809 12905 12905 I Surface : Creating surface for consumer VRI[MainActivity]#1(BLAST Consumer)1 with slotExpansion=1 for 64 slots
+12-11 06:02:26.810 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,applyTransactionOnDraw applyImmediately]
+12-11 06:02:26.813 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,Start draw after previous draw not visible]
+12-11 06:02:26.872 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,reportDrawFinished seqId=1]
+12-11 06:02:26.924 12905 12905 I input_focus: ViewRootImpl focus=true for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:26.930 12905 12905 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{e5c082d V.E...... R....... 0,0-720,1600 aid=1073741825}[MainActivity]
+12-11 06:02:26.931 12905 12905 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-11 06:02:26.931 12905 12905 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:26.934 12905 12905 I wm_on_idle_called: com.m64plus.app.MainActivity
+12-11 06:02:26.941 12905 12905 I ImeTracker: com.m64plus.app:992a44fe: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-11 06:02:27.185 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 224
+12-11 06:02:27.186 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:27.187 12905 12980 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.25 ms.
+12-11 06:02:28.140 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520212410, downTime=520212410, phoneEventTime=1796979748139 } moveCount:0
+12-11 06:02:28.216 12905 14079 I PowerHalMgrImpl: hdl:282463, pid:12905 
+12-11 06:02:28.219 12905 14079 I PowerHalMgrImpl: hdl:282464, pid:12905 
+12-11 06:02:28.224 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 108
+12-11 06:02:28.224 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:28.225 12905 12980 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.24 ms.
+12-11 06:02:28.230 12905 12980 E com.m64plus.app: legacy_receive_flag: 1
+12-11 06:02:28.234 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 224
+12-11 06:02:28.235 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:28.235 12905 12980 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.27 ms.
+12-11 06:02:28.257 12905 12905 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520212526, downTime=520212410, phoneEventTime=1796979748255 } moveCount:5
+12-11 06:02:28.260 12905 12905 I ScrollIdentify: on fling
+12-11 06:02:28.269 12905 14079 I PowerHalMgrImpl: hdl:282467, pid:12905 
+12-11 06:02:28.286 12905 12980 I HWUI    : get: no pipeline info entry found for key of size 176
+12-11 06:02:28.287 12905 12980 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:28.321 12905 12980 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 33.03 ms.
+12-11 06:02:29.128 12905 12905 I wm_on_paused_called: [0,125884682,com.m64plus.app.MainActivity,performPause,0]
+12-11 06:02:29.161 12905 12905 I input_focus: ViewRootImpl focus=false for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:29.162 12905 12905 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{e5c082d V.E...... R....... 0,0-720,1600 aid=1073741825}[MainActivity]
+12-11 06:02:29.828 12905 12905 W libbinder.Binder: Binder 0xb400007c0a039dc0 destroyed after setInheritRt before being parceled.
+12-11 06:02:29.830 12905 12905 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,Not drawing due to not visible. Reason=!mAppVisible && !mForceDecorViewVisibility]
+12-11 06:02:29.834 12905 12905 I wm_on_stop_called: [0,125884682,com.m64plus.app.MainActivity,STOP_ACTIVITY_ITEM,1]
+12-11 06:02:34.389 14115 14115 I Zygote  : Process 14115 created for com.m64plus.app
+12-11 06:02:34.390 14115 14115 I com.m64plus.app: Late-enabling -Xcheck:jni
+12-11 06:02:34.485 14115 14115 I com.m64plus.app: Using generational CollectorTypeCMC GC.
+12-11 06:02:34.547 14115 14115 I ActivityThread: Current dynamic renderEngine type=0
+12-11 06:02:34.703 14115 14115 I HardwareRenderer: Process RenderPipelineType: 2
+12-11 06:02:34.703 14115 14134 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
+12-11 06:02:34.703 14115 14115 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=com.m64plus.app, renderType=2
+12-11 06:02:35.616 14115 14115 W ActivityThread: handleBindApplication operation in createAppContext takes 841ms pid: 14115 processName: com.m64plus.app
+12-11 06:02:35.634 14115 14134 I ActivityThread: TrafficStats init done
+12-11 06:02:35.637 14115 14134 E ForceDarkHelperStubImpl: select = com.m64plus.app  check = false
+12-11 06:02:35.637 14115 14134 I ForceDarkHelperStubImpl: initialize for com.m64plus.app , ForceDarkAppConfig: null
+12-11 06:02:35.639 14115 14134 I MiuiForceDarkConfig: setConfig density:2.000000, mainRule:0, secondaryRule:0, tertiaryRule:0
+12-11 06:02:35.653 14115 14134 I ComputilityLevel: getComputilityLevel(): 1
+12-11 06:02:35.653 14115 14134 I ActivityThread: Miui Feature Init done
+12-11 06:02:35.737 14115 14115 I ComputilityLevel: getComputilityLevelV2(): 1
+12-11 06:02:35.749 14115 14148 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-11 06:02:35.763 14115 14169 E com.m64plus.app: setpriority success to 100 : mali-cmar-backend
+12-11 06:02:35.770 14115 14148 I libEGL  : shader cache num entries: 12
+12-11 06:02:35.855 14115 14115 I wm_on_create_called: [0,71130975,com.m64plus.app.MainActivity,performCreate,57]
+12-11 06:02:35.869 14115 14115 I wm_on_start_called: [0,71130975,com.m64plus.app.MainActivity,handleStartActivity,0]
+12-11 06:02:35.884 14115 14115 I wm_on_resume_called: [0,71130975,com.m64plus.app.MainActivity,RESUME_ACTIVITY,13]
+12-11 06:02:35.895 14115 14115 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:35.895 14115 14115 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:35.895 14115 14115 I M-ProMotion: M-ProMotion is disabled
+12-11 06:02:35.898 14115 14174 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:35.901 14115 14115 I SurfaceFactory: [static] sSurfaceFactory = com.mediatek.view.impl.SurfaceFactoryImpl@2b18841
+12-11 06:02:35.912 14115 14115 W libc    : Access denied finding property "ro.vendor.perf.scroll_opt"
+12-11 06:02:35.916 14115 14115 E MI-PreRender: init cloud whiteList failed
+12-11 06:02:35.919 14115 14115 W HWUI    : Unknown dataspace 0
+12-11 06:02:35.916 14115 14115 I auditd  : type=1400 audit(0.0:688297): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:35.916 14115 14115 W RenderThread: type=1400 audit(0.0:688297): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:35.920 14115 14148 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:35.920 14115 14148 I pwIrisCR: isCnVersion = 0, isSupportIris = 0
+12-11 06:02:35.927 14115 14115 I ViewRootImpl: com.m64plus.app/com.m64plus.app.MainActivity use first frame acceleration
+12-11 06:02:35.942 14115 14115 I Choreographer: first vsync insert message into MessageQueue Head
+12-11 06:02:36.919 14115 14115 I HWUI    : Using FreeType backend (prop=Auto)
+12-11 06:02:37.124 14115 14115 I Surface : Creating surface for consumer VRI[MainActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-11 06:02:37.126 14115 14115 E com.m64plus.app: [perfctl] 14115 14115 FPSGO ver:7
+12-11 06:02:37.126 14115 14115 E com.m64plus.app: [perfctl] 1 1 1 0
+12-11 06:02:37.127 14115 14115 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,applyTransactionOnDraw applyImmediately]
+12-11 06:02:37.280 14115 14148 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:37.309 14115 14148 I SKIA    : [Skia] ARCHI_PipelineCache, buildType: user, version: OS4.0.8.0.XBNMIXM, is user build: true
+12-11 06:02:37.309 14115 14148 I SKIA    : [Skia] ARCHI_PipelineCache, version: OS4.0.8.0.XBNMIXM, buildType: user, is stable: true, isUserBuild: true
+12-11 06:02:37.310 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.50 ms.
+12-11 06:02:37.310 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.20 ms.
+12-11 06:02:37.311 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.24 ms.
+12-11 06:02:37.312 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.33 ms.
+12-11 06:02:37.313 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.22 ms.
+12-11 06:02:37.313 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.24 ms.
+12-11 06:02:37.314 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.14 ms.
+12-11 06:02:37.314 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.19 ms.
+12-11 06:02:37.315 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.15 ms.
+12-11 06:02:37.315 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.13 ms.
+12-11 06:02:37.315 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.13 ms.
+12-11 06:02:37.323 14115 14148 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:37.324 14115 14148 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:37.320 14115 14115 I auditd  : type=1400 audit(0.0:688298): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:37.320 14115 14115 W RenderThread: type=1400 audit(0.0:688298): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:37.326 14115 14115 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,reportDrawFinished seqId=1]
+12-11 06:02:37.329 14115 14115 I com.m64plus.app: hiddenapi: Accessing hidden method Landroid/os/SystemProperties;->addChangeCallback(Ljava/lang/Runnable;)V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/compose/ui/platform/AndroidComposeView$Companion; (domain=app, TargetSdkVersion=37) using reflection: allowed
+12-11 06:02:37.332 14115 14130 I HWUI    : Davey! duration=1584ms; Flags=161, FrameTimelineVsyncId=133710580, IntendedVsync=520220013130635, Vsync=520220212896003, InputEventId=0, HandleInputStart=520220215689391, AnimationStart=520220215706314, PerformTraversalsStart=520220216575621, DrawStart=520221488124852, FrameDeadline=520220033130635, FrameStartTime=520220214716237, FrameInterval=16647114, WorkloadTarget=20000000, AnimationTime=520220212896003, FlingPosition=0, FlingFrameInterval=0, InputEventTime=0, InputEventAction=0, FirstTimeForInputEventAction=0, InputEventSignal=0, WindowMode=0, SyncQueued=520221546235621, SyncStart=520221546397468, IssueDrawCommandsStart=520221546604852, SwapBuffers=520221589576544, FrameCompleted=520221597327852, DequeueBufferDuration=16924, QueueBufferDuration=4446461, GpuCompleted=520221592465775, SwapBuffersCompleted=520221597327852, DisplayPresentTime=0, CommandSubmissionCompleted=520221589576544, 
+12-11 06:02:37.340 14115 14115 I Choreographer: Skipped 76 frames!  The application may be doing too much work on its main thread.
+12-11 06:02:37.345 14115 14115 I wm_on_idle_called: com.m64plus.app.MainActivity
+12-11 06:02:37.371 14115 14115 I input_focus: ViewRootImpl focus=true for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:37.372 14115 14115 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{cd2f44 V.E...... R....... 0,0-720,1600}[MainActivity]
+12-11 06:02:37.374 14115 14115 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-11 06:02:37.375 14115 14115 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:37.383 14115 14115 I ImeTracker: com.m64plus.app:9274e61b: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-11 06:02:37.388 14115 14115 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:37.464 14115 14120 I com.m64plus.app: Compiler allocated 6806KB to compile void android.view.ViewRootImpl.performTraversals(long)
+12-11 06:02:38.246 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520222514, downTime=520222514, phoneEventTime=1796979758242 } moveCount:0
+12-11 06:02:38.258 14115 14115 W MirrorManager: this model don't Support
+12-11 06:02:38.327 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520222597, downTime=520222514, phoneEventTime=1796979758326 } moveCount:2
+12-11 06:02:38.787 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.43 ms.
+12-11 06:02:38.847 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.28 ms.
+12-11 06:02:40.162 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520224429, downTime=520224429, phoneEventTime=1796979760157 } moveCount:0
+12-11 06:02:40.242 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520224512, downTime=520224429, phoneEventTime=1796979760241 } moveCount:2
+12-11 06:02:40.463 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 116
+12-11 06:02:40.467 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:40.483 14115 14148 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 14.82 ms.
+12-11 06:02:40.483 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:40.484 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:40.494 14115 14148 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 10.15 ms.
+12-11 06:02:40.495 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.23 ms.
+12-11 06:02:40.498 14115 14148 E com.m64plus.app: DynamicFPS DF open fail: No such file or directory
+12-11 06:02:41.127 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520225395, downTime=520225395, phoneEventTime=1796979761123 } moveCount:0
+12-11 06:02:41.197 14115 14214 I PowerHalMgrImpl: perfLockAcq sbeVersion = 2 
+12-11 06:02:41.197 14115 14214 I PowerHalMgrImpl: perfLockAcq is supported. 
+12-11 06:02:41.201 14115 14214 I PowerHalMgrImpl: hdl:282496, pid:14115 
+12-11 06:02:41.205 14115 14214 I PowerHalMgrImpl: hdl:282497, pid:14115 
+12-11 06:02:41.206 14115 14148 E com.m64plus.app: legacy_receive_flag: 1
+12-11 06:02:41.233 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 372
+12-11 06:02:41.235 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:41.236 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.27 ms.
+12-11 06:02:41.242 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520225511, downTime=520225395, phoneEventTime=1796979761239 } moveCount:5
+12-11 06:02:41.247 14115 14115 I ScrollIdentify: on fling
+12-11 06:02:41.280 14115 14148 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.43 ms.
+12-11 06:02:41.287 14115 14214 I PowerHalMgrImpl: hdl:282500, pid:14115 
+12-11 06:02:41.875 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520226145, downTime=520226145, phoneEventTime=1796979761873 } moveCount:0
+12-11 06:02:41.958 14115 14115 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520226228, downTime=520226145, phoneEventTime=1796979761957 } moveCount:2
+12-11 06:02:42.203 14115 14115 I surfaceview_layout: [SV[11927476 MainActivity],4,720,829,-2,layout,1,0,1]
+12-11 06:02:42.210 14115 14115 I Surface : Creating surface for consumer b5ffb4 SurfaceView[com.m64plus.app/com.m64plus.app.MainActivity]#1(BLAST Consumer)1 with slotExpansion=1 for 64 slots
+12-11 06:02:42.210 14115 14115 I surfaceview_callback: [SV[11927476 MainActivity],surfaceCreated]
+12-11 06:02:42.211 14115 14115 I surfaceview_callback: [SV[11927476 MainActivity],surfaceChanged -- format=4 w=720 h=829]
+12-11 06:02:42.211 14115 14115 I surfaceview_callback: [SV[11927476 MainActivity],surfaceRedrawNeeded]
+12-11 06:02:42.242 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 88
+12-11 06:02:42.242 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:42.254 14115 14148 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 11.37 ms.
+12-11 06:02:42.255 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 92
+12-11 06:02:42.256 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:42.307 14115 14148 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 50.74 ms.
+12-11 06:02:42.308 14115 14148 I HWUI    : get: no pipeline info entry found for key of size 156
+12-11 06:02:42.309 14115 14148 W SKIA    : CreateGraphicsPipeline shader cache missed.
+12-11 06:02:42.332 14115 14148 W SKIA    : CreateGraphicsPipeline pipeline cache missed. elapsed time: 22.49 ms.
+12-11 06:02:42.334 14115 14148 E com.m64plus.app: FrameInsert open fail: No such file or directory
+12-11 06:02:42.336 14115 14148 E LB      : fail to open file: No such file or directory
+12-11 06:02:42.336 14115 14148 E LB      : fail to open node: No such file or directory
+12-11 06:02:42.336 14115 14148 E LB      : fail to open node: No such file or directory
+12-11 06:02:42.733 14115 14219 I loopgamer-vk: Probe Vulkan: OK
+12-11 06:02:42.803 14115 14219 I M64plusCore: mupen64plus: Using full mem base
+12-11 06:02:42.822 14115 14219 I Granite : Layer count: 0
+12-11 06:02:42.822 14115 14219 I Granite : Enabling instance extension: VK_EXT_debug_utils.
+12-11 06:02:42.823 14115 14219 I Granite : Using Vulkan GPU: Mali-G52 MC2
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_swapchain.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_sampler_mirror_clamp_to_edge.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_external_semaphore_fd.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_external_memory_fd.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_calibrated_timestamps.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_image_format_list.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_shader_float_controls.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_8bit_storage.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_16bit_storage.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_shader_float16_int8.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_subgroup_size_control.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_host_query_reset.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_shader_demote_to_helper_invocation.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_scalar_block_layout.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_uniform_buffer_standard_layout.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_timeline_semaphore.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_astc_decode_mode.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_texture_compression_astc_hdr.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_synchronization2.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_EXT_pipeline_creation_cache_control.
+12-11 06:02:42.823 14115 14219 I Granite : Enabling device extension: VK_KHR_format_feature_flags2.
+12-11 06:02:42.829 14115 14246 E com.m64plus.app: setpriority success to 100 : mali-cmar-backend
+12-11 06:02:42.852 14115 14219 I loopgamer-vk: Swapchain criado: 720x829, imagens=6, format=37, presentMode=1
+12-11 06:02:42.852 14115 14219 I loopgamer-vk: Vulkan ativo na GPU: Mali-G52 MC2 (vendor=0x13b5 dev=0x74021000 drv=49.1 api=1.3 q=0 pq=0)
+12-11 06:02:42.869 14115 14219 I M64plusCore: mupen64plus: [EmuThread] M64CMD_ROM_OPEN
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Goodname: GoldenEye 007 (U) [!]
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Name: GOLDENEYE           
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: MD5: 70C525880240C1E838B8B1BE35666C3B
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: CRC: DCBC50D1 09FD1AA3
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Imagetype: .z64 (native)
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Rom size: 12582912 bytes (or 12 Mb or 96 Megabits)
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: ClockRate = F
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Version: 1447
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Manufacturer: Nintendo
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Cartridge_ID: 4547
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Country: USA
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: PC = 80000400
+12-11 06:02:42.923 14115 14219 I M64plusCore: mupen64plus: Save type: 0
+12-11 06:02:42.926 14115 14219 I M64plusCore: mupen64plus: [EmuThread] M64CMD_ROM_GET_HEADER
+12-11 06:02:42.926 14115 14219 I M64plusCore: Core N64 inicializado com ParaLLEl-RDP (640x480)
+12-11 06:02:43.067 14115 14219 D AudioSystem: onNewService: media.audio_policy service obtained 0xb400007d4a07a9c0
+12-11 06:02:43.069 14115 14219 D AudioSystem: getService: IAudioPolicyService retrieved: 0xb400007d4a07a9c0  cached: 0xb400007d4a07a9c0
+12-11 06:02:43.071 14115 14219 D AudioSystem: onNewServiceWithAdapter: media.audio_flinger service obtained 0xb400007c4a0aa4e0
+12-11 06:02:43.072 14115 14219 D AudioSystem: getService: IAudioFlingerService retrieved: 0xb400007d4a07a5b0  IAudioFlinger cached: 0xb400007c4a0aa4e0
+12-11 06:02:43.079 14115 14219 D AudioTrack: getMinFrameCount(): getMinFrameCount = 4950: afFrameCount = 448, afSampleRate = 44100, afLatency = 256
+12-11 06:02:43.084 14115 14219 E AudioTrack: Failed to load XML file: /odm/etc/audio/audio_lowpower_app_list.xml
+12-11 06:02:43.084 14115 14219 D AudioTrack: INSP: type=audio,case=1,set=0xb400007c8a082c60,stream_type=-1,sample_rate=44100,format=0x1,channel_mask=0x3,frame_count=19800,flags=0x0,notification_frames=0,session_id=0,transfer_type=3,uid=11244,pid=14115,doNotReconnect=0
+12-11 06:02:43.084 14115 14219 D AudioTrack: INSP: type=audio,case=1,attributes=1,content_type=2,usage=14,source=-1,flags=0x800
+12-11 06:02:43.112 14115 14219 I AudioTrackImpl: initAudioTrackImpl()
+12-11 06:02:43.113 14115 14219 W AudioTrackStub: mSchedDyEnable=0, dynamic audio scheduling disabled or untrusted_app domain
+12-11 06:02:43.113 14115 14219 D AudioTrack: set(): (sessionId=0), mcallback is 1, streamType -1, sampleRate 44100, format 0x1, channelMask 0x3, frameCount 19800, flags 0, notificationFrames 0,transferType 3, mClientAttributionSource AttributionSourceState{pid: 14115, uid: 11244, deviceId: 0, packageName: com.m64plus.app, attributionTag: (null), token: binder:0xb400007c1a0432f0, renouncedPermissions: [], next: []}
+12-11 06:02:43.113 14115 14219 D AudioTrack: set(): Building AudioTrack with attributes: usage = 14, content = 2, flags = 0x800, tags = []
+12-11 06:02:43.113 14115 14219 D AudioTrack: set(): 0xb400007c8a082c60, Create AudioTrackThread, tid = 14248
+12-11 06:02:43.135 14115 14219 D AudioTrack: createTrack_l(4807): 0xb400007c8a082c60, mCblk = 0x7e2323e000, mLatency = 704, mAfLatency = 256, frameCount = 19800, mSampleRate = 44100, mFlags = 0, mReqFrameCount = 19800, mNotificationFramesAct = 9900
+12-11 06:02:43.138 14115 14219 W xlog_client: fail to load xml: /vendor/etc/audio_global_xlog_package_name.xml
+12-11 06:02:43.138 14115 14219 D AudioTrackImpl: [APM]-AT reScheduleCpu() cpuSet=248 tid=14248
+12-11 06:02:43.138 14115 14219 D AudioTrackImpl: audioCpuSched: thread 14248 cpuset to default mode - 0xf8
+12-11 06:02:43.138 14115 14219 E libprocessgroup: set_timerslack_ns write failed: Operation not permitted
+12-11 06:02:43.138 14115 14219 D AudioTrack: audio_time_msg enable=1 mStreamType=3 usage=14 content_type=2
+12-11 06:02:43.136 14115 14115 I auditd  : type=1400 audit(0.0:688303): avc:  denied  { search } for  comm="M64plus-Emulati" name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.136 14115 14115 W M64plus-Emulati: type=1400 audit(0.0:688303): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.136 14115 14115 I auditd  : type=1400 audit(0.0:688304): avc:  denied  { search } for  comm="M64plus-Emulati" name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.136 14115 14115 W M64plus-Emulati: type=1400 audit(0.0:688304): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.136 14115 14115 I auditd  : type=1400 audit(0.0:688305): avc:  denied  { search } for  comm="M64plus-Emulati" name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.136 14115 14115 W M64plus-Emulati: type=1400 audit(0.0:688305): avc:  denied  { search } for  name="/" dev="cgroup" ino=1 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:cgroup:s0 tclass=dir permissive=0 app=com.m64plus.app
+12-11 06:02:43.144 14115 14219 I AudioTrack: start(4807): prior state:STATE_STOPPED packageName: com.m64plus.app
+12-11 06:02:43.163 14115 14219 D AudioTrackImpl: [APM]-AT reScheduleCpu() cpuSet=248 tid=14219
+12-11 06:02:43.163 14115 14219 D AudioTrackImpl: audioCpuSched: thread 14219 cpuset to default mode - 0xf8
+12-11 06:02:43.164 14115 14219 W EpFrameworkFactory: activated: false jar exist: false
+12-11 06:02:43.165 14115 14219 I M64plusCore: mupen64plus: [EmuThread] M64CMD_EXECUTE
+12-11 06:02:43.170 14115 14219 I M64plusCore: mupen64plus: Game controller 0 (Standard controller) has nothing plugged in
+12-11 06:02:43.170 14115 14219 I M64plusCore: mupen64plus: Game controller 1 (Standard controller) has nothing plugged in
+12-11 06:02:43.170 14115 14219 I M64plusCore: mupen64plus: Game controller 2 (Standard controller) has nothing plugged in
+12-11 06:02:43.170 14115 14219 I M64plusCore: mupen64plus: Game controller 3 (Standard controller) has nothing plugged in
+12-11 06:02:43.173 14115 14219 I M64plusCore: mupen64plus: Using CIC type X102
+12-11 06:02:43.174 14115 14219 W Granite : Workaround applied: Emulating events as pipeline barriers.
+12-11 06:02:43.174 14115 14219 W Granite : Workaround applied: Optimize ALL_GRAPHICS_BIT barriers.
+12-11 06:02:43.174 14115 14219 W Granite : Workaround applied: Split binary timeline semaphores.
+12-11 06:02:43.194 14115 14115 I surfaceview_layout: [SV[11927476 MainActivity],4,720,776,-2,layout,1,0,1]
+12-11 06:02:43.195 14115 14115 I surfaceview_callback: [SV[11927476 MainActivity],surfaceChanged -- format=4 w=720 h=776]
+12-11 06:02:43.195 14115 14115 I surfaceview_callback: [SV[11927476 MainActivity],surfaceRedrawNeeded]
+12-11 06:02:43.215 14115 14219 I M64plusCore: Using 6 sync frames for parallel-RDP.
+12-11 06:02:43.215 14115 14219 I M64plusCore: VK_EXT_external_memory_host is not supported by this device. Application might run slower because of this.
+12-11 06:02:43.215 14115 14219 I M64plusCore: paraLLEl-RDP: Using RDRAM size of 8388608 bytes.
+12-11 06:02:43.215 14115 14129 D AudioTrack: onAudioDeviceUpdate AudioPortDebug[ID:00001292] deviceType:AUDIO_DEVICE_OUT_BLUETOOTH_A2DP(00000080)
+12-11 06:02:43.216 14115 14219 W Granite : VK_EXT_external_memory_host not supported or failed, falling back to a slower path.
+12-11 06:02:43.535 14115 14219 I Granite : Enabling 8 and 16-bit integer arithmetic support for more efficient shaders!
+12-11 06:02:43.555 14115 14219 I M64plusCore: mupen64plus: Initializing 4 RDRAM modules for a total of 8 MB
+12-11 06:02:43.557 14115 14219 I M64plusCore: mupen64plus: Starting R4300 emulator: Pure Interpreter
+12-11 06:02:44.078 14115 14219 W Granite : Stalled compile (compute, bce85ae45518e39d): thread 0 - 6309.846 us (mode: sync, success: yes).
+12-11 06:02:44.158 14115 14219 W libbinder.Binder: Binder 0xb400007c0a04d5e0 destroyed after setInheritRt before being parceled.
+12-11 06:02:44.175 14115 14219 I loopgamer-vk: Swapchain criado: 720x776, imagens=7, format=37, presentMode=1
+12-11 06:02:44.198 14115 14219 E BLASTBufferQueue: [b5ffb4 SurfaceView[com.m64plus.app/com.m64plus.app.MainActivity]#1](f:1,a:5) acquireNextBufferLocked: Can't acquire next buffer. Already acquired max frames 5 max:3 + 2
+12-11 06:02:44.206 14115 14219 I libc    : handling signal: 7
+12-11 06:02:44.206 14115 14219 E libc    : get api level success, 202404
+--------- beginning of crash
+12-11 06:02:44.206 14115 14219 F libc    : Fatal signal 7 (SIGBUS), code 1 (BUS_ADRALN), fault addr 0xcd000000030103 in tid 14219 (M64plus-Emulati), pid 14115 (com.m64plus.app)
+12-11 06:02:44.207 14115 14219 I libc    : debuggerd_dispatch_pseudothread start. crashing tid: 14219
+12-11 06:02:44.244 14115 14219 I libc    : crash_dump pid: 14260
+12-11 06:02:44.246 14115 14259 E BLASTBufferQueue: [b5ffb4 SurfaceView[com.m64plus.app/com.m64plus.app.MainActivity]#1](f:1,a:4) acquireNextBufferLocked: Failed to acquire a buffer in acquireNextBufferLocked, err=NO_BUFFER_AVAILABLE
+12-11 06:02:44.292 14115 14214 I PowerHalMgrImpl: hdl:282503, pid:14115 
+12-11 06:02:44.330 14260 14260 W libc    : Access denied finding property "persist.vendor.track.malloc.enable"
+12-11 06:02:44.330 14260 14260 W libc    : Access denied finding property "persist.vendor.fd.monitor.enable"
+12-11 06:02:44.333 14260 14260 I crash_dump64: crash_dump start
+12-11 06:02:44.335 14260 14260 I crash_dump64: Fork in crash_dump. child pid: 14261
+12-11 06:02:44.434 14261 14261 I crash_dump64: fork_exit_write reset
+12-11 06:02:44.505 14261 14261 I crash_dump64: obtaining output fd from tombstoned, type: kDebuggerdTombstoneProto
+12-11 06:02:44.512 14261 14261 I crash_dump64: g_tombstoned_connected is 1
+12-11 06:02:44.512 14261 14261 I crash_dump64: performing dump of process 14115 (target tid = 14219)
+12-11 06:02:44.571 14261 14261 I crash_dump64: engrave_tomstone start
+12-11 06:02:46.559 14261 14261 I crash_dump: engrave_tombstone_proto end
+12-11 06:02:46.567 14261 14261 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-11 06:02:46.567 14261 14261 F DEBUG   : Build fingerprint: 'POCO/dew_p_global/dew:17/CP2A.260605.016/OS4.0.8.0.XBNMIXM:user/release-keys'
+12-11 06:02:46.567 14261 14261 F DEBUG   : Kernel Release: '6.6.118-android15-8-gc4127a25dcf3-ab15863337-4k'
+12-11 06:02:46.567 14261 14261 F DEBUG   : Revision: '0'
+12-11 06:02:46.567 14261 14261 F DEBUG   : ABI: 'arm64'
+12-11 06:02:46.567 14261 14261 F DEBUG   : Timestamp: 2026-12-11 06:02:44.571697350-0300
+12-11 06:02:46.567 14261 14261 F DEBUG   : Process uptime: 11s
+12-11 06:02:46.567 14261 14261 F DEBUG   : Executable: /system/bin/app_process64
+12-11 06:02:46.567 14261 14261 F DEBUG   : Cmdline: com.m64plus.app
+12-11 06:02:46.567 14261 14261 F DEBUG   : pid: 14115, ppid: 1456, tid: 14219, name: M64plus-Emulati  >>> com.m64plus.app <<<
+12-11 06:02:46.567 14261 14261 F DEBUG   : uid: 11244
+12-11 06:02:46.567 14261 14261 F DEBUG   : tagged_addr_ctrl: 0000000000000001 (PR_TAGGED_ADDR_ENABLE)
+12-11 06:02:46.567 14261 14261 F DEBUG   : esr: 0000000092000004 (Data Abort Exception 0x24)
+12-11 06:02:46.567 14261 14261 F DEBUG   : signal 7 (SIGBUS), code 1 (BUS_ADRALN), fault addr 0x00cd000000030103 (read)
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x0  00000000ffffffff  x1  1dcd000000030103  x2  0000000000000060  x3  0000000000000000
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x4  b400007c7a0a6700  x5  0000007a258bc908  x6  b400007a25330608  x7  b400007a25330609
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x8  0000007a1242b17c  x9  0000000000000001  x10 b400007a253308f8  x11 0000000000000001
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x12 0000007a1242b178  x13 00000003ef94f638  x14 b400007caa2703e8  x15 0000000000000005
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x16 0000000000000001  x17 0000007e3bc99f80  x18 0000007a20d28000  x19 1dcd000000030103
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x20 b400007d6a1a4700  x21 0000007a25843040  x22 0000007a1242b000  x23 0000007a1242b110
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x24 0000007a1242b000  x25 b400007d2a066878  x26 0000007a16101018  x27 0000007a1247a000
+12-11 06:02:46.567 14261 14261 F DEBUG   :     x28 0000007a16102800  x29 b400007a25331620
+12-11 06:02:46.567 14261 14261 F DEBUG   :     lr  0000007a11e3cdd8  sp  b400007a25330890  pc  0000007a11f5ef20  pst 0000000020001000
+12-11 06:02:46.567 14261 14261 F DEBUG   :     esr 0000000092000004  vg  0000000000000000
+12-11 06:02:46.567 14261 14261 F DEBUG   : 10 total frames
+12-11 06:02:46.567 14261 14261 F DEBUG   : backtrace:
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #00 pc 000000000050ff20  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #01 pc 00000000003eddd4  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #02 pc 00000000003ecaf8  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #03 pc 0000000000426810  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #04 pc 0000000000418438  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #05 pc 0000000000418684  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #06 pc 0000000000423978  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #07 pc 0000000000428d18  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #08 pc 0000000000487658  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   :       #09 pc 0000000000489e18  /data/app/~~NoyELT0yoK3eeis9yo1oGg==/com.m64plus.app-v4W7td6UsR8bNXJyGbuCCw==/lib/arm64/libmupen64plus_next_libretro.so (retro_run+184) (BuildId: 98defcfb1704f3a4dff19934712cd5ca578e905c)
+12-11 06:02:46.567 14261 14261 F DEBUG   : Note: To display stack pointer information, use the pbtombstone tool:
+12-11 06:02:46.567 14261 14261 F DEBUG   :         pbtombstone --display-sp tombstone_XX.pb
+12-11 06:02:46.700 14261 14261 I crash_dump64: start notify aee_aed tombstone path: /data/tombstones/.temporary32
+12-11 06:02:46.700 14261 14261 I crash_dump: Built commit c093f4c0097f33b80756a1f375bfaef8c320af22
+12-11 06:02:46.700 14261 14261 I crash_dump: socket name: android:aee_aed, sfd: 9
+12-11 06:02:46.760 14261 14261 I crash_dump: crash_temporary_file_notify: 
+12-11 06:02:46.760 14261 14261 I crash_dump: crash_temporary_file_notify exit
+12-11 06:02:47.062 14261 14261 I libc    : tombstoned_notify_completion, socket: 8
+12-11 06:02:47.062 14261 14261 I crash_dump64: notify_completion complete
+12-11 06:02:47.062 14261 14261 I crash_dump64: start aee dumping
+12-11 06:02:47.062 14261 14261 E crash_dump: crash_mini_dump_notify: writing 'start dumping' fail: Broken pipe
+12-11 06:02:47.062 14261 14261 I crash_dump: crash_mini_dump_notify exit!
+12-11 06:02:47.069 14261 14261 E MIUINDBG: miui_native_debug_process_O
+12-11 06:02:47.080 14261 14261 E MIUINDBG: crash_dump(miuindbg) client read ack success
+12-11 06:02:47.080 14261 14261 E MIUINDBG: core type: 0 
+12-11 06:02:47.080 14261 14261 E MIUINDBG: unable to connect to mqsas native socket
+12-11 06:02:47.106 14115 14115 I wm_on_paused_called: [0,71130975,com.m64plus.app.MainActivity,performPause,2]
+12-11 06:02:51.192 14388 14388 I Zygote  : Process 14388 created for com.m64plus.app
+12-11 06:02:51.193 14388 14388 I com.m64plus.app: Late-enabling -Xcheck:jni
+12-11 06:02:51.278 14388 14388 I com.m64plus.app: Using generational CollectorTypeCMC GC.
+12-11 06:02:51.314 14388 14388 I ActivityThread: Current dynamic renderEngine type=0
+12-11 06:02:51.425 14388 14388 I HardwareRenderer: Process RenderPipelineType: 2
+12-11 06:02:51.425 14388 14388 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=com.m64plus.app, renderType=2
+12-11 06:02:51.425 14388 14403 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
+12-11 06:02:52.924 14388 14388 W ActivityThread: handleBindApplication operation in createAppContext takes 1394ms pid: 14388 processName: com.m64plus.app
+12-11 06:02:52.938 14388 14403 I ActivityThread: TrafficStats init done
+12-11 06:02:52.942 14388 14403 E ForceDarkHelperStubImpl: select = com.m64plus.app  check = false
+12-11 06:02:52.942 14388 14403 I ForceDarkHelperStubImpl: initialize for com.m64plus.app , ForceDarkAppConfig: null
+12-11 06:02:52.945 14388 14403 I MiuiForceDarkConfig: setConfig density:2.000000, mainRule:0, secondaryRule:0, tertiaryRule:0
+12-11 06:02:53.000 14388 14403 I ComputilityLevel: getComputilityLevel(): 1
+12-11 06:02:53.000 14388 14403 I ActivityThread: Miui Feature Init done
+12-11 06:02:53.004 14388 14388 I ComputilityLevel: getComputilityLevelV2(): 1
+12-11 06:02:53.007 14388 14388 W libc    : Access denied finding property "ro.vendor.perf.scroll_opt"
+12-11 06:02:53.018 14388 14388 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:53.019 14388 14388 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:53.019 14388 14388 I M-ProMotion: M-ProMotion is disabled
+12-11 06:02:53.023 14388 14414 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-11 06:02:53.039 14388 14430 E com.m64plus.app: setpriority success to 100 : mali-cmar-backend
+12-11 06:02:53.048 14388 14414 I libEGL  : shader cache num entries: 17
+12-11 06:02:53.127 14388 14388 I wm_on_create_called: [0,247607670,com.m64plus.app.MainActivity,performCreate,57]
+12-11 06:02:53.142 14388 14388 I wm_on_start_called: [0,247607670,com.m64plus.app.MainActivity,handleStartActivity,0]
+12-11 06:02:53.155 14388 14388 I wm_on_resume_called: [0,247607670,com.m64plus.app.MainActivity,RESUME_ACTIVITY,11]
+12-11 06:02:53.160 14388 14413 I PowerHalWrapper: PowerHalWrapper.getInstance 
+12-11 06:02:53.163 14388 14388 I SurfaceFactory: [static] sSurfaceFactory = com.mediatek.view.impl.SurfaceFactoryImpl@2b18841
+12-11 06:02:53.175 14388 14388 E MI-PreRender: init cloud whiteList failed
+12-11 06:02:53.179 14388 14388 W HWUI    : Unknown dataspace 0
+12-11 06:02:53.176 14388 14388 I auditd  : type=1400 audit(0.0:688320): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:53.176 14388 14388 W RenderThread: type=1400 audit(0.0:688320): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:53.179 14388 14414 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:53.179 14388 14414 I pwIrisCR: isCnVersion = 0, isSupportIris = 0
+12-11 06:02:53.186 14388 14388 I ViewRootImpl: com.m64plus.app/com.m64plus.app.MainActivity use first frame acceleration
+12-11 06:02:53.971 14388 14388 I HWUI    : Using FreeType backend (prop=Auto)
+12-11 06:02:54.170 14388 14388 I Surface : Creating surface for consumer VRI[MainActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-11 06:02:54.172 14388 14388 E com.m64plus.app: [perfctl] 14388 14388 FPSGO ver:7
+12-11 06:02:54.172 14388 14388 E com.m64plus.app: [perfctl] 1 1 1 0
+12-11 06:02:54.174 14388 14388 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,applyTransactionOnDraw applyImmediately]
+12-11 06:02:54.336 14388 14414 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:54.367 14388 14414 I SKIA    : [Skia] ARCHI_PipelineCache, buildType: user, version: OS4.0.8.0.XBNMIXM, is user build: true
+12-11 06:02:54.367 14388 14414 I SKIA    : [Skia] ARCHI_PipelineCache, version: OS4.0.8.0.XBNMIXM, buildType: user, is stable: true, isUserBuild: true
+12-11 06:02:54.368 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 1.54 ms.
+12-11 06:02:54.370 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.31 ms.
+12-11 06:02:54.370 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.34 ms.
+12-11 06:02:54.371 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.41 ms.
+12-11 06:02:54.373 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.35 ms.
+12-11 06:02:54.374 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.35 ms.
+12-11 06:02:54.374 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.26 ms.
+12-11 06:02:54.375 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.29 ms.
+12-11 06:02:54.376 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.33 ms.
+12-11 06:02:54.377 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.26 ms.
+12-11 06:02:54.377 14388 14414 I SKIA    : CreateGraphicsPipeline pipeline cache hit. elapsed time: 0.26 ms.
+12-11 06:02:54.389 14388 14414 I GrallocExtra: gralloc_extra_query:is_SW3D 0
+12-11 06:02:54.390 14388 14414 W libc    : Access denied finding property "ro.vendor.display.iris_x7.support"
+12-11 06:02:54.388 14388 14388 I auditd  : type=1400 audit(0.0:688321): avc:  denied  { read } for  comm="RenderThread" name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:54.388 14388 14388 W RenderThread: type=1400 audit(0.0:688321): avc:  denied  { read } for  name="u:object_r:vendor_displayfeature_prop:s0" dev="tmpfs" ino=708 scontext=u:r:untrusted_app:s0:c220,c260,c512,c768 tcontext=u:object_r:vendor_displayfeature_prop:s0 tclass=file permissive=0 app=com.m64plus.app
+12-11 06:02:54.393 14388 14388 I viewroot_draw_event: [VRI[MainActivity]a3fb17a,reportDrawFinished seqId=1]
+12-11 06:02:54.394 14388 14388 I Choreographer: first vsync insert message into MessageQueue Head
+12-11 06:02:54.394 14388 14388 I Choreographer: Skipped 63 frames!  The application may be doing too much work on its main thread.
+12-11 06:02:54.410 14388 14388 I com.m64plus.app: hiddenapi: Accessing hidden method Landroid/os/SystemProperties;->addChangeCallback(Ljava/lang/Runnable;)V (runtime_flags=0, domain=platform, api=unsupported) from Landroidx/compose/ui/platform/AndroidComposeView$Companion; (domain=app, TargetSdkVersion=37) using reflection: allowed
+12-11 06:02:54.411 14388 14399 I HWUI    : Davey! duration=1395ms; Flags=161, FrameTimelineVsyncId=133721260, IntendedVsync=520237267877977, Vsync=520237467756517, InputEventId=0, HandleInputStart=520237473339545, AnimationStart=520237473360853, PerformTraversalsStart=520237474101392, DrawStart=520238535390392, FrameDeadline=520237287877977, FrameStartTime=520237472261699, FrameInterval=16656545, WorkloadTarget=20000000, AnimationTime=520237467756517, FlingPosition=0, FlingFrameInterval=0, InputEventTime=0, InputEventAction=0, FirstTimeForInputEventAction=0, InputEventSignal=0, WindowMode=0, SyncQueued=520238600510392, SyncStart=520238600676853, IssueDrawCommandsStart=520238600914007, SwapBuffers=520238653297392, FrameCompleted=520238663585084, DequeueBufferDuration=17308, QueueBufferDuration=4901230, GpuCompleted=520238656270392, SwapBuffersCompleted=520238663585084, DisplayPresentTime=282917544556307887, CommandSubmissionCompleted=520238653297392, 
+12-11 06:02:54.415 14388 14388 I wm_on_idle_called: com.m64plus.app.MainActivity
+12-11 06:02:54.423 14388 14388 I input_focus: ViewRootImpl focus=true for com.m64plus.app/com.m64plus.app.MainActivity
+12-11 06:02:54.425 14388 14388 I input_focus: handleWindowFocusChanged:com.m64plus.app/com.m64plus.app.MainActivity mView:com.android.internal.policy.DecorView{e5c082d V.E...... R....... 0,0-720,1600}[MainActivity]
+12-11 06:02:54.427 14388 14388 I HandWritingStubImpl: refreshLastKeyboardType: 1
+12-11 06:02:54.428 14388 14388 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:54.439 14388 14388 I ImeTracker: com.m64plus.app:d943a630: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-11 06:02:54.450 14388 14388 I HandWritingStubImpl: getCurrentKeyboardType: 1
+12-11 06:02:54.507 14388 14393 I com.m64plus.app: Compiler allocated 6806KB to compile void android.view.ViewRootImpl.performTraversals(long)
+12-11 06:02:55.604 14388 14388 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_DOWN, id[0]=0, pointerCount=1, eventTime=520239869, downTime=520239869, phoneEventTime=1796979775598 } moveCount:0
+12-11 06:02:55.616 14388 14388 W MirrorManager: this model don't Support
+12-11 06:02:55.731 14388 14388 I MIUIInput: [MotionEvent] ViewRootImpl windowName 'com.m64plus.app/com.m64plus.app.MainActivity', { action=ACTION_UP, id[0]=0, pointerCount=1, eventTime=520240001, downTime=520239869, phoneEventTime=1796979775730 } moveCount:2
