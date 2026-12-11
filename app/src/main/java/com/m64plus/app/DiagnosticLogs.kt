@@ -9,23 +9,23 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Coleta o buffer recente do logcat depois que o processo do jogo encerra.
- * O Android mantém registros nativos do processo que caiu no buffer do sistema.
+ * Coleta os buffers disponíveis do logcat, incluindo o buffer crash.
+ * Em versões recentes do Android, o sistema pode restringir parte dos tombstones.
  */
 internal object DiagnosticLogs {
-    private const val MAX_CHARS = 700_000
+    private const val MAX_CHARS = 1_000_000
 
     fun copyRecentLogs(context: Context) {
         val report = runCatching {
             val process = Runtime.getRuntime().exec(
-                arrayOf("logcat", "-d", "-v", "threadtime", "-t", "4000")
+                arrayOf("logcat", "-b", "all", "-d", "-v", "threadtime", "-t", "6000")
             )
             val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.errorStream.bufferedReader().use { it.readText() }
+            val errors = process.errorStream.bufferedReader().use { it.readText() }
             process.waitFor()
-            buildReport(context, output)
+            buildReport(context, output, errors)
         }.getOrElse { error ->
-            "M64plus diagnostic log\nFalha ao executar logcat: ${error.javaClass.simpleName}: ${error.message}"
+            "M64plus - RELATÓRIO DE DIAGNÓSTICO\nFalha ao executar logcat: ${error.javaClass.simpleName}: ${error.message}"
         }
 
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -33,20 +33,7 @@ internal object DiagnosticLogs {
         Toast.makeText(context, "Logs copiados. Cole aqui na conversa.", Toast.LENGTH_LONG).show()
     }
 
-    private fun buildReport(context: Context, raw: String): String {
-        val keywords = listOf(
-            "M64plus", "m64plus", "mupen64plus", "ParaLLEl", "Vulkan",
-            "Fatal signal", "signal ", "AndroidRuntime", "DEBUG", "libc",
-            "backtrace", "tombstone", "BuildId", "Abort message",
-            "#00", "#01", "#02", "#03", "#04", "#05", "#06", "#07",
-            "#08", "#09", "#10", "#11", "#12", "#13", "#14", "#15"
-        )
-        val lines = raw.lineSequence().toList()
-        val selected = lines.filter { line ->
-            keywords.any { key -> line.contains(key, ignoreCase = true) }
-        }
-        val useful = (if (selected.isNotEmpty()) selected else lines.takeLast(250))
-            .takeLast(1800).joinToString("\n")
+    private fun buildReport(context: Context, raw: String, errors: String): String {
         val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})"
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val report = buildString {
@@ -54,9 +41,16 @@ internal object DiagnosticLogs {
             appendLine("Coletado: $timestamp")
             appendLine("Dispositivo: $device")
             appendLine("Pacote: ${context.packageName}")
-            appendLine("--- LOGCAT (eventos filtrados) ---")
-            append(useful)
+            appendLine("--- LOGCAT COMPLETO (buffers disponíveis, últimas 6000 linhas) ---")
+            append(raw)
+            if (errors.isNotBlank()) {
+                appendLine()
+                appendLine("--- AVISOS DO LOGCAT ---")
+                append(errors)
+            }
         }
-        return if (report.length <= MAX_CHARS) report else report.takeLast(MAX_CHARS)
+        return if (report.length <= MAX_CHARS) report else {
+            "AVISO: relatório limitado aos dados mais recentes.\n" + report.takeLast(MAX_CHARS - 60)
+        }
     }
 }
