@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.LockSupport
 
 @Composable
 internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
@@ -99,6 +100,9 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             if (sessionId.get() == session) status = if (audioTrack != null) "Em execução • ParaLLEl-RDP • áudio ativo"
                                 else "Em execução • ParaLLEl-RDP • áudio indisponível"
                         }
+                        val frameRate = bridge.nativeGetFrameRate().takeIf { it in 45.0..65.0 } ?: 60.0
+                        val frameDurationNs = (1_000_000_000.0 / frameRate).toLong()
+                        var nextFrameNs = SystemClock.elapsedRealtimeNanos()
                         var pendingPcm = ShortArray(0)
                         var pendingPcmOffset = 0
                         var perfWindowStart = SystemClock.elapsedRealtime()
@@ -111,6 +115,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         var perfAudioWriteErrors = 0L
                         while (active.get() && sessionId.get() == session) {
                             if (paused.get()) {
+                                nextFrameNs = SystemClock.elapsedRealtimeNanos()
                                 if (audioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
                                     runCatching { audioTrack?.pause(); audioTrack?.flush() }
                                 }
@@ -152,11 +157,21 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                 val discarded = bridge.nativeDrainAudioBuffer(8192)
                                 perfAudioDrained += discarded.size
                             }
+                            // Sincroniza o loop à taxa real informada pelo núcleo N64.
+                            // Evita executar acima da velocidade do jogo e acumular áudio.
+                            nextFrameNs += frameDurationNs
+                            val frameEndNs = SystemClock.elapsedRealtimeNanos()
+                            if (nextFrameNs > frameEndNs) {
+                                LockSupport.parkNanos(nextFrameNs - frameEndNs)
+                            } else if (frameEndNs - nextFrameNs > frameDurationNs) {
+                                nextFrameNs = frameEndNs
+                            }
                             val now = SystemClock.elapsedRealtime()
                             if (now - perfWindowStart >= 5000L) {
                                 val seconds = (now - perfWindowStart) / 1000.0
-                                Log.i("M64plusPerf", "PERF_KOTLIN fps=%.1f native_avg_ms=%.2f native_max_ms=%.2f audio_drained_ms=%.1f audio_written_ms=%.1f empty_drains=%d write_errors=%d".format(
+                                Log.i("M64plusPerf", "PERF_KOTLIN target_fps=%.2f fps=%.1f native_avg_ms=%.2f native_max_ms=%.2f audio_drained_ms=%.1f audio_written_ms=%.1f empty_drains=%d write_errors=%d".format(
                                     java.util.Locale.US,
+                                    frameRate,
                                     perfFrames / seconds,
                                     if (perfFrames > 0) perfNativeNs / perfFrames / 1_000_000.0 else 0.0,
                                     perfNativeMaxNs / 1_000_000.0,
