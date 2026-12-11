@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
+import android.os.Build
+import android.os.PerformanceHintManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
@@ -63,6 +65,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                     runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
                     var romFile: File? = null
                     var audioTrack: AudioTrack? = null
+                    var performanceSession: PerformanceHintManager.Session? = null
                     try {
                         val directory = File(context.cacheDir, "m64plus-roms").apply { mkdirs() }
                         romFile = File(directory, "game-${System.nanoTime()}.rom")
@@ -102,6 +105,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         }
                         val frameRate = bridge.nativeGetFrameRate().takeIf { it in 45.0..65.0 } ?: 60.0
                         val frameDurationNs = (1_000_000_000.0 / frameRate).toLong()
+                        // Informa ao Android o prazo de cada frame para o scheduler
+                        // ajustar a frequência da CPU durante a emulação sustentada.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            performanceSession = runCatching {
+                                context.getSystemService(PerformanceHintManager::class.java)
+                                    ?.createHintSession(intArrayOf(android.os.Process.myTid()), frameDurationNs)
+                            }.getOrNull()
+                        }
                         var nextFrameNs = SystemClock.elapsedRealtimeNanos()
                         var pendingPcm = ShortArray(0)
                         var pendingPcmOffset = 0
@@ -128,6 +139,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             val nativeStartNs = SystemClock.elapsedRealtimeNanos()
                             bridge.nativeRunFrame()
                             val nativeElapsedNs = SystemClock.elapsedRealtimeNanos() - nativeStartNs
+                            runCatching { performanceSession?.reportActualWorkDuration(nativeElapsedNs) }
                             perfNativeNs += nativeElapsedNs
                             perfNativeMaxNs = maxOf(perfNativeMaxNs, nativeElapsedNs)
                             perfFrames++
@@ -195,6 +207,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             if (sessionId.get() == session) status = error.message ?: "Falha ao iniciar o jogo."
                         }
                     } finally {
+                        runCatching { performanceSession?.close() }
+                        performanceSession = null
                         runCatching { audioTrack?.stop() }
                         runCatching { audioTrack?.release() }
                         // nativeStart pode falhar após reservar Surface/Vulkan; stop também limpa inicializações parciais.
