@@ -294,7 +294,12 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     if (read != rom_data.size()) { g_last_error = "Falha ao ler todos os dados da ROM."; return JNI_FALSE; }
 
     g_core.handle = dlopen(core_file.c_str(), RTLD_NOW | RTLD_LOCAL);
-    if (!g_core.handle) { g_last_error = "Não foi possível carregar a biblioteca do núcleo."; LOGE("dlopen core: %s", dlerror()); return JNI_FALSE; }
+    if (!g_core.handle) {
+        const char* load_error = dlerror();
+        g_last_error = std::string("Falha ao carregar o núcleo: ") + (load_error ? load_error : "erro do linker Android sem detalhes");
+        LOGE("dlopen core (%s): %s", core_file.c_str(), load_error ? load_error : "erro desconhecido");
+        return JNI_FALSE;
+    }
 #define LOAD(name) if (!load_symbol(g_core.name, "retro_" #name)) { g_last_error = "Símbolo obrigatório do núcleo ausente: retro_" #name; void* h=g_core.handle; g_core=Core{}; dlclose(h); return JNI_FALSE; }
     LOAD(set_environment)
     LOAD(set_video_refresh)
