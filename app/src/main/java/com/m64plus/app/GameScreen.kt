@@ -55,6 +55,9 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                     }
                     if (sessionId.get() != session || !workerRunning.compareAndSet(false, true)) return@Thread
                     active.set(true)
+                    // Prioridade de exibição sem usar prioridade máxima, para não competir
+                    // desnecessariamente com o mixer de áudio do Android.
+                    runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
                     var romFile: File? = null
                     var audioTrack: AudioTrack? = null
                     try {
@@ -126,7 +129,6 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             } else {
                                 bridge.nativeDrainAudioBuffer(8192)
                             }
-                            Thread.sleep(1)
                         }
                     } catch (error: Throwable) {
                         Handler(Looper.getMainLooper()).post {
