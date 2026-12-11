@@ -12,7 +12,7 @@ Pacote: com.m64plus.app
 12-11 15:36:03.323  5958  5958 I HardwareRenderer: Process RenderPipelineType: 2
 12-11 15:36:03.323  5958  6013 W libc    : Access denied finding property "ro.vendor.qos.v1.enable"
 12-11 15:36:03.324  5958  5958 I RENDER_TURBO: onActivityThreadCreate not in white list, pkg=com.m64plus.app, renderType=2
-12-11 15:36:04.226  5958  5958 W ActivityThread: handleBindApplication operation in createAppContext takes 820ms pid: 5958 processName: com.m64plus.app
+12-11 15:36:04.226  5958  5958 9ií ActivityThread: handleBindApplication operation in createAppContext takes 820ms pid: 5958 processName: com.m64plus.app
 12-11 15:36:04.235  5958  6013 I ActivityThread: TrafficStats init done
 12-11 15:36:04.236  5958  6013 E ForceDarkHelperStubImpl: select = com.m64plus.app  check = false
 12-11 15:36:04.236  5958  6013 I ForceDarkHelperStubImpl: initialize for com.m64plus.app , ForceDarkAppConfig: null
