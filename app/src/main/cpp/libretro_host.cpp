@@ -62,6 +62,7 @@ bool g_game_loaded = false;
 std::atomic<uint16_t> g_pad_buttons{0};
 std::atomic<int16_t> g_analog_x{0};
 std::atomic<int16_t> g_analog_y{0};
+std::atomic<unsigned> g_analog_poll_count{0};
 std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 std::atomic<int> g_audio_sample_rate{44100};
@@ -120,8 +121,14 @@ void input_poll() {}
 int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port != 0) return 0;
     if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
-        if (id == RETRO_DEVICE_ID_ANALOG_X) return g_analog_x.load(std::memory_order_relaxed);
-        if (id == RETRO_DEVICE_ID_ANALOG_Y) return g_analog_y.load(std::memory_order_relaxed);
+        const int16_t x = g_analog_x.load(std::memory_order_relaxed);
+        const int16_t y = g_analog_y.load(std::memory_order_relaxed);
+        if (id == RETRO_DEVICE_ID_ANALOG_X) {
+            const unsigned n = g_analog_poll_count.fetch_add(1, std::memory_order_relaxed) + 1;
+            if ((n % 300u) == 0u) LOGI("ANALOG_DIAG polls=%u x=%d y=%d", n, x, y);
+            return x;
+        }
+        if (id == RETRO_DEVICE_ID_ANALOG_Y) return y;
         return 0;
     }
     if (device != RETRO_DEVICE_JOYPAD) return 0;
@@ -284,6 +291,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_pad_buttons.store(0, std::memory_order_relaxed);
     g_analog_x.store(0, std::memory_order_relaxed);
     g_analog_y.store(0, std::memory_order_relaxed);
+    g_analog_poll_count.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) { g_last_error = "Não foi possível criar a superfície gráfica Android."; return JNI_FALSE; }
