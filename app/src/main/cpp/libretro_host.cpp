@@ -63,6 +63,7 @@ std::atomic<uint16_t> g_pad_buttons{0};
 std::atomic<int16_t> g_analog_x{0};
 std::atomic<int16_t> g_analog_y{0};
 std::atomic<unsigned> g_analog_poll_count{0};
+std::atomic<unsigned> g_analog_set_count{0};
 std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 std::atomic<int> g_audio_sample_rate{44100};
@@ -292,6 +293,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_analog_x.store(0, std::memory_order_relaxed);
     g_analog_y.store(0, std::memory_order_relaxed);
     g_analog_poll_count.store(0, std::memory_order_relaxed);
+    g_analog_set_count.store(0, std::memory_order_relaxed);
     { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) { g_last_error = "Não foi possível criar a superfície gráfica Android."; return JNI_FALSE; }
@@ -522,6 +524,9 @@ Java_com_m64plus_app_LibretroBridge_nativeSetAnalog(
     const int16_t clamped = static_cast<int16_t>(std::clamp(value, -32768, 32767));
     if (axis == 0) g_analog_x.store(clamped, std::memory_order_relaxed);
     else if (axis == 1) g_analog_y.store(clamped, std::memory_order_relaxed);
+    else return;
+    const unsigned n = g_analog_set_count.fetch_add(1, std::memory_order_relaxed) + 1;
+    if ((n % 20u) == 0u) LOGI("ANALOG_SET calls=%u axis=%d value=%d current_x=%d current_y=%d", n, axis, clamped, g_analog_x.load(std::memory_order_relaxed), g_analog_y.load(std::memory_order_relaxed));
 }
 
 extern "C" JNIEXPORT jshortArray JNICALL
