@@ -334,7 +334,7 @@ private fun VirtualStick(bridge: LibretroBridge) {
                         stickX = x
                         stickY = y
                         bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
-                        bridge.nativeSetAnalog(1, (-y * 32767f).roundToInt())
+                        bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
                     }
                     MotionEvent.ACTION_UP,
                     MotionEvent.ACTION_CANCEL,
