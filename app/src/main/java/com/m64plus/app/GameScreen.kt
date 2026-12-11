@@ -10,12 +10,11 @@ import android.os.PerformanceHintManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +26,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -314,43 +313,37 @@ private fun PadButton(label: String, buttonId: Int, bridge: LibretroBridge, diam
 private fun VirtualStick(bridge: LibretroBridge) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
+    val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 116.dp.toPx() }
     Box(
         Modifier.size(116.dp).clip(CircleShape)
             .background(Color(0xFF1A2942))
-            .pointerInput(Unit) {
-                fun update(position: Offset) {
-                    val radius = minOf(size.width, size.height) / 2f
-                    val dx = (position.x - radius) / (radius * 0.72f)
-                    val dy = (position.y - radius) / (radius * 0.72f)
-                    val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
-                    val scale = if (magnitude > 1f) 1f / magnitude else 1f
-                    val x = (dx * scale).coerceIn(-1f, 1f)
-                    val y = (dy * scale).coerceIn(-1f, 1f)
-                    stickX = x
-                    stickY = y
-                    bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
-                    bridge.nativeSetAnalog(1, (-y * 32767f).roundToInt())
-                }
-                fun releaseStick() {
-                    stickX = 0f
-                    stickY = 0f
-                    bridge.nativeSetAnalog(0, 0)
-                    bridge.nativeSetAnalog(1, 0)
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    update(down.position)
-                    try {
-                        do {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull() ?: break
-                            if (change.pressed) update(change.position)
-                            change.consume()
-                        } while (event.changes.any { it.pressed })
-                    } finally {
-                        releaseStick()
+            .pointerInteropFilter { event ->
+                val radius = diameterPx / 2f
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN,
+                    MotionEvent.ACTION_MOVE,
+                    MotionEvent.ACTION_POINTER_DOWN -> {
+                        val dx = (event.x - radius) / (radius * 0.72f)
+                        val dy = (event.y - radius) / (radius * 0.72f)
+                        val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
+                        val scale = if (magnitude > 1f) 1f / magnitude else 1f
+                        val x = (dx * scale).coerceIn(-1f, 1f)
+                        val y = (dy * scale).coerceIn(-1f, 1f)
+                        stickX = x
+                        stickY = y
+                        bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
+                        bridge.nativeSetAnalog(1, (-y * 32767f).roundToInt())
+                    }
+                    MotionEvent.ACTION_UP,
+                    MotionEvent.ACTION_CANCEL,
+                    MotionEvent.ACTION_POINTER_UP -> {
+                        stickX = 0f
+                        stickY = 0f
+                        bridge.nativeSetAnalog(0, 0)
+                        bridge.nativeSetAnalog(1, 0)
                     }
                 }
+                true
             },
         contentAlignment = Alignment.Center
     ) {
@@ -360,7 +353,7 @@ private fun VirtualStick(bridge: LibretroBridge) {
                 .size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
             contentAlignment = Alignment.Center
         ) {
-            Text("●", color = Color(0xFF17243A), fontSize = 16.sp)
+            Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF263653)))
         }
     }
 }
