@@ -32,6 +32,7 @@ using load_game_t = bool (*)(const retro_game_info*);
 using unload_game_t = void (*)(void);
 using run_t = void (*)(void);
 using get_system_av_info_t = void (*)(retro_system_av_info*);
+using set_controller_port_device_t = void (*)(unsigned, unsigned);
 using api_version_t = unsigned (*)(void);
 
 struct Core {
@@ -48,6 +49,7 @@ struct Core {
     unload_game_t unload_game = nullptr;
     run_t run = nullptr;
     get_system_av_info_t get_system_av_info = nullptr;
+    set_controller_port_device_t set_controller_port_device = nullptr;
 };
 Core g_core;
 std::mutex g_mutex;
@@ -338,6 +340,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     LOAD(run)
     LOAD(get_system_av_info)
 #undef LOAD
+    // Select RetroPad + analog stick on player 1; digital buttons remain available.
+    load_symbol(g_core.set_controller_port_device, "retro_set_controller_port_device");
 
     g_core.set_environment(environment);
     g_core.set_video_refresh(video_refresh);
@@ -357,6 +361,12 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         return JNI_FALSE;
     }
     g_core.init();
+    if (g_core.set_controller_port_device) {
+        g_core.set_controller_port_device(0, RETRO_DEVICE_ANALOG);
+        LOGI("Controle do jogador 1 configurado como RETRO_DEVICE_ANALOG");
+    } else {
+        LOGE("Núcleo não exporta retro_set_controller_port_device; usando controle padrão");
+    }
 
     retro_game_info game{};
     game.path = rom_file.c_str();
