@@ -12,6 +12,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <chrono>
 #include "libretro.h"
 #include "libretro_vulkan.h"
 
@@ -63,6 +64,12 @@ std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 std::atomic<int> g_audio_sample_rate{44100};
 constexpr size_t MAX_AUDIO_SAMPLES = 176400;
+uint64_t g_perf_frames = 0;
+uint64_t g_perf_begin_ns = 0;
+uint64_t g_perf_run_ns = 0;
+uint64_t g_perf_begin_max_ns = 0;
+uint64_t g_perf_run_max_ns = 0;
+uint64_t g_perf_skipped = 0;
 bool g_vulkan_ready = false;
 bool g_context_reset_done = false;
 
@@ -382,10 +389,43 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
+    using Clock = std::chrono::steady_clock;
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_game_loaded || !g_core.run) return;
-    if (vkfe::is_active() && !vkfe::begin_frame()) return;
+    const auto beginStart = Clock::now();
+    if (vkfe::is_active() && !vkfe::begin_frame()) {
+        ++g_perf_skipped;
+        return;
+    }
+    const auto runStart = Clock::now();
     g_core.run();
+    const auto finished = Clock::now();
+    const uint64_t beginNs = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(runStart - beginStart).count());
+    const uint64_t runNs = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(finished - runStart).count());
+    ++g_perf_frames;
+    g_perf_begin_ns += beginNs;
+    g_perf_run_ns += runNs;
+    g_perf_begin_max_ns = std::max(g_perf_begin_max_ns, beginNs);
+    g_perf_run_max_ns = std::max(g_perf_run_max_ns, runNs);
+    if (g_perf_frames >= 300) {
+        size_t queuedSamples = 0;
+        {
+            std::lock_guard<std::mutex> audioLock(g_audio_mutex);
+            queuedSamples = g_audio_queue.size();
+        }
+        LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
+             static_cast<unsigned long long>(g_perf_frames),
+             (g_perf_begin_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             g_perf_begin_max_ns / 1000000.0,
+             (g_perf_run_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             g_perf_run_max_ns / 1000000.0,
+             static_cast<unsigned long long>(g_perf_skipped),
+             (queuedSamples / 2.0) / 44100.0 * 1000.0);
+        g_perf_frames = g_perf_begin_ns = g_perf_run_ns = 0;
+        g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_skipped = 0;
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL
