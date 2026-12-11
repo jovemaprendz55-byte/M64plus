@@ -1992,15 +1992,19 @@ bool init_from_negotiation(
     }
   } else if (neg->create_device) {
     fe.deviceFromNegotiation = true;
+    // The legacy negotiation callback forwards required_features to the
+    // core. Some cores dereference this pointer, so pass an empty feature
+    // structure when the frontend has no additional feature requirements.
+    const VkPhysicalDeviceFeatures requiredFeatures{};
     devOk = neg->create_device(
         &ctx, fe.instance, fe.gpu, fe.surface, g_fn.gipa,
         fe.reqDevExts.data(), static_cast<unsigned>(fe.reqDevExts.size()),
-        nullptr, 0, nullptr);
+        nullptr, 0, &requiredFeatures);
     if (!devOk) {
       devOk = neg->create_device(
           &ctx, fe.instance, VK_NULL_HANDLE, fe.surface, g_fn.gipa,
           fe.reqDevExts.data(), static_cast<unsigned>(fe.reqDevExts.size()),
-          nullptr, 0, nullptr);
+          nullptr, 0, &requiredFeatures);
     }
   } else {
     fe.deviceFromNegotiation = false;
