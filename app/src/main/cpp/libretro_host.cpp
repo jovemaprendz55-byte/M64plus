@@ -362,7 +362,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     }
     g_core.init();
     if (g_core.set_controller_port_device) {
-        g_core.set_controller_port_device(0, RETRO_DEVICE_ANALOG);
+        g_core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
         LOGI("Controle do jogador 1 configurado como RETRO_DEVICE_ANALOG");
     } else {
         LOGE("Núcleo não exporta retro_set_controller_port_device; usando controle padrão");
