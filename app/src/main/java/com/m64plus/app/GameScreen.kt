@@ -143,7 +143,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         active.set(false)
                         workerRunning.set(false)
                     }
-                }, "M64plus-Emulation").apply { priority = Thread.MAX_PRIORITY }.start()
+                }, "M64plus-Emulation").apply { priority = Thread.NORM_PRIORITY }.start()
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
