@@ -245,6 +245,26 @@ bool environment(unsigned command, void* data) {
                 variable->value = "False";
                 return true;
             }
+            // Preset de desempenho para GPU mobile: renderização nativa 1x,
+            // sem SSAA e sem filtros VI que aumentam o custo por frame.
+            if (std::strcmp(variable->key, "mupen64plus-parallel-rdp-upscaling") == 0) {
+                variable->value = "1x";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-parallel-rdp-super-sampled-read-back") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-super-sampled-read-back-dither") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-vi-aa") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-vi-bilinear") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-dither-filter") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-divot-filter") == 0 ||
+                std::strcmp(variable->key, "mupen64plus-parallel-rdp-gamma-dither") == 0) {
+                variable->value = "False";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-parallel-rdp-downscaling") == 0) {
+                variable->value = "disable";
+                return true;
+            }
             return false;
         }
         case RETRO_ENVIRONMENT_SET_VARIABLES:
