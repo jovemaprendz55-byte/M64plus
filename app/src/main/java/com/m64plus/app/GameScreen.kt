@@ -14,7 +14,8 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -330,31 +331,33 @@ private fun VirtualStick(bridge: LibretroBridge) {
                     bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
                     bridge.nativeSetAnalog(1, (-y * 32767f).roundToInt())
                 }
-                detectDragGestures(
-                    onDragStart = { update(it) },
-                    onDrag = { change, _ -> update(change.position) },
-                    onDragEnd = {
-                        stickX = 0f
-                        stickY = 0f
-                        bridge.nativeSetAnalog(0, 0)
-                        bridge.nativeSetAnalog(1, 0)
-                    },
-                    onDragCancel = {
-                        stickX = 0f
-                        stickY = 0f
-                        bridge.nativeSetAnalog(0, 0)
-                        bridge.nativeSetAnalog(1, 0)
+                fun releaseStick() {
+                    stickX = 0f
+                    stickY = 0f
+                    bridge.nativeSetAnalog(0, 0)
+                    bridge.nativeSetAnalog(1, 0)
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    update(down.position)
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (change.pressed) update(change.position)
+                            change.consume()
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        releaseStick()
                     }
-                )
+                }
             },
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.size(82.dp).clip(CircleShape).background(Color(0xFF263653)))
         Box(
-            Modifier.offset(
-                x = (stickX * 25f).dp,
-                y = (stickY * 25f).dp
-            ).size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
+            Modifier.offset(x = (stickX * 25f).dp, y = (stickY * 25f).dp)
+                .size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
             contentAlignment = Alignment.Center
         ) {
             Text("●", color = Color(0xFF17243A), fontSize = 16.sp)
