@@ -63,7 +63,9 @@ std::atomic<int16_t> g_analog_y{0};
 std::mutex g_audio_mutex;
 std::deque<int16_t> g_audio_queue;
 std::atomic<int> g_audio_sample_rate{44100};
-constexpr size_t MAX_AUDIO_SAMPLES = 176400;
+// Limita a fila a aproximadamente 0,5 s de áudio estéreo em 48 kHz.
+constexpr size_t MAX_AUDIO_SAMPLES = 48000;
+std::atomic<double> g_frame_rate{60.0};
 uint64_t g_perf_frames = 0;
 uint64_t g_perf_begin_ns = 0;
 uint64_t g_perf_run_ns = 0;
@@ -378,6 +380,10 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.get_system_av_info(&av_info);
     if (av_info.timing.sample_rate >= 22050.0 && av_info.timing.sample_rate <= 96000.0)
         g_audio_sample_rate.store(static_cast<int>(av_info.timing.sample_rate + 0.5), std::memory_order_relaxed);
+    if (av_info.timing.fps >= 45.0 && av_info.timing.fps <= 65.0)
+        g_frame_rate.store(av_info.timing.fps, std::memory_order_relaxed);
+    else
+        g_frame_rate.store(60.0, std::memory_order_relaxed);
     if (!vkfe::is_active() || !g_hw_callback.context_reset) {
         g_last_error = "A ROM foi carregada, mas a negociação do contexto Vulkan não foi concluída.";
         LOGE("Frontend Vulkan não concluiu a negociação do contexto.");
@@ -437,7 +443,7 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
              (g_perf_run_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
              g_perf_run_max_ns / 1000000.0,
              static_cast<unsigned long long>(g_perf_skipped),
-             (queuedSamples / 2.0) / 44100.0 * 1000.0);
+             (queuedSamples / 2.0) / static_cast<double>(g_audio_sample_rate.load(std::memory_order_relaxed)) * 1000.0);
         g_perf_frames = g_perf_begin_ns = g_perf_run_ns = 0;
         g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_skipped = 0;
     }
@@ -521,4 +527,9 @@ Java_com_m64plus_app_LibretroBridge_nativeDrainAudioBuffer(
         env->SetShortArrayRegion(result, 0, static_cast<jsize>(samples.size()),
                                  reinterpret_cast<const jshort*>(samples.data()));
     return result;
+}
+
+extern "C" JNIEXPORT jdouble JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeGetFrameRate(JNIEnv*, jobject) {
+    return g_frame_rate.load(std::memory_order_relaxed);
 }
