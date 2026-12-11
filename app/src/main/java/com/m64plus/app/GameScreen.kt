@@ -6,6 +6,8 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.compose.foundation.background
@@ -99,6 +101,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         }
                         var pendingPcm = ShortArray(0)
                         var pendingPcmOffset = 0
+                        var perfWindowStart = SystemClock.elapsedRealtime()
+                        var perfFrames = 0L
+                        var perfNativeNs = 0L
+                        var perfNativeMaxNs = 0L
+                        var perfAudioDrained = 0L
+                        var perfAudioWritten = 0L
+                        var perfAudioEmpty = 0L
+                        var perfAudioWriteErrors = 0L
                         while (active.get() && sessionId.get() == session) {
                             if (paused.get()) {
                                 if (audioTrack?.playState == AudioTrack.PLAYSTATE_PLAYING) {
@@ -110,11 +120,18 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             if (audioTrack != null && audioTrack?.playState != AudioTrack.PLAYSTATE_PLAYING) {
                                 runCatching { audioTrack?.play() }
                             }
+                            val nativeStartNs = SystemClock.elapsedRealtimeNanos()
                             bridge.nativeRunFrame()
+                            val nativeElapsedNs = SystemClock.elapsedRealtimeNanos() - nativeStartNs
+                            perfNativeNs += nativeElapsedNs
+                            perfNativeMaxNs = maxOf(perfNativeMaxNs, nativeElapsedNs)
+                            perfFrames++
                             if (audioTrack != null) {
                                 if (pendingPcmOffset >= pendingPcm.size) {
                                     pendingPcm = bridge.nativeDrainAudioBuffer(8192)
                                     pendingPcmOffset = 0
+                                    perfAudioDrained += pendingPcm.size
+                                    if (pendingPcm.isEmpty()) perfAudioEmpty++
                                 }
                                 if (pendingPcmOffset < pendingPcm.size) {
                                     val written = runCatching {
@@ -124,10 +141,38 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                             AudioTrack.WRITE_NON_BLOCKING
                                         )
                                     }.getOrDefault(0)
-                                    if (written > 0) pendingPcmOffset += written
+                                    if (written > 0) {
+                                        pendingPcmOffset += written
+                                        perfAudioWritten += written
+                                    } else if (written < 0) {
+                                        perfAudioWriteErrors++
+                                    }
                                 }
                             } else {
-                                bridge.nativeDrainAudioBuffer(8192)
+                                val discarded = bridge.nativeDrainAudioBuffer(8192)
+                                perfAudioDrained += discarded.size
+                            }
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - perfWindowStart >= 5000L) {
+                                val seconds = (now - perfWindowStart) / 1000.0
+                                Log.i("M64plusPerf", "PERF_KOTLIN fps=%.1f native_avg_ms=%.2f native_max_ms=%.2f audio_drained_ms=%.1f audio_written_ms=%.1f empty_drains=%d write_errors=%d".format(
+                                    java.util.Locale.US,
+                                    perfFrames / seconds,
+                                    if (perfFrames > 0) perfNativeNs / perfFrames / 1_000_000.0 else 0.0,
+                                    perfNativeMaxNs / 1_000_000.0,
+                                    perfAudioDrained / 2.0 / sampleRate * 1000.0,
+                                    perfAudioWritten / 2.0 / sampleRate * 1000.0,
+                                    perfAudioEmpty,
+                                    perfAudioWriteErrors
+                                ))
+                                perfWindowStart = now
+                                perfFrames = 0L
+                                perfNativeNs = 0L
+                                perfNativeMaxNs = 0L
+                                perfAudioDrained = 0L
+                                perfAudioWritten = 0L
+                                perfAudioEmpty = 0L
+                                perfAudioWriteErrors = 0L
                             }
                         }
                     } catch (error: Throwable) {
