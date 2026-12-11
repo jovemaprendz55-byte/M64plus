@@ -208,6 +208,32 @@ bool environment(unsigned command, void* data) {
                 variable->value = "True";
                 return true;
             }
+            // O core depende destes valores para converter o analógico N64.
+            // Sem eles, astick_sensitivity fica zero e o eixo é sempre zerado.
+            if (std::strcmp(variable->key, "mupen64plus-astick-deadzone") == 0) {
+                variable->value = "15";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-astick-sensitivity") == 0) {
+                variable->value = "100";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-r-cbutton") == 0) {
+                variable->value = "C1";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-l-cbutton") == 0) {
+                variable->value = "C2";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-d-cbutton") == 0) {
+                variable->value = "C3";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-u-cbutton") == 0) {
+                variable->value = "C4";
+                return true;
+            }
             // Prioriza o backend ARM64 recompilador dinâmico e RSP HLE.
             // Desativa a sincronização RDP estrita, que pode bloquear a CPU
             // esperando a fila Vulkan em jogos que não exigem framebuffer síncrono.
