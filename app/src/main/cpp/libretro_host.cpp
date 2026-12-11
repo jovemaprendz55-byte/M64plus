@@ -133,10 +133,6 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
         return 0;
     }
     if (device != RETRO_DEVICE_JOYPAD) return 0;
-    // Mupen64Plus-Next consulta o stick N64 como eixos do próprio RetroPad
-    // (JOYPAD_LX/LY), não necessariamente como RETRO_DEVICE_ANALOG.
-    if (id == RETRO_DEVICE_ID_JOYPAD_LX) return g_analog_x.load(std::memory_order_relaxed);
-    if (id == RETRO_DEVICE_ID_JOYPAD_LY) return g_analog_y.load(std::memory_order_relaxed);
     const uint16_t buttons = g_pad_buttons.load(std::memory_order_relaxed);
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return static_cast<int16_t>(buttons);
     if (id >= 16) return 0;
