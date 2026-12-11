@@ -192,6 +192,21 @@ bool environment(unsigned command, void* data) {
                 variable->value = "True";
                 return true;
             }
+            // Prioriza o backend ARM64 recompilador dinâmico e RSP HLE.
+            // Desativa a sincronização RDP estrita, que pode bloquear a CPU
+            // esperando a fila Vulkan em jogos que não exigem framebuffer síncrono.
+            if (std::strcmp(variable->key, "mupen64plus-cpucore") == 0) {
+                variable->value = "dynamic_recompiler";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-rsp-plugin") == 0) {
+                variable->value = "hle";
+                return true;
+            }
+            if (std::strcmp(variable->key, "mupen64plus-parallel-rdp-synchronous") == 0) {
+                variable->value = "False";
+                return true;
+            }
             return false;
         }
         case RETRO_ENVIRONMENT_SET_VARIABLES:
