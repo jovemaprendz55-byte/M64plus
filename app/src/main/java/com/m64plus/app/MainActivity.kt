@@ -1,6 +1,9 @@
 package com.m64plus.app
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
@@ -128,7 +131,7 @@ private fun M64plusApp() {
                 }
             } else {
                 when (selectedTab) {
-                    0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 })
+                    0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 }, onCopyLogs = { DiagnosticLogs.copyRecentLogs(context) })
                     1 -> LibraryScreen(favorites, scannedRoms,
                         onAddGames = { selectedTab = 3 },
                         onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) },
@@ -167,7 +170,7 @@ private fun M64plusApp() {
 }
 
 @Composable
-private fun HomeScreen(onOpenLibrary: () -> Unit) {
+private fun HomeScreen(onOpenLibrary: () -> Unit, onCopyLogs: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).padding(top = 22.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
@@ -196,6 +199,15 @@ private fun HomeScreen(onOpenLibrary: () -> Unit) {
             Text("Pronto para jogar?", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.7).sp)
             Spacer(Modifier.height(18.dp))
             FeaturedCard(onClick = onOpenLibrary)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onCopyLogs,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+            ) {
+                Text("COPIAR LOGS DO ÚLTIMO ERRO", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
             Spacer(Modifier.height(25.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Sua coleção", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
