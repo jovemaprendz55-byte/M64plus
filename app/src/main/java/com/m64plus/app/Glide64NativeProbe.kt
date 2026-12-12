@@ -12,4 +12,7 @@ internal class Glide64NativeProbe {
     }
 
     external fun check(): String
+
+    /** Initializes the real Mupen64Plus core and attaches the packaged plugins, without opening a ROM. */
+    external fun checkRuntime(configDirectory: String, dataDirectory: String): String
 }
