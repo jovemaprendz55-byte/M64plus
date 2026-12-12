@@ -689,6 +689,8 @@ private fun EmulationSettingsScreen() {
     var selectedProfile by remember {
         mutableStateOf(preferences.getString("emulation_profile", "vulkan") ?: "vulkan")
     }
+    var glideDiagnostic by remember { mutableStateOf("Bibliotecas ainda não verificadas.") }
+    var diagnosticRunning by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().background(Night)
@@ -752,6 +754,28 @@ private fun EmulationSettingsScreen() {
             "A escolha fica salva no aplicativo. No momento, somente Vulkan pode iniciar jogos; Glide64-Accurate ainda precisa ser integrado ao mecanismo de emulação.",
             color = Muted, fontSize = 11.sp, lineHeight = 17.sp
         )
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(
+            onClick = {
+                if (!diagnosticRunning) {
+                    diagnosticRunning = true
+                    Thread({
+                        val report = runCatching { Glide64NativeProbe().check() }
+                            .getOrElse { "Falha no diagnóstico: ${it.message ?: it.javaClass.simpleName}" }
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            glideDiagnostic = report
+                            diagnosticRunning = false
+                        }
+                    }, "Glide64-Plugin-Check").start()
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !diagnosticRunning,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
+        ) {
+            Text(if (diagnosticRunning) "VERIFICANDO BIBLIOTECAS..." else "TESTAR BIBLIOTECAS GLIDE64")
+        }
+        Text(glideDiagnostic, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(24.dp))
     }
 }
