@@ -195,3 +195,160 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRuntime(JNIEnv* env, jobject,
     report += "\n\nEste teste valida inicialização/conexão; ainda não abre ROM nem cria uma sessão EGL de jogo.";
     return env->NewStringUTF(report.c_str());
 }
+
+
+#include <fstream>
+#include <iterator>
+#include <limits>
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
+        JNIEnv* env, jobject, jobject surface, jstring romPath,
+        jstring configDir, jstring dataDir) {
+    const char* romPathChars = env->GetStringUTFChars(romPath, nullptr);
+    const char* config = env->GetStringUTFChars(configDir, nullptr);
+    const char* data = env->GetStringUTFChars(dataDir, nullptr);
+    std::string report;
+    auto finish = [&](const std::string& value) -> jstring {
+        env->ReleaseStringUTFChars(romPath, romPathChars);
+        env->ReleaseStringUTFChars(configDir, config);
+        env->ReleaseStringUTFChars(dataDir, data);
+        return env->NewStringUTF(value.c_str());
+    };
+
+    std::ifstream romFile(romPathChars, std::ios::binary | std::ios::ate);
+    if (!romFile) return finish("ROM: não foi possível abrir o arquivo.");
+    const std::streamsize romSize = romFile.tellg();
+    if (romSize <= 0 || romSize > std::numeric_limits<int>::max())
+        return finish("ROM: tamanho inválido.");
+    std::vector<unsigned char> rom(static_cast<size_t>(romSize));
+    romFile.seekg(0, std::ios::beg);
+    if (!romFile.read(reinterpret_cast<char*>(rom.data()), romSize))
+        return finish("ROM: falha ao ler os dados.");
+
+    void* core = dlopen("libmupen64plus-core.so", RTLD_NOW | RTLD_GLOBAL);
+    if (!core) {
+        const char* error = dlerror();
+        return finish(std::string("CORE: falha ao carregar: ") + (error ? error : "erro desconhecido"));
+    }
+    using CoreStartupFn = int (*)(int, const char*, const char*, void*, void*, void*, void*);
+    using CoreShutdownFn = int (*)();
+    using CoreAttachFn = int (*)(int, void*);
+    using CoreDetachFn = int (*)(int);
+    using CoreCommandFn = int (*)(int, int, void*);
+    using PluginStartupFn = int (*)(void*, void*, void*);
+    using PluginShutdownFn = int (*)();
+    using SetWindowFn = void (*)(JNIEnv*, jobject);
+    using VoidFn = void (*)();
+
+    auto coreStartup = reinterpret_cast<CoreStartupFn>(dlsym(core, "CoreStartup"));
+    auto coreShutdown = reinterpret_cast<CoreShutdownFn>(dlsym(core, "CoreShutdown"));
+    auto coreAttach = reinterpret_cast<CoreAttachFn>(dlsym(core, "CoreAttachPlugin"));
+    auto coreDetach = reinterpret_cast<CoreDetachFn>(dlsym(core, "CoreDetachPlugin"));
+    auto coreCommand = reinterpret_cast<CoreCommandFn>(dlsym(core, "CoreDoCommand"));
+
+    void* bridge = dlopen("libae-bridge.so", RTLD_NOW | RTLD_GLOBAL);
+    auto overrideVideo = bridge ? reinterpret_cast<VoidFn>(dlsym(bridge, "overrideAeVidExtFuncs")) : nullptr;
+    auto setWindow = bridge ? reinterpret_cast<SetWindowFn>(dlsym(bridge, "setNativeWindow")) : nullptr;
+    auto unsetWindow = bridge ? reinterpret_cast<VoidFn>(dlsym(bridge, "unsetNativeWindow")) : nullptr;
+    auto destroySurface = bridge ? reinterpret_cast<VoidFn>(dlsym(bridge, "emuDestroySurface")) : nullptr;
+
+    if (!coreStartup || !coreShutdown || !coreAttach || !coreDetach || !coreCommand ||
+        !overrideVideo || !setWindow || !unsetWindow) {
+        if (bridge) dlclose(bridge);
+        dlclose(core);
+        return finish("FALHA: API do núcleo ou ponte EGL incompleta.");
+    }
+
+    overrideVideo();
+    setWindow(env, surface);
+
+    bool coreStarted = false;
+    bool romOpened = false;
+    struct PluginState {
+        const char* file;
+        const char* context;
+        const char* label;
+        int type;
+        void* handle = nullptr;
+        PluginShutdownFn shutdown = nullptr;
+        bool started = false;
+        bool attached = false;
+    };
+    // O Core exige a ordem de conexão: vídeo, áudio, entrada e RSP.
+    PluginState plugins[] = {
+        {"libmupen64plus-video-glide64mk2-egl.so", "mupen64plus-video-glide64mk2-egl", "Glide64 EGL", 2},
+        {"libmupen64plus-audio-android.so", "mupen64plus-audio-android", "Áudio Android", 3},
+        {"libmupen64plus-input-android.so", "mupen64plus-input-android", "Entrada Android", 4},
+        {"libmupen64plus-rsp-hle.so", "mupen64plus-rsp-hle", "RSP HLE", 1},
+    };
+
+    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, nullptr);
+    report = "CoreStartup: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
+    coreStarted = result == 0;
+
+    if (coreStarted) {
+        for (auto& plugin : plugins) {
+            plugin.handle = dlopen(plugin.file, RTLD_NOW | RTLD_LOCAL);
+            if (!plugin.handle) {
+                const char* error = dlerror();
+                report += "\n" + std::string(plugin.label) + ": dlopen ERRO: " + (error ? error : "desconhecido");
+                break;
+            }
+            auto startup = reinterpret_cast<PluginStartupFn>(dlsym(plugin.handle, "PluginStartup"));
+            plugin.shutdown = reinterpret_cast<PluginShutdownFn>(dlsym(plugin.handle, "PluginShutdown"));
+            if (!startup || !plugin.shutdown) {
+                report += "\n" + std::string(plugin.label) + ": API incompleta";
+                break;
+            }
+            std::string context(plugin.context);
+            result = startup(core, const_cast<char*>(context.c_str()), nullptr);
+            if (result != 0) {
+                report += "\n" + std::string(plugin.label) + ": PluginStartup ERRO " + std::to_string(result);
+                break;
+            }
+            plugin.started = true;
+            report += "\n" + std::string(plugin.label) + ": PluginStartup OK";
+        }
+    }
+
+    bool allStarted = coreStarted;
+    for (const auto& plugin : plugins) allStarted = allStarted && plugin.started;
+    if (allStarted) {
+        result = coreCommand(1, static_cast<int>(rom.size()), rom.data()); // M64CMD_ROM_OPEN
+        report += "\nM64CMD_ROM_OPEN: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
+        romOpened = result == 0;
+    }
+
+    if (romOpened) {
+        for (auto& plugin : plugins) {
+            result = coreAttach(plugin.type, plugin.handle);
+            report += "\nCoreAttachPlugin " + std::string(plugin.label) + ": " +
+                      (result == 0 ? "OK" : "ERRO " + std::to_string(result));
+            if (result != 0) break;
+            plugin.attached = true;
+        }
+    }
+
+    for (auto it = std::rbegin(plugins); it != std::rend(plugins); ++it) {
+        if (it->attached) coreDetach(it->type);
+    }
+    if (romOpened) {
+        result = coreCommand(2, 0, nullptr); // M64CMD_ROM_CLOSE
+        report += "\nM64CMD_ROM_CLOSE: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
+    }
+    for (auto it = std::rbegin(plugins); it != std::rend(plugins); ++it) {
+        if (it->started && it->shutdown) it->shutdown();
+        if (it->handle) dlclose(it->handle);
+    }
+    if (coreStarted) {
+        result = coreShutdown();
+        report += "\nCoreShutdown: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
+    }
+    unsetWindow();
+    if (destroySurface) destroySurface();
+    dlclose(bridge);
+    dlclose(core);
+    report += "\n\nTeste de ROM + EGL + conexão de plugins concluído. A emulação do jogo ainda não foi executada.";
+    return finish(report);
+}
