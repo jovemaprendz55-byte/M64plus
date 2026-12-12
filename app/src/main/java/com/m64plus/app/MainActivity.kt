@@ -131,7 +131,7 @@ private fun M64plusApp() {
                 }
             } else {
                 when (selectedTab) {
-                    0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 }, onCopyLogs = { DiagnosticLogs.copyRecentLogs(context) })
+                    0 -> HomeScreen(onOpenLibrary = { selectedTab = 1 }, onOpenSettings = { selectedTab = 4 }, onCopyLogs = { DiagnosticLogs.copyRecentLogs(context) })
                     1 -> LibraryScreen(favorites, scannedRoms,
                         onAddGames = { selectedTab = 3 },
                         onToggle = { game -> if (game in favorites) favorites.remove(game) else favorites.add(game) },
@@ -161,7 +161,8 @@ private fun M64plusApp() {
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
                             icon = { Icon(icons[index], contentDescription = title) },
-                            label = { Text(title, fontSize = 10.sp) }
+                            label = { Text(title, fontSize = 10.sp) },
+                            alwaysShowLabel = true
                         )
                     }
                 }
@@ -171,7 +172,7 @@ private fun M64plusApp() {
 }
 
 @Composable
-private fun HomeScreen(onOpenLibrary: () -> Unit, onCopyLogs: () -> Unit) {
+private fun HomeScreen(onOpenLibrary: () -> Unit, onOpenSettings: () -> Unit, onCopyLogs: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).padding(top = 22.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 22.dp),
@@ -189,8 +190,19 @@ private fun HomeScreen(onOpenLibrary: () -> Unit, onCopyLogs: () -> Unit) {
                 Text("M64plus", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                 Text("SEU UNIVERSO RETRÔ", color = Muted, fontSize = 9.sp, letterSpacing = 1.7.sp)
             }
-            Box(Modifier.clip(CircleShape).background(Panel).padding(horizontal = 13.dp, vertical = 9.dp)) {
-                Text("N64", color = Color(0xFFB7C9FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.clip(CircleShape).background(Panel).padding(horizontal = 13.dp, vertical = 9.dp)) {
+                    Text("N64", color = Color(0xFFB7C9FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                FilledTonalIconButton(
+                    onClick = onOpenSettings,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = Color(0xFF263653),
+                        contentColor = Color.White
+                    )
+                ) {
+                    Icon(Icons.Rounded.Settings, contentDescription = "Abrir configurações")
+                }
             }
         }
 
