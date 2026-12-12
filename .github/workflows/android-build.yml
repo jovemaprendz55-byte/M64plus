@@ -62,6 +62,7 @@ jobs:
           cp "${{ runner.temp }}/glide64-native/mupen64plus-core/arm64-v8a/libSDL2_net.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-core/arm64-v8a/libmupen64plus-core.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-rsp-hle/arm64-v8a/libmupen64plus-rsp-hle.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/ae-bridge/arm64-v8a/libhidapi.so" "$LIBS/"
           ls -lh "$LIBS"
@@ -125,12 +126,14 @@ jobs:
           build_module mupen64plus-video-glide64mk2
           build_module ae-bridge
           build_module mupen64plus-input-android
+          build_module mupen64plus-rsp-hle
 
           find "$OUT/libs" -type f -name '*.so' -print
           test -f "$OUT/libs/mupen64plus-core/arm64-v8a/libmupen64plus-core.so"
           test -f "$OUT/libs/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so"
           test -f "$OUT/libs/ae-bridge/arm64-v8a/libae-bridge.so"
           test -f "$OUT/libs/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so"
+          test -f "$OUT/libs/mupen64plus-rsp-hle/arm64-v8a/libmupen64plus-rsp-hle.so"
 
       - name: Upload Glide64 native validation libraries
         uses: actions/upload-artifact@v4
