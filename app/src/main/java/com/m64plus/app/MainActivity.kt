@@ -9,6 +9,7 @@ import android.net.Uri
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +90,13 @@ private fun M64plusApp() {
     var selectedGame by remember { mutableStateOf<String?>(null) }
     var selectedRomUri by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+    // Intercepta Voltar no nível raiz: durante o jogo, retorna à tela inicial sem finalizar a Activity.
+    BackHandler(enabled = isPlaying) {
+        isPlaying = false
+        selectedGame = null
+        selectedRomUri = null
+        selectedTab = 0
+    }
     val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar", "Config.")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections, Icons.Rounded.Settings)
     val context = LocalContext.current
