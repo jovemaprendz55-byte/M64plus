@@ -290,6 +290,18 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             Text("N64", color = Color(0xFF8FB2FF), fontWeight = FontWeight.ExtraBold)
         }
         AndroidView(factory = { surfaceView }, modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black))
+        Button(
+            onClick = {
+                active.set(false)
+                paused.set(false)
+                onExit()
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E))
+        ) {
+            Text("SAIR DO JOGO E VOLTAR AO INÍCIO", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+        }
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF0E1525)).padding(horizontal = 18.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
