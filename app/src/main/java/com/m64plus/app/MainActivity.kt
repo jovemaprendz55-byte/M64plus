@@ -118,7 +118,13 @@ private fun M64plusApp() {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
                 if (isPlaying && selectedRomUri != null) {
-                    GameScreen(selectedGame!!, selectedRomUri!!) { isPlaying = false }
+                    GameScreen(selectedGame!!, selectedRomUri!!) {
+                        // SAIR deve encerrar a sessão e voltar diretamente à tela inicial.
+                        isPlaying = false
+                        selectedGame = null
+                        selectedRomUri = null
+                        selectedTab = 0
+                    }
                 } else {
                     GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, {
                         selectedGame = null
