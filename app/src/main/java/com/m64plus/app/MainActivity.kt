@@ -184,7 +184,7 @@ private fun M64plusApp() {
                         onRemove = { game -> favorites.remove(game) }
                     )
                     3 -> GameFolderScreen(onRomsFound = { scannedRoms = it })
-                    else -> EmulationSettingsScreen()
+                    else -> EmulationSettingsScreen(onBackHome = { selectedTab = 0 })
                 }
             }
             if (!isPlaying) {
@@ -716,7 +716,7 @@ private fun SimpleSection(title: String, description: String) {
 }
 
 @Composable
-private fun EmulationSettingsScreen() {
+private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("m64plus", 0) }
     var selectedProfile by remember {
@@ -799,6 +799,17 @@ private fun EmulationSettingsScreen() {
             Text("TESTAR GLIDE64 NA PRÓXIMA ROM")
         }
         Text(glideDiagnostic, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onBackHome,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Blue)
+        ) {
+            Icon(Icons.Rounded.Home, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("VOLTAR PARA A TELA INICIAL", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
