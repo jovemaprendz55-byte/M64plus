@@ -15,3 +15,8 @@ target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(m64plus_libretro PRIVATE -O3)
 target_compile_definitions(m64plus_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)
 target_link_libraries(m64plus_libretro PRIVATE ${log-lib} ${android-lib} dl)
+
+# Diagnóstico independente do backend Glide64mk2; não altera o host Vulkan.
+add_library(m64plus_glide_probe SHARED glide64_probe.cpp)
+target_compile_options(m64plus_glide_probe PRIVATE -O2)
+target_link_libraries(m64plus_glide_probe PRIVATE ${log-lib} dl)
