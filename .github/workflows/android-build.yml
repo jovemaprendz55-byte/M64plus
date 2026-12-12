@@ -63,6 +63,8 @@ jobs:
           cp "${{ runner.temp }}/glide64-native/mupen64plus-core/arm64-v8a/libmupen64plus-core.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-rsp-hle/arm64-v8a/libmupen64plus-rsp-hle.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-audio-android/arm64-v8a/libmupen64plus-audio-android.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-audio-android/arm64-v8a/libsoundtouch.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so" "$LIBS/"
           cp "${{ runner.temp }}/glide64-native/ae-bridge/arm64-v8a/libhidapi.so" "$LIBS/"
           ls -lh "$LIBS"
@@ -90,11 +92,22 @@ jobs:
       - name: Checkout app
         uses: actions/checkout@v4
 
+      - name: Set up Java and Gradle for Android audio plugin
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.4 for Android audio plugin
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.4"
+
       - name: Install Android NDK and build tools
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "ndk;30.0.14904198"
+          "$SDKMANAGER" --install "ndk;30.0.14904198" "cmake;3.22.1" "platforms;android-34"
           sudo apt-get update
           sudo apt-get install -y gawk
 
@@ -102,6 +115,7 @@ jobs:
         run: |
           git clone --filter=blob:none https://github.com/fzurita/mupen64plus-ae.git "$RUNNER_TEMP/mupen64plus-ae"
           git -C "$RUNNER_TEMP/mupen64plus-ae" checkout f3c381bcc58e4adce897aba323193d3f407e30e3
+          touch "$RUNNER_TEMP/mupen64plus-ae/local.properties"
 
       - name: Build ARM64 Mupen64Plus core, Glide64mk2 EGL and Android bridge
         run: |
@@ -128,12 +142,22 @@ jobs:
           build_module mupen64plus-input-android
           build_module mupen64plus-rsp-hle
 
+          # Build the upstream Android audio plugin and its Oboe backend.
+          gradle -p "$AE_DIR" :mupen64plus-audio-android:assembleRelease
+          AUDIO_SO="$(find "$AE_DIR/mupen64plus-audio-android/build" -type f -name 'libmupen64plus-audio-android.so' | head -n 1)"
+          test -n "$AUDIO_SO"
+          mkdir -p "$OUT/libs/mupen64plus-audio-android/arm64-v8a"
+          cp "$AUDIO_SO" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
+          cp "$AE_DIR/ndkLibs/libs/release/arm64-v8a/libsoundtouch.so" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
+
           find "$OUT/libs" -type f -name '*.so' -print
           test -f "$OUT/libs/mupen64plus-core/arm64-v8a/libmupen64plus-core.so"
           test -f "$OUT/libs/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so"
           test -f "$OUT/libs/ae-bridge/arm64-v8a/libae-bridge.so"
           test -f "$OUT/libs/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so"
           test -f "$OUT/libs/mupen64plus-rsp-hle/arm64-v8a/libmupen64plus-rsp-hle.so"
+          test -f "$OUT/libs/mupen64plus-audio-android/arm64-v8a/libmupen64plus-audio-android.so"
+          test -f "$OUT/libs/mupen64plus-audio-android/arm64-v8a/libsoundtouch.so"
 
       - name: Upload Glide64 native validation libraries
         uses: actions/upload-artifact@v4
