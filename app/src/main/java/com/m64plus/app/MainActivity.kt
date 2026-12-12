@@ -89,8 +89,8 @@ private fun M64plusApp() {
     var selectedGame by remember { mutableStateOf<String?>(null) }
     var selectedRomUri by remember { mutableStateOf<String?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
-    val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar")
-    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections)
+    val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar", "Config.")
+    val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections, Icons.Rounded.Settings)
     val context = LocalContext.current
     val favorites = remember {
         mutableStateListOf<String>().apply {
@@ -150,7 +150,8 @@ private fun M64plusApp() {
                         },
                         onRemove = { game -> favorites.remove(game) }
                     )
-                    else -> GameFolderScreen(onRomsFound = { scannedRoms = it })
+                    3 -> GameFolderScreen(onRomsFound = { scannedRoms = it })
+                    else -> EmulationSettingsScreen()
                 }
             }
             if (!isPlaying) {
@@ -666,5 +667,79 @@ private fun SimpleSection(title: String, description: String) {
         Text(title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(8.dp))
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 21.sp)
+    }
+}
+
+@Composable
+private fun EmulationSettingsScreen() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("m64plus", 0) }
+    var selectedProfile by remember {
+        mutableStateOf(preferences.getString("emulation_profile", "vulkan") ?: "vulkan")
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Night)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Text("M64plus", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text("Configurações", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Escolha o perfil gráfico usado pelos jogos", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+
+        Text("PERFIS DE EMULAÇÃO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+                .clickable {
+                    selectedProfile = "vulkan"
+                    preferences.edit().putString("emulation_profile", "vulkan").apply()
+                }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = selectedProfile == "vulkan",
+                onClick = {
+                    selectedProfile = "vulkan"
+                    preferences.edit().putString("emulation_profile", "vulkan").apply()
+                },
+                colors = RadioButtonDefaults.colors(selectedColor = Blue, unselectedColor = Muted)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Vulkan • ParaLLEl-RDP", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Perfil atual. Renderizador Vulkan integrado e disponível.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text("ATIVO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = false,
+                onClick = null,
+                enabled = false,
+                colors = RadioButtonDefaults.colors(disabledUnselectedColor = Muted)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Glide64-Accurate", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Ainda não integrado. A seleção será liberada depois que o plugin e o suporte OpenGL ES forem adicionados e testados.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            Text("INDISPONÍVEL", color = Color(0xFFFFB36B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "A escolha fica salva no aplicativo. No momento, somente Vulkan pode iniciar jogos; Glide64-Accurate ainda precisa ser integrado ao mecanismo de emulação.",
+            color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+        )
+        Spacer(Modifier.height(24.dp))
     }
 }
