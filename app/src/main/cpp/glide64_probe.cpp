@@ -89,3 +89,109 @@ Java_com_m64plus_app_Glide64NativeProbe_check(JNIEnv* env, jobject) {
     for (auto it = handles.rbegin(); it != handles.rend(); ++it) dlclose(*it);
     return env->NewStringUTF(report.c_str());
 }
+
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_checkRuntime(JNIEnv* env, jobject,
+                                                      jstring configDir,
+                                                      jstring dataDir) {
+    const char* config = env->GetStringUTFChars(configDir, nullptr);
+    const char* data = env->GetStringUTFChars(dataDir, nullptr);
+    std::string report;
+    void* core = dlopen("libmupen64plus-core.so", RTLD_NOW | RTLD_GLOBAL);
+    if (!core) {
+        const char* error = dlerror();
+        report = std::string("CORE: falha ao carregar: ") + (error ? error : "erro desconhecido");
+        env->ReleaseStringUTFChars(configDir, config);
+        env->ReleaseStringUTFChars(dataDir, data);
+        return env->NewStringUTF(report.c_str());
+    }
+
+    using CoreStartup = int (*)(int, const char*, const char*, void*, void*, void*, void*);
+    using CoreShutdown = int (*)();
+    using CoreAttachPlugin = int (*)(int, void*);
+    using CoreDetachPlugin = int (*)(int);
+    using OverrideVideo = void (*)();
+    auto startupCore = reinterpret_cast<CoreStartup>(dlsym(core, "CoreStartup"));
+    auto shutdownCore = reinterpret_cast<CoreShutdown>(dlsym(core, "CoreShutdown"));
+    auto attach = reinterpret_cast<CoreAttachPlugin>(dlsym(core, "CoreAttachPlugin"));
+    auto detach = reinterpret_cast<CoreDetachPlugin>(dlsym(core, "CoreDetachPlugin"));
+
+    void* bridge = dlopen("libae-bridge.so", RTLD_NOW | RTLD_GLOBAL);
+    auto overrideVideo = bridge ? reinterpret_cast<OverrideVideo>(dlsym(bridge, "overrideAeVidExtFuncs")) : nullptr;
+
+    if (!startupCore || !shutdownCore || !attach || !detach || !overrideVideo) {
+        report = "FALHA: APIs do núcleo ou ponte EGL incompletas.";
+        if (bridge) dlclose(bridge);
+        dlclose(core);
+        env->ReleaseStringUTFChars(configDir, config);
+        env->ReleaseStringUTFChars(dataDir, data);
+        return env->NewStringUTF(report.c_str());
+    }
+
+    const int coreResult = startupCore(0x20001, config, data, nullptr, nullptr, nullptr, nullptr);
+    report = "CoreStartup: " + std::string(coreResult == 0 ? "OK" : "ERRO " + std::to_string(coreResult));
+    if (coreResult != 0) {
+        dlclose(bridge);
+        dlclose(core);
+        env->ReleaseStringUTFChars(configDir, config);
+        env->ReleaseStringUTFChars(dataDir, data);
+        return env->NewStringUTF(report.c_str());
+    }
+    overrideVideo();
+    report += "\nPonte de vídeo Android: preparada";
+
+    struct RuntimePlugin { const char* file; const char* context; int type; const char* label; };
+    const RuntimePlugin plugins[] = {
+        {"libmupen64plus-rsp-hle.so", "mupen64plus-rsp-hle", 1, "RSP HLE"},
+        {"libmupen64plus-video-glide64mk2-egl.so", "mupen64plus-video-glide64mk2-egl", 2, "Glide64 EGL"},
+        {"libmupen64plus-audio-android.so", "mupen64plus-audio-android", 3, "Áudio Android"},
+        {"libmupen64plus-input-android.so", "mupen64plus-input-android", 4, "Entrada Android"},
+    };
+    struct Started { void* handle; int type; Shutdown shutdown; };
+    std::vector<Started> started;
+    std::vector<void*> handles;
+    for (const auto& plugin : plugins) {
+        void* handle = dlopen(plugin.file, RTLD_NOW | RTLD_LOCAL);
+        if (!handle) {
+            const char* error = dlerror();
+            report += "\n" + std::string(plugin.label) + ": dlopen falhou: " + (error ? error : "erro");
+            break;
+        }
+        handles.push_back(handle);
+        auto pluginStartup = reinterpret_cast<Startup>(dlsym(handle, "PluginStartup"));
+        auto pluginShutdown = reinterpret_cast<Shutdown>(dlsym(handle, "PluginShutdown"));
+        if (!pluginStartup || !pluginShutdown) {
+            report += "\n" + std::string(plugin.label) + ": API de plugin incompleta";
+            break;
+        }
+        const std::string context(plugin.context);
+        const int pluginResult = pluginStartup(core, const_cast<char*>(context.c_str()), nullptr);
+        if (pluginResult != 0) {
+            report += "\n" + std::string(plugin.label) + ": PluginStartup ERRO " + std::to_string(pluginResult);
+            break;
+        }
+        const int attachResult = attach(plugin.type, handle);
+        if (attachResult != 0) {
+            pluginShutdown();
+            report += "\n" + std::string(plugin.label) + ": CoreAttachPlugin ERRO " + std::to_string(attachResult);
+            break;
+        }
+        started.push_back({handle, plugin.type, pluginShutdown});
+        report += "\n" + std::string(plugin.label) + ": inicializado e conectado";
+    }
+
+    for (auto it = started.rbegin(); it != started.rend(); ++it) {
+        detach(it->type);
+        it->shutdown();
+    }
+    const int shutdownResult = shutdownCore();
+    report += "\nCoreShutdown: " + std::string(shutdownResult == 0 ? "OK" : "ERRO " + std::to_string(shutdownResult));
+    for (auto it = handles.rbegin(); it != handles.rend(); ++it) dlclose(*it);
+    dlclose(bridge);
+    dlclose(core);
+    env->ReleaseStringUTFChars(configDir, config);
+    env->ReleaseStringUTFChars(dataDir, data);
+    report += "\n\nEste teste valida inicialização/conexão; ainda não abre ROM nem cria uma sessão EGL de jogo.";
+    return env->NewStringUTF(report.c_str());
+}
