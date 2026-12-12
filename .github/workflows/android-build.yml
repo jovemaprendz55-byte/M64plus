@@ -104,11 +104,13 @@ jobs:
           build_module mupen64plus-core
           build_module mupen64plus-video-glide64mk2
           build_module ae-bridge
+          build_module mupen64plus-input-android
 
           find "$OUT/libs" -type f -name '*.so' -print
           test -f "$OUT/libs/mupen64plus-core/arm64-v8a/libmupen64plus-core.so"
           test -f "$OUT/libs/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so"
           test -f "$OUT/libs/ae-bridge/arm64-v8a/libae-bridge.so"
+          test -f "$OUT/libs/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so"
 
       - name: Upload Glide64 native validation libraries
         uses: actions/upload-artifact@v4
