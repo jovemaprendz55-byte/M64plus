@@ -149,6 +149,10 @@ jobs:
           mkdir -p "$OUT/libs/mupen64plus-audio-android/arm64-v8a"
           cp "$AUDIO_SO" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
           cp "$AE_DIR/ndkLibs/libs/release/arm64-v8a/libsoundtouch.so" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
+          # Package Oboe itself: the audio plugin depends on this shared library.
+          OBOE_SO="$(find "$HOME/.gradle/caches" -type f -name 'liboboe.so' | grep 'arm64-v8a' | head -n 1)"
+          test -n "$OBOE_SO"
+          cp "$OBOE_SO" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
 
           find "$OUT/libs" -type f -name '*.so' -print
           test -f "$OUT/libs/mupen64plus-core/arm64-v8a/libmupen64plus-core.so"
@@ -158,6 +162,7 @@ jobs:
           test -f "$OUT/libs/mupen64plus-rsp-hle/arm64-v8a/libmupen64plus-rsp-hle.so"
           test -f "$OUT/libs/mupen64plus-audio-android/arm64-v8a/libmupen64plus-audio-android.so"
           test -f "$OUT/libs/mupen64plus-audio-android/arm64-v8a/libsoundtouch.so"
+          test -f "$OUT/libs/mupen64plus-audio-android/arm64-v8a/liboboe.so"
 
       - name: Upload Glide64 native validation libraries
         uses: actions/upload-artifact@v4
