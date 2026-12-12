@@ -1,5 +1,7 @@
 package com.m64plus.app
 
+import android.view.Surface
+
 /**
  * Diagnóstico de carregamento do backend Glide64. Não inicia o emulador
  * nem altera o backend Vulkan.
@@ -15,4 +17,7 @@ internal class Glide64NativeProbe {
 
     /** Initializes the real Mupen64Plus core and attaches the packaged plugins, without opening a ROM. */
     external fun checkRuntime(configDirectory: String, dataDirectory: String): String
+
+    /** Tests ROM-open, EGL surface and plugin attachment without running frames. */
+    external fun checkRomAttach(surface: Surface, romPath: String, configDirectory: String, dataDirectory: String): String
 }
