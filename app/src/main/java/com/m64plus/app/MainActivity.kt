@@ -689,7 +689,7 @@ private fun EmulationSettingsScreen() {
     var selectedProfile by remember {
         mutableStateOf(preferences.getString("emulation_profile", "vulkan") ?: "vulkan")
     }
-    var glideDiagnostic by remember { mutableStateOf("Bibliotecas ainda não verificadas.") }
+    var glideDiagnostic by remember { mutableStateOf(preferences.getString("glide64_last_rom_test", "Nenhum teste com ROM real foi executado.") ?: "Nenhum teste com ROM real foi executado.") }
     var diagnosticRunning by remember { mutableStateOf(false) }
 
     Column(
@@ -757,26 +757,13 @@ private fun EmulationSettingsScreen() {
         Spacer(Modifier.height(14.dp))
         OutlinedButton(
             onClick = {
-                if (!diagnosticRunning) {
-                    diagnosticRunning = true
-                    Thread({
-                        val configDir = java.io.File(context.filesDir, "glide64-config").apply { mkdirs() }
-                        val dataDir = java.io.File(context.filesDir, "glide64-data").apply { mkdirs() }
-                        val report = runCatching {
-                            Glide64NativeProbe().checkRuntime(configDir.absolutePath, dataDir.absolutePath)
-                        }.getOrElse { "Falha no teste de inicialização: ${it.message ?: it.javaClass.simpleName}" }
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            glideDiagnostic = report
-                            diagnosticRunning = false
-                        }
-                    }, "Glide64-Plugin-Check").start()
-                }
+                preferences.edit().putBoolean("glide64_test_pending", true).apply()
+                glideDiagnostic = "Teste agendado. Abra um jogo da biblioteca para testar a ROM, a Surface EGL e a conexão dos quatro plugins."
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !diagnosticRunning,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
         ) {
-            Text(if (diagnosticRunning) "INICIALIZANDO CORE E PLUGINS..." else "TESTAR INICIALIZAÇÃO REAL GLIDE64")
+            Text("TESTAR GLIDE64 NA PRÓXIMA ROM")
         }
         Text(glideDiagnostic, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(24.dp))
