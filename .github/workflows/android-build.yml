@@ -9,6 +9,7 @@ on:
 
 jobs:
   assemble:
+    needs: glide64-native-check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,6 +46,25 @@ jobs:
           mkdir -p "$RUNNER_TEMP/core-symbols"
           cp "$CORE_DIR/libretro/obj/local/arm64-v8a/libretro.so" \
             "$RUNNER_TEMP/core-symbols/libmupen64plus_next_libretro-unstripped.so"
+
+      - name: Download Glide64 native libraries
+        uses: actions/download-artifact@v4
+        with:
+          name: Glide64-Accurate-native-arm64
+          path: ${{ runner.temp }}/glide64-native
+
+      - name: Package Glide64 backend libraries in APK
+        run: |
+          LIBS="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$LIBS"
+          cp "${{ runner.temp }}/glide64-native/ae-bridge/arm64-v8a/libae-bridge.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/ae-bridge/arm64-v8a/libc++_shared.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-core/arm64-v8a/libSDL2_net.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-core/arm64-v8a/libmupen64plus-core.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-input-android/arm64-v8a/libmupen64plus-input-android.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so" "$LIBS/"
+          cp "${{ runner.temp }}/glide64-native/ae-bridge/arm64-v8a/libhidapi.so" "$LIBS/"
+          ls -lh "$LIBS"
 
       - name: Build debug APK
         run: gradle :app:assembleDebug
