@@ -73,8 +73,10 @@ std::atomic<double> g_frame_rate{60.0};
 uint64_t g_perf_frames = 0;
 uint64_t g_perf_begin_ns = 0;
 uint64_t g_perf_run_ns = 0;
+uint64_t g_perf_present_ns = 0;
 uint64_t g_perf_begin_max_ns = 0;
 uint64_t g_perf_run_max_ns = 0;
+uint64_t g_perf_present_max_ns = 0;
 uint64_t g_perf_skipped = 0;
 bool g_vulkan_ready = false;
 bool g_context_reset_done = false;
@@ -145,8 +147,16 @@ void video_refresh(const void* data, unsigned width, unsigned height, size_t) {
         vkfe::consume_signal_semaphore();
         return;
     }
-    if (data == RETRO_HW_FRAME_BUFFER_VALID)
+    if (data == RETRO_HW_FRAME_BUFFER_VALID) {
+        using Clock = std::chrono::steady_clock;
+        const auto presentStart = Clock::now();
         vkfe::present(width, height);
+        const auto presentEnd = Clock::now();
+        const uint64_t presentNs = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(presentEnd - presentStart).count());
+        g_perf_present_ns += presentNs;
+        g_perf_present_max_ns = std::max(g_perf_present_max_ns, presentNs);
+    }
 }
 
 bool environment(unsigned command, void* data) {
@@ -502,16 +512,18 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
             std::lock_guard<std::mutex> audioLock(g_audio_mutex);
             queuedSamples = g_audio_queue.size();
         }
-        LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
+        LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_max_ms=%.3f present_avg_ms=%.3f present_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
              static_cast<unsigned long long>(g_perf_frames),
              (g_perf_begin_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
              g_perf_begin_max_ns / 1000000.0,
              (g_perf_run_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
              g_perf_run_max_ns / 1000000.0,
+             (g_perf_present_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             g_perf_present_max_ns / 1000000.0,
              static_cast<unsigned long long>(g_perf_skipped),
              (queuedSamples / 2.0) / static_cast<double>(g_audio_sample_rate.load(std::memory_order_relaxed)) * 1000.0);
-        g_perf_frames = g_perf_begin_ns = g_perf_run_ns = 0;
-        g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_skipped = 0;
+        g_perf_frames = g_perf_begin_ns = g_perf_run_ns = g_perf_present_ns = 0;
+        g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_present_max_ns = g_perf_skipped = 0;
     }
 }
 
