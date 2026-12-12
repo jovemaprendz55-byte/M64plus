@@ -75,6 +75,22 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             ?: error("Não foi possível ler o arquivo selecionado.")
                         input.use { source -> romFile!!.outputStream().use { target -> source.copyTo(target) } }
 
+                        // O teste Glide64 usa a ROM selecionada e a Surface real antes de iniciar Vulkan.
+                        val preferences = context.getSharedPreferences("m64plus", 0)
+                        if (preferences.getBoolean("glide64_test_pending", false)) {
+                            preferences.edit().putBoolean("glide64_test_pending", false).apply()
+                            val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
+                            val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
+                            val glideReport = runCatching {
+                                Glide64NativeProbe().checkRomAttach(
+                                    holder.surface, romFile!!.absolutePath,
+                                    glideConfig.absolutePath, glideData.absolutePath
+                                )
+                            }.getOrElse { "Falha no teste Glide64: ${it.message ?: it.javaClass.simpleName}" }
+                            preferences.edit().putString("glide64_last_rom_test", glideReport).apply()
+                            Log.i("M64plusGlide64", glideReport)
+                        }
+
                         val corePath = File(context.applicationInfo.nativeLibraryDir,
                             "libmupen64plus_next_libretro.so").absolutePath
                         val systemDir = File(context.filesDir, "n64-system").apply { mkdirs() }.absolutePath
