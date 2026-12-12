@@ -45,7 +45,6 @@ jobs:
             APP_OPTIM=release \
             'APP_CFLAGS=-O3' \
             'APP_CPPFLAGS=-O3' \
-            'APP_LDFLAGS=-flto' \
             NDK_DEBUG=0 \
             GLES3=1 \
             -j2
