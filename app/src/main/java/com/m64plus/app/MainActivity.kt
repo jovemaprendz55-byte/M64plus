@@ -760,8 +760,11 @@ private fun EmulationSettingsScreen() {
                 if (!diagnosticRunning) {
                     diagnosticRunning = true
                     Thread({
-                        val report = runCatching { Glide64NativeProbe().check() }
-                            .getOrElse { "Falha no diagnóstico: ${it.message ?: it.javaClass.simpleName}" }
+                        val configDir = java.io.File(context.filesDir, "glide64-config").apply { mkdirs() }
+                        val dataDir = java.io.File(context.filesDir, "glide64-data").apply { mkdirs() }
+                        val report = runCatching {
+                            Glide64NativeProbe().checkRuntime(configDir.absolutePath, dataDir.absolutePath)
+                        }.getOrElse { "Falha no teste de inicialização: ${it.message ?: it.javaClass.simpleName}" }
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
                             glideDiagnostic = report
                             diagnosticRunning = false
@@ -773,7 +776,7 @@ private fun EmulationSettingsScreen() {
             enabled = !diagnosticRunning,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
         ) {
-            Text(if (diagnosticRunning) "VERIFICANDO BIBLIOTECAS..." else "TESTAR BIBLIOTECAS GLIDE64")
+            Text(if (diagnosticRunning) "INICIALIZANDO CORE E PLUGINS..." else "TESTAR INICIALIZAÇÃO REAL GLIDE64")
         }
         Text(glideDiagnostic, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(24.dp))
