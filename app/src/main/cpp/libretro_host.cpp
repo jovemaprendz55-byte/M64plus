@@ -7,7 +7,6 @@
 #include <cstdarg>
 #include <cstdlib>
 #include <cstring>
-#include <deque>
 #include <algorithm>
 #include <array>
 #include <mutex>
@@ -66,12 +65,12 @@ std::atomic<int16_t> g_analog_y{0};
 std::atomic<unsigned> g_analog_poll_count{0};
 std::atomic<unsigned> g_analog_set_count{0};
 std::mutex g_audio_mutex;
+// Limita a fila a aproximadamente 0,5 s de áudio estéreo em 48 kHz.
+constexpr size_t MAX_AUDIO_SAMPLES = 48000;
 std::array<int16_t, MAX_AUDIO_SAMPLES> g_audio_queue{};
 size_t g_audio_head = 0;
 size_t g_audio_size = 0;
 std::atomic<int> g_audio_sample_rate{44100};
-// Limita a fila a aproximadamente 0,5 s de áudio estéreo em 48 kHz.
-constexpr size_t MAX_AUDIO_SAMPLES = 48000;
 std::atomic<double> g_frame_rate{60.0};
 uint64_t g_perf_frames = 0;
 uint64_t g_perf_begin_ns = 0;
@@ -556,7 +555,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     g_pad_buttons.store(0, std::memory_order_relaxed);
     g_analog_x.store(0, std::memory_order_relaxed);
     g_analog_y.store(0, std::memory_order_relaxed);
-    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
+    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_head = 0; g_audio_size = 0; }
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
     g_context_reset_done = false;
