@@ -1,0 +1,15 @@
+package com.m64plus.app
+
+/**
+ * Diagnóstico de carregamento do backend Glide64. Não inicia o emulador
+ * nem altera o backend Vulkan.
+ */
+internal class Glide64NativeProbe {
+    companion object {
+        init {
+            System.loadLibrary("m64plus_glide_probe")
+        }
+    }
+
+    external fun check(): String
+}
