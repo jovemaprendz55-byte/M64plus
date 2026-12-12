@@ -62,3 +62,58 @@ jobs:
           name: M64plus-core-symbols
           path: ${{ runner.temp }}/core-symbols/libmupen64plus_next_libretro-unstripped.so
           if-no-files-found: error
+
+  glide64-native-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@v4
+
+      - name: Install Android NDK and build tools
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "ndk;30.0.14904198"
+          sudo apt-get update
+          sudo apt-get install -y gawk
+
+      - name: Checkout Mupen64Plus Android reference
+        run: |
+          git clone --filter=blob:none https://github.com/fzurita/mupen64plus-ae.git "$RUNNER_TEMP/mupen64plus-ae"
+          git -C "$RUNNER_TEMP/mupen64plus-ae" checkout f3c381bcc58e4adce897aba323193d3f407e30e3
+
+      - name: Build ARM64 Mupen64Plus core, Glide64mk2 EGL and Android bridge
+        run: |
+          AE_DIR="$RUNNER_TEMP/mupen64plus-ae"
+          NDK_BUILD="$ANDROID_HOME/ndk/30.0.14904198/ndk-build"
+          OUT="$RUNNER_TEMP/glide64-native"
+          mkdir -p "$OUT"
+
+          build_module() {
+            MODULE="$1"
+            "$NDK_BUILD" \
+              NDK_PROJECT_PATH="$AE_DIR/$MODULE" \
+              APP_BUILD_SCRIPT="$AE_DIR/$MODULE/Android.mk" \
+              NDK_APPLICATION_MK="$AE_DIR/$MODULE/Application.mk" \
+              NDK_OUT="$OUT/obj/$MODULE" \
+              NDK_LIBS_OUT="$OUT/libs/$MODULE" \
+              APP_ABI=arm64-v8a APP_PLATFORM=android-26 \
+              NDK_DEBUG=0 -j1
+          }
+
+          build_module mupen64plus-core
+          build_module mupen64plus-video-glide64mk2
+          build_module ae-bridge
+
+          find "$OUT/libs" -type f -name '*.so' -print
+          test -f "$OUT/libs/mupen64plus-core/arm64-v8a/libmupen64plus-core.so"
+          test -f "$OUT/libs/mupen64plus-video-glide64mk2/arm64-v8a/libmupen64plus-video-glide64mk2-egl.so"
+          test -f "$OUT/libs/ae-bridge/arm64-v8a/libae-bridge.so"
+
+      - name: Upload Glide64 native validation libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: Glide64-Accurate-native-arm64
+          path: ${{ runner.temp }}/glide64-native/libs/**/*.so
+          if-no-files-found: error
+
