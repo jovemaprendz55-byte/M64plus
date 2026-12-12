@@ -42,8 +42,6 @@ import java.util.concurrent.locks.LockSupport
 
 @Composable
 internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
-    // O botão Voltar do sistema deve sair da partida, não encerrar a Activity.
-    BackHandler(enabled = true) { onExit() }
     val context = LocalContext.current
     val bridge = remember { LibretroBridge() }
     val surfaceView = remember { SurfaceView(context) }
