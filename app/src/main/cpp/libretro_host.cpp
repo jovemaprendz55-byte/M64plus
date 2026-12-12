@@ -263,8 +263,9 @@ bool environment(unsigned command, void* data) {
                 variable->value = "False";
                 return true;
             }
-            // Preset de desempenho para GPU mobile: renderização nativa 1x,
-            // sem SSAA e sem filtros VI que aumentam o custo por frame.
+            // Perfil "Glide64-Accurate (Vulkan)": reproduz no ParaLLEl-RDP
+            // as escolhas gerais compatíveis com Vulkan. Não é o plugin Glide64mk2.
+            // Mantém resolução nativa e desliga filtros/SSAA para priorizar fluidez.
             if (std::strcmp(variable->key, "mupen64plus-parallel-rdp-upscaling") == 0) {
                 variable->value = "1x";
                 return true;
@@ -488,7 +489,8 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_hw_callback.context_reset();
     g_context_reset_done = true;
     g_last_error = "Núcleo iniciado com sucesso.";
-    LOGI("Core N64 inicializado com ParaLLEl-RDP (%ux%u)", av_info.geometry.base_width, av_info.geometry.base_height);
+    LOGI("Perfil Glide64-Accurate (Vulkan) ativo: ParaLLEl-RDP, Dynarec, RSP HLE, frameskip=0, escala=1x, SSAA=off, filtros VI=off (%ux%u)",
+         av_info.geometry.base_width, av_info.geometry.base_height);
     return JNI_TRUE;
 }
 
