@@ -261,8 +261,19 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             Modifier.fillMaxWidth().background(Color(0xFF131B2D)).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onExit, contentPadding = PaddingValues(0.dp)) {
-                Text("SAIR", color = Color(0xFF8FB2FF), fontWeight = FontWeight.Bold)
+            Button(
+                onClick = onExit,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263653))
+            ) {
+                Text(
+                    "VOLTAR À TELA INICIAL",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                    maxLines = 1
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
