@@ -102,8 +102,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         }.getOrNull()
                         audioTrack?.play()
                         Handler(Looper.getMainLooper()).post {
-                            if (sessionId.get() == session) status = if (audioTrack != null) "Em execução • Glide64-Accurate Vulkan • áudio ativo"
-                                else "Em execução • Glide64-Accurate Vulkan • áudio indisponível"
+                            if (sessionId.get() == session) status = if (audioTrack != null) "Em execução • Vulkan • ParaLLEl-RDP • áudio ativo"
+                                else "Em execução • Vulkan • ParaLLEl-RDP • áudio indisponível"
                         }
                         val frameRate = bridge.nativeGetFrameRate().takeIf { it in 45.0..65.0 } ?: 60.0
                         val frameDurationNs = (1_000_000_000.0 / frameRate).toLong()
@@ -255,7 +255,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             TextButton(onClick = {
                 isPaused = !isPaused
                 paused.set(isPaused)
-                status = if (isPaused) "Pausado • Glide64-Accurate Vulkan" else "Em execução • Glide64-Accurate Vulkan"
+                status = if (isPaused) "Pausado • Vulkan • ParaLLEl-RDP" else "Em execução • Vulkan • ParaLLEl-RDP"
             }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                 Text(if (isPaused) "RETOMAR" else "PAUSAR", color = Color(0xFF8FB2FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
