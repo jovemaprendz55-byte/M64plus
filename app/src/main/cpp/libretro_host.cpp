@@ -9,6 +9,7 @@
 #include <cstring>
 #include <deque>
 #include <algorithm>
+#include <array>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -65,7 +66,9 @@ std::atomic<int16_t> g_analog_y{0};
 std::atomic<unsigned> g_analog_poll_count{0};
 std::atomic<unsigned> g_analog_set_count{0};
 std::mutex g_audio_mutex;
-std::deque<int16_t> g_audio_queue;
+std::array<int16_t, MAX_AUDIO_SAMPLES> g_audio_queue{};
+size_t g_audio_head = 0;
+size_t g_audio_size = 0;
 std::atomic<int> g_audio_sample_rate{44100};
 // Limita a fila a aproximadamente 0,5 s de áudio estéreo em 48 kHz.
 constexpr size_t MAX_AUDIO_SAMPLES = 48000;
@@ -92,32 +95,38 @@ void log_message(enum retro_log_level level, const char* format, ...) {
                         "M64plusCore", "%s", buffer);
 }
 
+void audio_drop_oldest_pair() {
+    if (g_audio_size >= 2) {
+        g_audio_head = (g_audio_head + 2) % MAX_AUDIO_SAMPLES;
+        g_audio_size -= 2;
+    } else {
+        g_audio_head = 0;
+        g_audio_size = 0;
+    }
+}
+
+void audio_push_sample(int16_t sample) {
+    const size_t tail = (g_audio_head + g_audio_size) % MAX_AUDIO_SAMPLES;
+    g_audio_queue[tail] = sample;
+    ++g_audio_size;
+}
+
 void audio_sample(int16_t left, int16_t right) {
     std::lock_guard<std::mutex> lock(g_audio_mutex);
-    while (g_audio_queue.size() + 2 > MAX_AUDIO_SAMPLES) {
-        g_audio_queue.pop_front();
-        if (!g_audio_queue.empty()) g_audio_queue.pop_front();
-    }
-    g_audio_queue.push_back(left);
-    g_audio_queue.push_back(right);
+    if (g_audio_size + 2 > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
+    audio_push_sample(left);
+    audio_push_sample(right);
 }
+
 size_t audio_sample_batch(const int16_t* data, size_t frames) {
     if (!data) return 0;
     std::lock_guard<std::mutex> lock(g_audio_mutex);
     const size_t count = frames * 2;
-    // Keep stereo channel alignment when the bounded queue overflows.
-    // If one callback is larger than the queue, retain only its newest samples.
+    // Keep stereo channel alignment and retain only the newest samples on overflow.
     const size_t first = count > MAX_AUDIO_SAMPLES ? count - MAX_AUDIO_SAMPLES : 0;
     const size_t incoming = count - first;
-    while (g_audio_queue.size() + incoming > MAX_AUDIO_SAMPLES) {
-        if (g_audio_queue.size() >= 2) {
-            g_audio_queue.pop_front();
-            g_audio_queue.pop_front();
-        } else {
-            g_audio_queue.clear();
-        }
-    }
-    for (size_t i = first; i < count; ++i) g_audio_queue.push_back(data[i]);
+    while (g_audio_size + incoming > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
+    for (size_t i = first; i < count; ++i) audio_push_sample(data[i]);
     return frames;
 }
 void input_poll() {}
@@ -350,7 +359,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_analog_y.store(0, std::memory_order_relaxed);
     g_analog_poll_count.store(0, std::memory_order_relaxed);
     g_analog_set_count.store(0, std::memory_order_relaxed);
-    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_queue.clear(); }
+    { std::lock_guard<std::mutex> audio_lock(g_audio_mutex); g_audio_head = 0; g_audio_size = 0; }
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) { g_last_error = "Não foi possível criar a superfície gráfica Android."; return JNI_FALSE; }
 
@@ -510,7 +519,7 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
         size_t queuedSamples = 0;
         {
             std::lock_guard<std::mutex> audioLock(g_audio_mutex);
-            queuedSamples = g_audio_queue.size();
+            queuedSamples = g_audio_size;
         }
         LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_max_ms=%.3f present_avg_ms=%.3f present_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
              static_cast<unsigned long long>(g_perf_frames),
@@ -594,14 +603,16 @@ Java_com_m64plus_app_LibretroBridge_nativeDrainAudioBuffer(
     std::vector<int16_t> samples;
     {
         std::lock_guard<std::mutex> lock(g_audio_mutex);
-        const size_t requested = std::min(static_cast<size_t>(maxSamples), g_audio_queue.size());
+        const size_t requested = std::min(static_cast<size_t>(maxSamples), g_audio_size);
         // Drain complete stereo frames only; never split a left/right pair.
         const size_t count = requested & ~static_cast<size_t>(1);
-        samples.reserve(count);
+        samples.resize(count);
         for (size_t i = 0; i < count; ++i) {
-            samples.push_back(g_audio_queue.front());
-            g_audio_queue.pop_front();
+            samples[i] = g_audio_queue[g_audio_head];
+            g_audio_head = (g_audio_head + 1) % MAX_AUDIO_SAMPLES;
         }
+        g_audio_size -= count;
+        if (g_audio_size == 0) g_audio_head = 0;
     }
     jshortArray result = env->NewShortArray(static_cast<jsize>(samples.size()));
     if (result && !samples.empty())
