@@ -92,16 +92,19 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                 }
                             }
                             val glide = Glide64NativeProbe()
+                            // O plugin Android lê o estado "plugged" durante ROM_OPEN.
+                            // Inicialize a ponte antes de abrir a ROM para que a entrada 1
+                            // já esteja conectada quando o core chamar InitiateControllers.
+                            Glide64InputAdapter().also { adapter ->
+                                adapter.initialize()
+                                glideInputRef.set(adapter)
+                            }
+                            glideBackend.set(true)
                             val result = glide.nativeGlide64Start(
                                 holder.surface, romFile!!.absolutePath,
                                 glideConfig.absolutePath, glideData.absolutePath
                             )
                             if (!result.startsWith("OK")) error(result.ifBlank { "Falha ao iniciar Glide64-Accurate." })
-                            glideBackend.set(true)
-                            Glide64InputAdapter().also { adapter ->
-                                glideInputRef.set(adapter)
-                                adapter.initialize()
-                            }
                             Handler(Looper.getMainLooper()).post {
                                 if (sessionId.get() == session) status = "Em execução • Glide64-Accurate"
                             }
