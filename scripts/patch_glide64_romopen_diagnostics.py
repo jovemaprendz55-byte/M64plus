@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add narrow RomOpen diagnostics and guard optional Glide extension strings."""
+"""Add direct Android Logcat diagnostics and defensive checks to Glide64 RomOpen."""
 from pathlib import Path
 import sys
 
@@ -7,15 +7,21 @@ root = Path(sys.argv[1])
 source = root / "mupen64plus-video-glide64mk2/upstream/src/Glide64/Main.cpp"
 text = source.read_text()
 
+# WriteLog depends on the core's optional debug callback, which is not guaranteed
+# to be installed for this separately loaded video plugin. Android Logcat is direct.
+if "#include <android/log.h>" not in text:
+    text = '#include <android/log.h>\n' + text
+
 replacements = [
-    ("  rdp_reset ();\n", "  rdp_reset ();\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: rdp_reset complete\\n\");\n"),
-    ("  switch (gfx.HEADER[BYTEADDR(0x3E)])\n", "  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: header=%p\\n\", gfx.HEADER);\n  if (gfx.HEADER == NULL) { WriteLog (M64MSG_WARNING, \"Glide64 RomOpen ERROR: ROM header pointer is null\\n\"); return false; }\n  switch (gfx.HEADER[BYTEADDR(0x3E)])\n"),
-    ("  ReadSpecialSettings (name);\n\n  // get the name of the ROM", "  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: reading default settings\\n\");\n  ReadSpecialSettings (name);\n\n  // get the name of the ROM"),
-    ("  name[20] = 0;\n\n  // remove all trailing spaces", "  name[20] = 0;\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: ROM title copied\\n\");\n\n  // remove all trailing spaces"),
-    ("  strncpy(rdp.RomName, name, sizeof(rdp.RomName));\n  ReadSpecialSettings (name);\n  ClearCache ();\n\n  CheckDRAMSize();", "  strncpy(rdp.RomName, name, sizeof(rdp.RomName));\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: ROM title='%s'\\n\", name);\n  ReadSpecialSettings (name);\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: special settings loaded\\n\");\n  ClearCache ();\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: cache cleared\\n\");\n\n  CheckDRAMSize();\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: DRAM checked\\n\");"),
-    ("    grGlideInit ();\n    grSstSelect (0);", "    WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: before grGlideInit\\n\");\n    grGlideInit ();\n    WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: after grGlideInit\\n\");\n    grSstSelect (0);\n    WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: after grSstSelect\\n\");"),
-    ("  const char *extensions = grGetString (GR_EXTENSION);", "  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: before grGetString\\n\");\n  const char *extensions = grGetString (GR_EXTENSION);\n  WriteLog (M64MSG_WARNING, \"Glide64 RomOpen stage: extensions=%p\\n\", extensions);\n  if (extensions == NULL) { WriteLog (M64MSG_WARNING, \"Glide64 RomOpen warning: extension string is null; using empty string\\n\"); extensions = \"\"; }"),
-    ("    grSetRomName (name);", "    if (grSetRomName != NULL) grSetRomName (name);\n    else WriteLog (M64MSG_WARNING, \"Glide64 RomOpen warning: grSetRomName address is null\\n\");"),
+    ("  rdp_reset ();\n", "  rdp_reset ();\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: rdp_reset complete\");\n"),
+    ("  switch (gfx.HEADER[BYTEADDR(0x3E)])\n", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: header=%p\", gfx.HEADER);\n  if (gfx.HEADER == NULL) { __android_log_print(ANDROID_LOG_ERROR, \"Glide64-RomOpen\", \"ROM header pointer is null\"); return false; }\n  switch (gfx.HEADER[BYTEADDR(0x3E)])\n"),
+    ("  ReadSpecialSettings (name);\n\n  // get the name of the ROM", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: reading default settings\");\n  ReadSpecialSettings (name);\n\n  // get the name of the ROM"),
+    ("  name[20] = 0;\n\n  // remove all trailing spaces", "  name[20] = 0;\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: ROM title copied\");\n\n  // remove all trailing spaces"),
+    ("  while (name[strlen(name)-1] == ' ')\n    name[strlen(name)-1] = 0;", "  while (name[0] != 0 && name[strlen(name)-1] == ' ')\n    name[strlen(name)-1] = 0;\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: ROM title='%s'\", name);"),
+    ("  strncpy(rdp.RomName, name, sizeof(rdp.RomName));\n  ReadSpecialSettings (name);\n  ClearCache ();\n\n  CheckDRAMSize();", "  strncpy(rdp.RomName, name, sizeof(rdp.RomName));\n  ReadSpecialSettings (name);\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: special settings loaded\");\n  ClearCache ();\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: cache cleared\");\n\n  CheckDRAMSize();\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: DRAM checked\");"),
+    ("    grGlideInit ();\n    grSstSelect (0);", "    __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: before grGlideInit\");\n    grGlideInit ();\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: after grGlideInit\");\n    grSstSelect (0);\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: after grSstSelect\");"),
+    ("  const char *extensions = grGetString (GR_EXTENSION);", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: before grGetString\");\n  const char *extensions = grGetString (GR_EXTENSION);\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: extensions=%p\", extensions);\n  if (extensions == NULL) { __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"extension string is null; using empty string\"); extensions = \"\"; }"),
+    ("    grSetRomName (name);", "    if (grSetRomName != NULL) grSetRomName (name);\n    else __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"grSetRomName address is null\");"),
 ]
 for old, new in replacements:
     if old not in text:
@@ -23,4 +29,4 @@ for old, new in replacements:
     text = text.replace(old, new, 1)
 
 source.write_text(text)
-print("Patched Glide64 RomOpen diagnostics:", source)
+print("Patched Glide64 RomOpen Logcat diagnostics:", source)
