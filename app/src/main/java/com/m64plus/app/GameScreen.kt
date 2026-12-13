@@ -90,6 +90,15 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             }.getOrElse { "Falha no teste Glide64: ${it.message ?: it.javaClass.simpleName}" }
                             preferences.edit().putString("glide64_last_rom_test", glideReport).apply()
                             Log.i("M64plusGlide64", glideReport)
+                            // O modo de diagnóstico termina aqui: não iniciar o backend Vulkan
+                            // depois do teste, pois isso confundiria o resultado com uma sessão Glide64.
+                            Handler(Looper.getMainLooper()).post {
+                                if (sessionId.get() == session) {
+                                    status = "Teste Glide64 concluído. Consulte o resultado em Configurações."
+                                    onExit()
+                                }
+                            }
+                            return@Thread
                         }
 
                         val corePath = File(context.applicationInfo.nativeLibraryDir,
