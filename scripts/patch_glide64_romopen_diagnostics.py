@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
-source = root / "mupen64plus-video-glide64mk2/src/Glide64/Main.cpp"
+source = root / "mupen64plus-video-glide64mk2/upstream/src/Glide64/Main.cpp"
 text = source.read_text()
 
 replacements = [
