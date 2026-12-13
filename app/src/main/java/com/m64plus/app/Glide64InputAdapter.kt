@@ -10,15 +10,15 @@ import paulscode.android.mupen64plusae.jni.NativeInput
  */
 internal class Glide64InputAdapter {
     private val buttons = BooleanArray(16)
-    private var axisX = 0.0
-    private var axisY = 0.0
+    private var axisX = 0
+    private var axisY = 0
     private var initialized = false
 
     @Synchronized
     fun initialize() {
         if (initialized) return
-        NativeInput.init()
-        NativeInput.setConfig(0, true, 1) // controller 1, pak none
+        // init() and setConfig() are deliberately performed before ROM_OPEN by GameScreen.
+        // Calling init here would clear the native controller-info pointer after ROM_OPEN.
         sendState()
         initialized = true
     }
@@ -32,21 +32,21 @@ internal class Glide64InputAdapter {
 
     @Synchronized
     fun setAnalog(normalizedX: Float, normalizedY: Float) {
-        axisX = normalizedX.coerceIn(-1f, 1f) * 80.0
-        axisY = normalizedY.coerceIn(-1f, 1f) * 80.0
+        axisX = (normalizedX.coerceIn(-1f, 1f) * 80f).toInt()
+        axisY = (normalizedY.coerceIn(-1f, 1f) * 80f).toInt()
         if (initialized) sendState()
     }
 
     @Synchronized
     fun releaseAll() {
         buttons.fill(false)
-        axisX = 0.0
-        axisY = 0.0
+        axisX = 0
+        axisY = 0
         if (initialized) sendState()
     }
 
     @Synchronized
     private fun sendState() {
-        NativeInput.setState(0, buttons.copyOf(), axisX, axisY, false)
+        NativeInput.setState(0, buttons.copyOf(), axisX, axisY)
     }
 }
