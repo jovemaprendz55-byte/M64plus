@@ -145,8 +145,13 @@ jobs:
 
           # Build the upstream Android audio plugin and its Oboe backend.
           gradle -p "$AE_DIR" :mupen64plus-audio-android:assembleRelease
-          AUDIO_SO="$(find "$AE_DIR/mupen64plus-audio-android/build" -type f -name 'libmupen64plus-audio-android.so' | head -n 1)"
+          # Gradle may produce both armeabi-v7a and arm64-v8a outputs.
+          # Never take the first match: require the actual ARM64 variant.
+          AUDIO_SO="$(find "$AE_DIR/mupen64plus-audio-android/build" -type f -name 'libmupen64plus-audio-android.so' | grep '/arm64-v8a/' | head -n 1)"
           test -n "$AUDIO_SO"
+          LLVM_READELF="$ANDROID_HOME/ndk/30.0.14904198/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          "$LLVM_READELF" -h "$AUDIO_SO" | grep -q 'ELF64'
+          "$LLVM_READELF" -h "$AUDIO_SO" | grep -q 'AArch64'
           mkdir -p "$OUT/libs/mupen64plus-audio-android/arm64-v8a"
           cp "$AUDIO_SO" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
           cp "$AE_DIR/ndkLibs/libs/release/arm64-v8a/libsoundtouch.so" "$OUT/libs/mupen64plus-audio-android/arm64-v8a/"
