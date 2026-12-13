@@ -113,23 +113,5 @@ for old, new in wreplacements:
     if old not in wtext:
         raise SystemExit("Expected Glide64 wrapper fragment not found: " + old[:100].replace("\n", "\\\n"))
     wtext = wtext.replace(old, new, 1)
-# Trace every extension query: this is the next uninstrumented operation
-# after GLES texture-unit and auxiliary-buffer setup in grSstWinOpen.
-old_probe = "  extensions = glGetString(GL_EXTENSIONS);\\n\\n  start = extensions;"
-new_probe = (
-    '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "isExtensionSupported(%s): before glGetString", extension);\\n'
-    '  extensions = glGetString(GL_EXTENSIONS);\\n'
-    '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "isExtensionSupported(%s): extensions=%p", extension, extensions);\\n'
-    '  if (!extensions) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Window", "GL_EXTENSIONS is null"); return 0; }\\n\\n'
-    '  start = extensions;'
-)
-if old_probe not in wtext:
-    raise SystemExit("Expected extension probe fragment not found")
-wtext = wtext.replace(old_probe, new_probe, 1)
-old_entry = "int isExtensionSupported(const char *extension)\\n{"
-new_entry = 'int isExtensionSupported(const char *extension)\\n{\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "enter isExtensionSupported(%s)", extension);'
-if old_entry not in wtext:
-    raise SystemExit("Expected isExtensionSupported entry not found")
-wtext = wtext.replace(old_entry, new_entry, 1)
 wrapper.write_text(wtext)
 print("Patched Glide64 Android window-open diagnostics:", wrapper)
