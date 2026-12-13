@@ -20,4 +20,10 @@ internal class Glide64NativeProbe {
 
     /** Tests ROM-open, EGL surface and plugin attachment without running frames. */
     external fun checkRomAttach(surface: Surface, romPath: String, configDirectory: String, dataDirectory: String): String
+
+    /** Starts a persistent Glide64 session; returns immediately after the execute worker starts. */
+    external fun nativeGlide64Start(surface: Surface, romPath: String, configDirectory: String, dataDirectory: String): String
+    external fun nativeGlide64Stop()
+    external fun nativeGlide64SetPaused(paused: Boolean)
+    external fun nativeGlide64GetFrames(): Int
 }
