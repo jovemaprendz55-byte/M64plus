@@ -560,16 +560,18 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64Start(
         release(); return env->NewStringUTF("Glide64: APIs do Core ou EGL incompletas.");
     }
 
-    overrideVideo();
-    setWindow(env, surface);
+    // A API oficial exige CoreStartup antes de registrar as funções VidExt.
+    // Registrar a ponte antes do CoreStartup falha silenciosamente: o core
+    // continua usando o backend SDL e a Surface Android fica preta.
     int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, nullptr);
     if (result != 0) {
-        s->unsetWindow(); if (s->destroySurface) s->destroySurface();
         dlclose(s->bridge); dlclose(s->core);
         release();
         return env->NewStringUTF(("Glide64 CoreStartup falhou: " + std::to_string(result)).c_str());
     }
     s->coreStarted = true;
+    overrideVideo();
+    setWindow(env, surface);
 
     std::string error;
     for (auto& p : s->plugins) {
