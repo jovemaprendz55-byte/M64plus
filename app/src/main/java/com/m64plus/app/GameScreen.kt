@@ -49,6 +49,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val workerRunning = remember { AtomicBoolean(false) }
     val sessionId = remember { AtomicLong(0L) }
     val paused = remember { AtomicBoolean(false) }
+    val glideBackend = remember { AtomicBoolean(false) }
+    val glideInputRef = remember { java.util.concurrent.atomic.AtomicReference<Glide64InputAdapter?>(null) }
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
 
@@ -76,35 +78,53 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             ?: error("Não foi possível ler o arquivo selecionado.")
                         input.use { source -> romFile!!.outputStream().use { target -> source.copyTo(target) } }
 
-                        // O teste Glide64 usa a ROM selecionada e a Surface real antes de iniciar Vulkan.
+                        // O modo de teste agora mantém uma sessão Glide64 contínua na Surface do jogo.
                         val preferences = context.getSharedPreferences("m64plus", 0)
-                        if (preferences.getBoolean("glide64_test_pending", false)) {
+                        val useGlide64 = preferences.getBoolean("glide64_test_pending", false)
+                        if (useGlide64) {
                             preferences.edit().putBoolean("glide64_test_pending", false).apply()
                             val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
-                            // O plugin Glide64mk2 procura este arquivo na pasta de dados compartilhados
-                            // informada ao CoreStartup. Sem ele, PluginStartup retorna M64ERR_FILES (8).
                             val glideIni = File(glideData, "Glide64mk2.ini")
                             if (!glideIni.isFile || glideIni.length() == 0L) {
                                 context.assets.open("Glide64mk2.ini").use { input ->
                                     glideIni.outputStream().use { output -> input.copyTo(output) }
                                 }
                             }
-                            val glideReport = runCatching {
-                                Glide64NativeProbe().checkRomAttach(
-                                    holder.surface, romFile!!.absolutePath,
-                                    glideConfig.absolutePath, glideData.absolutePath
-                                )
-                            }.getOrElse { "Falha no teste Glide64: ${it.message ?: it.javaClass.simpleName}" }
-                            preferences.edit().putString("glide64_last_rom_test", glideReport).apply()
-                            Log.i("M64plusGlide64", glideReport)
-                            // O modo de diagnóstico termina aqui: não iniciar o backend Vulkan
-                            // depois do teste, pois isso confundiria o resultado com uma sessão Glide64.
+                            val glide = Glide64NativeProbe()
+                            val result = glide.nativeGlide64Start(
+                                holder.surface, romFile!!.absolutePath,
+                                glideConfig.absolutePath, glideData.absolutePath
+                            )
+                            if (!result.startsWith("OK")) error(result.ifBlank { "Falha ao iniciar Glide64-Accurate." })
+                            Glide64InputAdapter().also { adapter ->
+                                glideInputRef.set(adapter)
+                                adapter.initialize()
+                            }
+                            glideBackend.set(true)
                             Handler(Looper.getMainLooper()).post {
-                                if (sessionId.get() == session) {
-                                    status = "Teste Glide64 concluído. Consulte o resultado em Configurações."
-                                    onExit()
+                                if (sessionId.get() == session) status = "Em execução • Glide64-Accurate"
+                            }
+                            var lastPaused = false
+                            var lastStatus = 0L
+                            while (active.get() && sessionId.get() == session) {
+                                val shouldPause = paused.get()
+                                if (shouldPause != lastPaused) {
+                                    glide.nativeGlide64SetPaused(shouldPause)
+                                    lastPaused = shouldPause
                                 }
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastStatus >= 1000L) {
+                                    val frames = glide.nativeGlide64GetFrames()
+                                    Handler(Looper.getMainLooper()).post {
+                                        if (sessionId.get() == session && glideBackend.get()) {
+                                            status = if (paused.get()) "Pausado • Glide64-Accurate • $frames quadros"
+                                                else "Em execução • Glide64-Accurate • $frames quadros"
+                                        }
+                                    }
+                                    lastStatus = now
+                                }
+                                Thread.sleep(50)
                             }
                             return@Thread
                         }
@@ -248,7 +268,13 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                         runCatching { audioTrack?.stop() }
                         runCatching { audioTrack?.release() }
                         // nativeStart pode falhar após reservar Surface/Vulkan; stop também limpa inicializações parciais.
-                        runCatching { bridge.nativeStop() }
+                        if (glideBackend.get()) {
+                            runCatching { glideInputRef.getAndSet(null)?.releaseAll() }
+                            runCatching { Glide64NativeProbe().nativeGlide64Stop() }
+                            glideBackend.set(false)
+                        } else {
+                            runCatching { bridge.nativeStop() }
+                        }
                         romFile?.delete()
                         active.set(false)
                         workerRunning.set(false)
@@ -285,7 +311,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             TextButton(onClick = {
                 isPaused = !isPaused
                 paused.set(isPaused)
-                status = if (isPaused) "Pausado • Vulkan • ParaLLEl-RDP" else "Em execução • Vulkan • ParaLLEl-RDP"
+                status = if (isPaused) "Pausado" else "Em execução"
             }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
                 Text(if (isPaused) "RETOMAR" else "PAUSAR", color = Color(0xFF8FB2FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
             }
@@ -297,26 +323,28 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            VirtualStick(bridge)
+            VirtualStick(bridge) { x, y ->
+                if (glideBackend.get()) glideInputRef.get()?.setAnalog(x, y)
+            }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PadButton("C↑", 9, bridge, 28)
+                    PadButton("C↑", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        PadButton("C←", 10, bridge, 28)
+                        PadButton("C←", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) }
                         Spacer(Modifier.size(28.dp))
-                        PadButton("C→", 11, bridge, 28)
+                        PadButton("C→", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) }
                     }
-                    PadButton("C↓", 8, bridge, 28)
+                    PadButton("C↓", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("B", 1, bridge, 42)
-                    PadButton("A", 0, bridge, 48)
+                    PadButton("B", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) }
+                    PadButton("A", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("L", 2, bridge, 34)
-                    PadButton("Z", 12, bridge, 38)
-                    PadButton("R", 13, bridge, 34)
-                    PadButton("START", 3, bridge, 48)
+                    PadButton("L", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) }
+                    PadButton("Z", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) }
+                    PadButton("R", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) }
+                    PadButton("START", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) }
                 }
             }
         }
@@ -324,14 +352,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 }
 
 @Composable
-private fun PadButton(label: String, buttonId: Int, bridge: LibretroBridge, diameter: Int = 42) {
+private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42, onGlideButton: (Boolean) -> Unit) {
     Box(
         Modifier.size(diameter.dp).clip(CircleShape)
             .background(Color(0xFF263653))
             .pointerInput(buttonId) {
                 detectTapGestures(onPress = {
-                    bridge.nativeSetButton(buttonId, true)
-                    try { tryAwaitRelease() } finally { bridge.nativeSetButton(buttonId, false) }
+                    onGlideButton(true)
+                    try { tryAwaitRelease() } finally { onGlideButton(false) }
                 })
             },
         contentAlignment = Alignment.Center
@@ -342,7 +370,7 @@ private fun PadButton(label: String, buttonId: Int, bridge: LibretroBridge, diam
 
 
 @Composable
-private fun VirtualStick(bridge: LibretroBridge) {
+private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -> Unit) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
     val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 116.dp.toPx() }
@@ -365,6 +393,7 @@ private fun VirtualStick(bridge: LibretroBridge) {
                         stickY = y
                         bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
                         bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
+                        onGlideAnalog(x, y)
                     }
                     MotionEvent.ACTION_UP,
                     MotionEvent.ACTION_CANCEL,
@@ -373,6 +402,7 @@ private fun VirtualStick(bridge: LibretroBridge) {
                         stickY = 0f
                         bridge.nativeSetAnalog(0, 0)
                         bridge.nativeSetAnalog(1, 0)
+                        onGlideAnalog(0f, 0f)
                     }
                 }
                 true
