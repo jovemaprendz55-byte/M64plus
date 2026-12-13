@@ -200,6 +200,14 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRuntime(JNIEnv* env, jobject,
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <atomic>
+#include <chrono>
+#include <thread>
+
+namespace {
+std::atomic<int> g_glide64RenderedFrames{0};
+void glide64FrameCallback() { g_glide64RenderedFrames.fetch_add(1, std::memory_order_relaxed); }
+}
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
@@ -330,6 +338,36 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
         }
     }
 
+    int executeResult = -1;
+    int stopResult = -1;
+    int renderedFrames = 0;
+    bool stopRequested = false;
+    bool allAttached = romOpened;
+    for (const auto& plugin : plugins) allAttached = allAttached && plugin.attached;
+    if (allAttached) {
+        g_glide64RenderedFrames.store(0, std::memory_order_relaxed);
+        const int callbackResult = coreCommand(15, 0, reinterpret_cast<void*>(glide64FrameCallback)); // M64CMD_SET_FRAME_CALLBACK
+        report += "\nCallback de quadro: " + std::string(callbackResult == 0 ? "OK" : "ERRO " + std::to_string(callbackResult));
+        std::atomic<bool> executeReturned{false};
+        std::thread executeThread([&]() {
+            executeResult = coreCommand(5, 0, nullptr); // M64CMD_EXECUTE bloqueia até STOP
+            executeReturned.store(true, std::memory_order_release);
+        });
+        // Deixa o núcleo executar por cinco segundos para validar inicialização e renderização.
+        std::this_thread::sleep_for(std::chrono::seconds(5));
+        if (!executeReturned.load(std::memory_order_acquire)) {
+            stopResult = coreCommand(6, 0, nullptr); // M64CMD_STOP assíncrono
+            stopRequested = true;
+        }
+        executeThread.join();
+        renderedFrames = g_glide64RenderedFrames.load(std::memory_order_relaxed);
+        coreCommand(15, 0, nullptr); // remove o callback
+        report += "\nM64CMD_EXECUTE: " + std::string(executeResult == 0 ? "retornou OK" : "retornou ERRO " + std::to_string(executeResult));
+        report += "\nM64CMD_STOP: " + std::string(stopRequested ? (stopResult == 0 ? "OK" : "ERRO " + std::to_string(stopResult)) : "não necessário");
+        report += "\nQuadros processados: " + std::to_string(renderedFrames);
+        report += "\nJanela de execução: 5 segundos";
+    }
+
     for (auto it = std::rbegin(plugins); it != std::rend(plugins); ++it) {
         if (it->attached) coreDetach(it->type);
     }
@@ -349,6 +387,6 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
     if (destroySurface) destroySurface();
     dlclose(bridge);
     dlclose(core);
-    report += "\n\nTeste de ROM + EGL + conexão de plugins concluído. A emulação do jogo ainda não foi executada.";
+    report += "\n\nTeste de execução Glide64 concluído. O contador de quadros é informado acima.";
     return finish(report);
 }
