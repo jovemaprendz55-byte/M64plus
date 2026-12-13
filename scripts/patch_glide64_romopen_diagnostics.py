@@ -103,7 +103,11 @@ wreplacements = [
     ("  glGetIntegerv(GL_MAX_TEXTURE_UNITS_ARB, &nbTextureUnits);",
      '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before glGetIntegerv MAX_TEXTURE_UNITS");\n'
      '  glGetIntegerv(GL_MAX_TEXTURE_UNITS_ARB, &nbTextureUnits);\n'
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after glGetIntegerv MAX_TEXTURE_UNITS=%d", nbTextureUnits);'),
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "legacy MAX_TEXTURE_UNITS=%d", nbTextureUnits);\n'
+     '  if (nbTextureUnits <= 0) { GLint fragmentUnits = 0; GLint combinedUnits = 0; glGetIntegerv(0x8872, &fragmentUnits); glGetIntegerv(0x8B4D, &combinedUnits); nbTextureUnits = fragmentUnits > 0 ? fragmentUnits : combinedUnits; __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "GLES texture units fragment=%d combined=%d selected=%d", fragmentUnits, combinedUnits, nbTextureUnits); }'),
+    ("  glGetIntegerv(GL_AUX_BUFFERS, &nbAuxBuffers);",
+     '  nbAuxBuffers = 0;\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "GLES has no auxiliary buffers; using 0");'),
 ]
 for old, new in wreplacements:
     if old not in wtext:
