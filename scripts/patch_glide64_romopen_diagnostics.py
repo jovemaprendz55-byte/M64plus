@@ -11,6 +11,7 @@ if "#include <android/log.h>" not in text:
     text = '#include <android/log.h>\n' + text
 
 replacements = [
+    ("  debugging = FALSE;\n", "  debugging = FALSE;\n  if (evoodoo) {\n    fb_hwfbe_enabled = 0;\n    settings.frame_buffer &= ~fb_hwfbe;\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"Android EVOODOO: disabling hardware framebuffer extension path\");\n  }\n"),
     ("  rdp_reset ();\n", "  rdp_reset ();\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: rdp_reset complete\");\n"),
     ("  switch (gfx.HEADER[BYTEADDR(0x3E)])\n", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: header=%p\", gfx.HEADER);\n  if (gfx.HEADER == NULL) { __android_log_print(ANDROID_LOG_ERROR, \"Glide64-RomOpen\", \"ROM header pointer is null\"); return false; }\n  switch (gfx.HEADER[BYTEADDR(0x3E)])\n"),
     ("  ReadSpecialSettings (name);\n\n  // get the name of the ROM", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: reading default settings\");\n  ReadSpecialSettings (name);\n\n  // get the name of the ROM"),
