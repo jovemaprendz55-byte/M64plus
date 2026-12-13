@@ -2,7 +2,7 @@ package paulscode.android.mupen64plusae.jni;
 
 /**
  * JNI compatibility bridge expected by the Mupen64Plus Android input plugin.
- * Keep the package, class name and native method signatures aligned with plugin.cpp.
+ * Signatures must match app/src/main/jni/mupen64plus-input-android/plugin.c.
  */
 public final class NativeInput {
     static {
@@ -13,12 +13,12 @@ public final class NativeInput {
 
     public static native void init();
 
+    // The native plugin expects signed integer axes in the range [-80, 80].
     public static native void setState(
             int controllerNum,
             boolean[] buttons,
-            double axisX,
-            double axisY,
-            boolean isDigital
+            int axisX,
+            int axisY
     );
 
     public static native void setConfig(int controllerNum, boolean plugged, int pakType);
