@@ -117,6 +117,7 @@ jobs:
           git clone --filter=blob:none https://github.com/fzurita/mupen64plus-ae.git "$RUNNER_TEMP/mupen64plus-ae"
           git -C "$RUNNER_TEMP/mupen64plus-ae" checkout f3c381bcc58e4adce897aba323193d3f407e30e3
           touch "$RUNNER_TEMP/mupen64plus-ae/local.properties"
+          python3 scripts/patch_ae_bridge_egl_diagnostics.py "$RUNNER_TEMP/mupen64plus-ae"
 
       - name: Build ARM64 Mupen64Plus core, Glide64mk2 EGL and Android bridge
         run: |
