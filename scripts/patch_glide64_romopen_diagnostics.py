@@ -71,49 +71,49 @@ print("Patched Glide64 RomOpen extension diagnostics:", source)
 wrapper = root / "mupen64plus-video-glide64mk2/OGLglitchmainEGL.cpp"
 wtext = wrapper.read_text()
 if "#include <android/log.h>" not in wtext:
-    wtext = '#include <android/log.h>\\n' + wtext
+    wtext = '#include <android/log.h>\n' + wtext
 wreplacements = [
     ("  CoreVideo_Init();",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_Init ptr=%p", (void*)CoreVideo_Init);\\n'
-     '  if (!CoreVideo_Init) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Window", "CoreVideo_Init is null"); return false; }\\n'
-     '  CoreVideo_Init();\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_Init ptr=%p", (void*)CoreVideo_Init);\n'
+     '  if (!CoreVideo_Init) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Window", "CoreVideo_Init is null"); return false; }\n'
+     '  CoreVideo_Init();\n'
      '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after CoreVideo_Init");'),
     ("  CoreVideo_GL_SetAttribute(M64P_GL_CONTEXT_PROFILE_MASK, M64P_GL_CONTEXT_PROFILE_CORE);",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "GL_SetAttribute ptr=%p SetVideoMode=%p SetCaption=%p", (void*)CoreVideo_GL_SetAttribute, (void*)CoreVideo_SetVideoMode, (void*)CoreVideo_SetCaption);\\n'
-     '  if (!CoreVideo_GL_SetAttribute || !CoreVideo_SetVideoMode) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Window", "required video callback is null"); return false; }\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "GL_SetAttribute ptr=%p SetVideoMode=%p SetCaption=%p", (void*)CoreVideo_GL_SetAttribute, (void*)CoreVideo_SetVideoMode, (void*)CoreVideo_SetCaption);\n'
+     '  if (!CoreVideo_GL_SetAttribute || !CoreVideo_SetVideoMode) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Window", "required video callback is null"); return false; }\n'
      '  CoreVideo_GL_SetAttribute(M64P_GL_CONTEXT_PROFILE_MASK, M64P_GL_CONTEXT_PROFILE_CORE);'),
     ("  if(CoreVideo_SetVideoMode(width, height, 0, fullscreen ? M64VIDEO_FULLSCREEN : M64VIDEO_WINDOWED, (m64p_video_flags) 0) != M64ERR_SUCCESS)",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_SetVideoMode %dx%d", width, height);\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_SetVideoMode %dx%d", width, height);\n'
      '  if(CoreVideo_SetVideoMode(width, height, 0, fullscreen ? M64VIDEO_FULLSCREEN : M64VIDEO_WINDOWED, (m64p_video_flags) 0) != M64ERR_SUCCESS)'),
     ("  char caption[500];",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after CoreVideo_SetVideoMode");\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after CoreVideo_SetVideoMode");\n'
      '  char caption[500];'),
     ("  CoreVideo_SetCaption(caption);",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_SetCaption ptr=%p", (void*)CoreVideo_SetCaption);\\n'
-     '  if (CoreVideo_SetCaption) CoreVideo_SetCaption(caption);\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before CoreVideo_SetCaption ptr=%p", (void*)CoreVideo_SetCaption);\n'
+     '  if (CoreVideo_SetCaption) CoreVideo_SetCaption(caption);\n'
      '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after CoreVideo_SetCaption");'),
-    ("\\tEGLLoader::loadEGLFunctions();",
-     '\\t__android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before second EGLLoader load");\\n'
-     '\\tEGLLoader::loadEGLFunctions();\\n'
-     '\\t__android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after second EGLLoader load");'),
+    ("\tEGLLoader::loadEGLFunctions();",
+     '\t__android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before second EGLLoader load");\n'
+     '\tEGLLoader::loadEGLFunctions();\n'
+     '\t__android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after second EGLLoader load");'),
     ("  glViewport(0, viewport_offset, width, height);",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before glViewport");\\n'
-     '  glViewport(0, viewport_offset, width, height);\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before glViewport");\n'
+     '  glViewport(0, viewport_offset, width, height);\n'
      '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after glViewport");'),
     ("  glGetIntegerv(GL_MAX_TEXTURE_UNITS_ARB, &nbTextureUnits);",
-     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before glGetIntegerv MAX_TEXTURE_UNITS");\\n'
-     '  glGetIntegerv(GL_MAX_TEXTURE_UNITS_ARB, &nbTextureUnits);\\n'
+     '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "before glGetIntegerv MAX_TEXTURE_UNITS");\n'
+     '  glGetIntegerv(GL_MAX_TEXTURE_UNITS_ARB, &nbTextureUnits);\n'
      '  __android_log_print(ANDROID_LOG_WARN, "Glide64-Window", "after glGetIntegerv MAX_TEXTURE_UNITS=%d", nbTextureUnits);'),
 ]
 for old, new in wreplacements:
     if old not in wtext:
-        raise SystemExit("Expected Glide64 wrapper fragment not found: " + old[:100].replace("\\n", "\\\\n"))
+        raise SystemExit("Expected Glide64 wrapper fragment not found: " + old[:100].replace("\n", "\\\n"))
     wtext = wtext.replace(old, new, 1)
 # Make extension probing safe on GLES implementations that return a null string.
 wtext = wtext.replace(
-    "  extensions = glGetString(GL_EXTENSIONS);\\n\\n  start = extensions;",
-    '  extensions = glGetString(GL_EXTENSIONS);\\n'
-    '  if (!extensions) return 0;\\n\\n'
+    "  extensions = glGetString(GL_EXTENSIONS);\n\n  start = extensions;",
+    '  extensions = glGetString(GL_EXTENSIONS);\n'
+    '  if (!extensions) return 0;\n\n'
     '  start = extensions;', 1)
 wrapper.write_text(wtext)
 print("Patched Glide64 Android window-open diagnostics:", wrapper)
