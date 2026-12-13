@@ -97,11 +97,11 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                                 glideConfig.absolutePath, glideData.absolutePath
                             )
                             if (!result.startsWith("OK")) error(result.ifBlank { "Falha ao iniciar Glide64-Accurate." })
+                            glideBackend.set(true)
                             Glide64InputAdapter().also { adapter ->
                                 glideInputRef.set(adapter)
                                 adapter.initialize()
                             }
-                            glideBackend.set(true)
                             Handler(Looper.getMainLooper()).post {
                                 if (sessionId.get() == session) status = "Em execução • Glide64-Accurate"
                             }
