@@ -356,7 +356,7 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
     Box(
         Modifier.size(diameter.dp).clip(CircleShape)
             .background(Color(0xFF263653))
-            .pointerInput(buttonId) {
+            .pointerInput(label) {
                 detectTapGestures(onPress = {
                     onGlideButton(true)
                     try { tryAwaitRelease() } finally { onGlideButton(false) }
