@@ -77,13 +77,13 @@ if "#include <android/log.h>" not in wtext:
     wtext = '#include <android/log.h>\n' + wtext
 
 # The extension helper lives in the Android EGL wrapper, not Main.cpp.
-signature = "int isExtensionSupported(const char *extension)\\n{"
+signature = "int isExtensionSupported(const char *extension)\n{"
 if signature not in wtext:
     raise SystemExit("Glide64 EGL extension helper not found")
 if "Glide64-Extensions" not in wtext:
     wtext = wtext.replace(
         signature,
-        signature + '\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "checking extension %s", extension ? extension : "(null)");\\n  if (extension == NULL || *extension == 0) return 0;',
+        signature + '\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "checking extension %s", extension ? extension : "(null)");\n  if (extension == NULL || *extension == 0) return 0;',
         1
     )
 old_query = "  extensions = glGetString(GL_EXTENSIONS);"
@@ -91,7 +91,7 @@ if old_query not in wtext:
     raise SystemExit("Glide64 EGL extension query not found")
 wtext = wtext.replace(
     old_query,
-    '  if (glGetString == NULL) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Extensions", "glGetString is null"); return 0; }\\n  extensions = glGetString(GL_EXTENSIONS);\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "GL_EXTENSIONS=%p", extensions);\\n  if (extensions == NULL) return 0;',
+    '  if (glGetString == NULL) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Extensions", "glGetString is null"); return 0; }\n  extensions = glGetString(GL_EXTENSIONS);\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "GL_EXTENSIONS=%p", extensions);\n  if (extensions == NULL) return 0;',
     1
 )
 wreplacements = [
