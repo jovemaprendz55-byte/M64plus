@@ -17,8 +17,10 @@ internal class Glide64InputAdapter {
     @Synchronized
     fun initialize() {
         if (initialized) return
-        // init() and setConfig() are deliberately performed before ROM_OPEN by GameScreen.
-        // Calling init here would clear the native controller-info pointer after ROM_OPEN.
+        // This runs before nativeGlide64Start/ROM_OPEN. The input plugin copies
+        // this plugged state into ControllerInfo during InitiateControllers().
+        NativeInput.init()
+        NativeInput.setConfig(0, true, 1) // controller 1, pak none
         sendState()
         initialized = true
     }
