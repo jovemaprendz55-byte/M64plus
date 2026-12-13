@@ -345,6 +345,43 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
     bool allAttached = romOpened;
     for (const auto& plugin : plugins) allAttached = allAttached && plugin.attached;
     if (allAttached) {
+        // Exercita a ponte JNI real do plugin de entrada depois que ele foi iniciado
+        // e conectado ao Core. A classe Java carrega a mesma biblioteca já aberta acima.
+        jclass inputClass = env->FindClass("paulscode/android/mupen64plusae/jni/NativeInput");
+        if (!inputClass || env->ExceptionCheck()) {
+            if (env->ExceptionCheck()) env->ExceptionClear();
+            report += "\\nJNI NativeInput: classe Java não encontrada";
+        } else {
+            jmethodID inputInit = env->GetStaticMethodID(inputClass, "init", "()V");
+            jmethodID inputConfig = env->GetStaticMethodID(inputClass, "setConfig", "(IZI)V");
+            jmethodID inputState = env->GetStaticMethodID(inputClass, "setState", "(I[ZDDZ)V");
+            if (!inputInit || !inputConfig || !inputState || env->ExceptionCheck()) {
+                if (env->ExceptionCheck()) env->ExceptionClear();
+                report += "\\nJNI NativeInput: assinatura JNI incompatível";
+            } else {
+                env->CallStaticVoidMethod(inputClass, inputInit);
+                if (env->ExceptionCheck()) {
+                    env->ExceptionClear();
+                    report += "\\nJNI NativeInput.init: ERRO";
+                } else {
+                    env->CallStaticVoidMethod(inputClass, inputConfig, 0, JNI_TRUE, 1);
+                    jbooleanArray neutralButtons = env->NewBooleanArray(16);
+                    if (neutralButtons) {
+                        env->CallStaticVoidMethod(inputClass, inputState, 0, neutralButtons,
+                                                   0.0, 0.0, JNI_FALSE);
+                        env->DeleteLocalRef(neutralButtons);
+                    }
+                    if (env->ExceptionCheck()) {
+                        env->ExceptionClear();
+                        report += "\\nJNI NativeInput configuração: ERRO";
+                    } else {
+                        report += "\\nJNI NativeInput: init/config/state OK";
+                    }
+                }
+            }
+            env->DeleteLocalRef(inputClass);
+        }
+
         g_glide64RenderedFrames.store(0, std::memory_order_relaxed);
         const int callbackResult = coreCommand(15, 0, reinterpret_cast<void*>(glide64FrameCallback)); // M64CMD_SET_FRAME_CALLBACK
         report += "\nCallback de quadro: " + std::string(callbackResult == 0 ? "OK" : "ERRO " + std::to_string(callbackResult));
