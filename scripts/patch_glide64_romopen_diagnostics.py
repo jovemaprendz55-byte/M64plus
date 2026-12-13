@@ -25,6 +25,14 @@ replacements = [
     ("    grSetRomName = (void (FX_CALL *)(char*))grGetProcAddress (strSetRomName);\n    grSetRomName (name);", "    grSetRomName = (void (FX_CALL *)(char*))grGetProcAddress (strSetRomName);\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"grSetRomName resolved to %p\", (void*)grSetRomName);\n    if (grSetRomName != NULL) grSetRomName (name);\n    else __android_log_print(ANDROID_LOG_ERROR, \"Glide64-RomOpen\", \"grGetProcAddress returned null for grSetRomName\");"),
     ("  // **\n  return true;", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-RomOpen\", \"stage: RomOpen completed\");\n  // **\n  return true;"),
 ]
+replacements.extend([
+    ("  grGlideInit ();\n\n  // Select the Glide device", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grGlideInit\");\n  grGlideInit ();\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"after grGlideInit\");\n\n  // Select the Glide device"),
+    ("  grSstSelect (settings.card_id);\n\n  // Is mirroring allowed?", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grSstSelect card=%d\", settings.card_id);\n  grSstSelect (settings.card_id);\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"after grSstSelect\");\n\n  // Is mirroring allowed?"),
+    ("  const char *extensions = grGetString (GR_EXTENSION);", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grGetString EXTENSION\");\n  const char *extensions = grGetString (GR_EXTENSION);\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"extensions=%p '%s'\", extensions, extensions ? extensions : \"(null)\");\n  if (!extensions) return FALSE;"),
+    ("  const char *hardware = grGetString(GR_HARDWARE);", "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grGetString HARDWARE\");\n  const char *hardware = grGetString(GR_HARDWARE);\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"hardware=%p '%s'\", hardware, hardware ? hardware : \"(null)\");\n  if (!hardware) return FALSE;"),
+    ("  if (!gfx_context)\n    gfx_context = grSstWinOpen ((uintptr_t)NULL,", "  if (!gfx_context) {\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grSstWinOpen res_data=0x%x\", res_data);\n    gfx_context = grSstWinOpen ((uintptr_t)NULL,"),
+    ("    1);   // 1 auxillary buffer\n\n  if (!gfx_context)", "    1);   // 1 auxillary buffer\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"after grSstWinOpen context=%p\", gfx_context);\n  }\n\n  if (!gfx_context)"),
+]);
 for old, new in replacements:
     if old not in text:
         raise SystemExit("Expected Glide64 source fragment not found: " + old[:100].replace("\n", "\\n"))
