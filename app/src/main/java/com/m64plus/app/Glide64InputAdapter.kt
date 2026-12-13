@@ -1,0 +1,52 @@
+package com.m64plus.app
+
+import paulscode.android.mupen64plusae.jni.NativeInput
+
+/**
+ * Adapts the M64plus touchscreen controls to the Mupen64Plus Android input plugin.
+ *
+ * Button order is the exact BUTTON_BITS order in the pinned input plugin:
+ * R, L, D, U, Start, Z, B, A, C-right, C-left, C-down, C-up, R-trigger, L-trigger.
+ */
+internal class Glide64InputAdapter {
+    private val buttons = BooleanArray(16)
+    private var axisX = 0.0
+    private var axisY = 0.0
+    private var initialized = false
+
+    @Synchronized
+    fun initialize() {
+        if (initialized) return
+        NativeInput.init()
+        NativeInput.setConfig(0, true, 1) // controller 1, pak none
+        sendState()
+        initialized = true
+    }
+
+    @Synchronized
+    fun setButton(pluginButtonIndex: Int, pressed: Boolean) {
+        if (pluginButtonIndex !in 0..15) return
+        buttons[pluginButtonIndex] = pressed
+        if (initialized) sendState()
+    }
+
+    @Synchronized
+    fun setAnalog(normalizedX: Float, normalizedY: Float) {
+        axisX = normalizedX.coerceIn(-1f, 1f) * 80.0
+        axisY = normalizedY.coerceIn(-1f, 1f) * 80.0
+        if (initialized) sendState()
+    }
+
+    @Synchronized
+    fun releaseAll() {
+        buttons.fill(false)
+        axisX = 0.0
+        axisY = 0.0
+        if (initialized) sendState()
+    }
+
+    @Synchronized
+    private fun sendState() {
+        NativeInput.setState(0, buttons.copyOf(), axisX, axisY, false)
+    }
+}
