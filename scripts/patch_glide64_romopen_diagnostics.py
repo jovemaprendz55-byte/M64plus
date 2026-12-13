@@ -56,6 +56,16 @@ replacements.extend([
 
 ]);
 
+
+# Guard the GLES extension query. Some Android drivers return null for the
+# legacy GL_EXTENSIONS string; never pass that pointer to strstr().
+replacements.extend([
+    ("int isExtensionSupported(const char *extension)\\n{\\n  const GLubyte *extensions = NULL;",
+     "int isExtensionSupported(const char *extension)\\n{\\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-Extensions\", \"checking extension '%s'\", extension ? extension : \"(null)\");\\n  if (extension == NULL || *extension == '\\\\0') return 0;\\n  const GLubyte *extensions = NULL;"),
+    ("  extensions = glGetString(GL_EXTENSIONS);\\n\\n  start = extensions;",
+     "  if (glGetString == NULL) { __android_log_print(ANDROID_LOG_ERROR, \"Glide64-Extensions\", \"glGetString entrypoint is null\"); return 0; }\\n  extensions = glGetString(GL_EXTENSIONS);\\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-Extensions\", \"GL_EXTENSIONS result=%p\", extensions);\\n  if (extensions == NULL) { __android_log_print(ANDROID_LOG_WARN, \"Glide64-Extensions\", \"GL_EXTENSIONS unavailable; treating extension as unsupported\"); return 0; }\\n\\n  start = extensions;"),
+]);
+
 for old, new in replacements:
     if old not in text:
         raise SystemExit("Expected Glide64 source fragment not found: " + old[:100].replace("\n", "\\n"))
