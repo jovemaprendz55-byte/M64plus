@@ -328,23 +328,23 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PadButton("C↑", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) }
+                    PadButton("C↑", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        PadButton("C←", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) }
+                        PadButton("C←", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
                         Spacer(Modifier.size(28.dp))
-                        PadButton("C→", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) }
+                        PadButton("C→", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
                     }
-                    PadButton("C↓", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) }
+                    PadButton("C↓", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("B", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) }
-                    PadButton("A", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) }
+                    PadButton("B", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+                    PadButton("A", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("L", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) }
-                    PadButton("Z", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) }
-                    PadButton("R", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) }
-                    PadButton("START", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) }
+                    PadButton("L", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(2, pressed) }
+                    PadButton("Z", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
+                    PadButton("R", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(13, pressed) }
+                    PadButton("START", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
                 }
             }
         }
