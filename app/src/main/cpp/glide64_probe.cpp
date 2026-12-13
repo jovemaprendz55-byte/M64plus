@@ -16,6 +16,7 @@ function content(value) {
 // Persistent Glide64 session. The execute command blocks, so it always runs
 // on its own worker; all teardown is serialized after that worker has stopped.
 #include <mutex>
+#include <memory>
 namespace {
 using GCoreStartup = int (*)(int, const char*, const char*, void*, void*, void*, void*);
 using GCoreShutdown = int (*)();
