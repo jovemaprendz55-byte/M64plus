@@ -51,8 +51,7 @@ replacements.extend([
      "      res_data = settings.res_data | 0x80000000;\n      __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"EVOODOO res_data=0x%x\", res_data);"),
     ("  gfx_context = 0;\n\n  // Select the window",
      "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before window selection fb_hwfbe_enabled=%d\", fb_hwfbe_enabled);\n  gfx_context = 0;\n\n  // Select the window"),
-    ("    1);   // 1 auxillary buffer\n\n  if (!gfx_context)",
-     "    1);   // 1 auxillary buffer\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"grSstWinOpen returned context=%p\", gfx_context);\n  }\n\n  if (!gfx_context)"),
+
 ]);
 
 for old, new in replacements:
