@@ -137,3 +137,86 @@ for old, new in wreplacements:
     wtext = wtext.replace(old, new, 1)
 wrapper.write_text(wtext)
 print("Patched Glide64 Android window-open diagnostics:", wrapper)
+
+
+# The APK loads the "-egl" plugin inside an OpenGL ES context.  The upstream
+# Android makefile previously built that target from the desktop OGL renderer,
+# whose fixed-function entry points do not exist in GLES 3.x.  Reuse the
+# dedicated OGLES renderer for this ABI while preserving the library name
+# expected by the app and the AE CoreVideo/EGL bridge.
+mk = root / "mupen64plus-video-glide64mk2/mupen64plus-video-glide64mk2.mk"
+mktext = mk.read_text()
+egl_marker = "LOCAL_MODULE := mupen64plus-video-glide64mk2-egl"
+egl_start = mktext.index(egl_marker)
+egl_end_marker = "include $(BUILD_SHARED_LIBRARY)"
+egl_end = mktext.index(egl_end_marker, egl_start) + len(egl_end_marker)
+egl_block = mktext[egl_start:egl_end]
+expected = [
+    "LOCAL_STATIC_LIBRARIES := $(MY_LOCAL_STATIC_LIBRARIES) EGLLoader",
+    "$(SRCDIR)/Glitch64/OGLcombiner.cpp",
+    "$(SRCDIR)/Glitch64/OGLgeometry.cpp",
+    "$(SRCDIR)/../../OGLglitchmainEGL.cpp",
+    "$(SRCDIR)/Glitch64/OGLtextures.cpp",
+    "LOCAL_CFLAGS := $(MY_LOCAL_CFLAGS) -DEGL -DSDL_VIDEO_OPENGL -D_SDL_opengl_h",
+    "LOCAL_CPPFLAGS := $(MY_LOCAL_CPPFLAGS) -include $(SRCDIR)/../../../ndkLibs/GL/GL/EGLLoader.h",
+    "LOCAL_LDLIBS :=  $(MY_LOCAL_LDLIBS) -lEGL",
+]
+for fragment in expected:
+    if fragment not in egl_block:
+        raise SystemExit("Expected EGL target fragment not found; refusing renderer switch: " + fragment)
+egl_block = egl_block.replace(
+    "LOCAL_STATIC_LIBRARIES := $(MY_LOCAL_STATIC_LIBRARIES) EGLLoader",
+    "LOCAL_STATIC_LIBRARIES := $(MY_LOCAL_STATIC_LIBRARIES)", 1)
+egl_block = egl_block.replace("$(SRCDIR)/Glitch64/OGLcombiner.cpp", "$(SRCDIR)/Glitch64/OGLEScombiner.cpp", 1)
+egl_block = egl_block.replace("$(SRCDIR)/Glitch64/OGLgeometry.cpp", "$(SRCDIR)/Glitch64/OGLESgeometry.cpp", 1)
+egl_block = egl_block.replace("$(SRCDIR)/../../OGLglitchmainEGL.cpp", "$(SRCDIR)/Glitch64/OGLESglitchmain.cpp", 1)
+egl_block = egl_block.replace("$(SRCDIR)/Glitch64/OGLtextures.cpp", "$(SRCDIR)/Glitch64/OGLEStextures.cpp", 1)
+egl_block = egl_block.replace(
+    "LOCAL_CFLAGS := $(MY_LOCAL_CFLAGS) -DEGL -DSDL_VIDEO_OPENGL -D_SDL_opengl_h",
+    "LOCAL_CFLAGS := $(MY_LOCAL_CFLAGS) -DUSE_GLES", 1)
+egl_block = egl_block.replace(
+    "LOCAL_CPPFLAGS := $(MY_LOCAL_CPPFLAGS) -include $(SRCDIR)/../../../ndkLibs/GL/GL/EGLLoader.h",
+    "LOCAL_CPPFLAGS := $(MY_LOCAL_CPPFLAGS)", 1)
+egl_block = egl_block.replace(
+    "LOCAL_LDLIBS :=  $(MY_LOCAL_LDLIBS) -lEGL",
+    "LOCAL_LDLIBS :=  $(MY_LOCAL_LDLIBS) -lGLESv2", 1)
+mktext = mktext[:egl_start] + egl_block + mktext[egl_end:]
+mk.write_text(mktext)
+print("Configured Glide64 EGL library to use the native OGLES renderer:", mk)
+
+# Keep equivalent diagnostics on the GLES renderer actually compiled above.
+ogles = root / "mupen64plus-video-glide64mk2/upstream/src/Glitch64/OGLESglitchmain.cpp"
+otext = ogles.read_text()
+if "#include <android/log.h>" not in otext:
+    otext = '#include <android/log.h>\\n' + otext
+ogles_signature = "int isExtensionSupported(const char *extension)\\n{"
+if ogles_signature in otext and "Glide64-GLES-Extensions" not in otext:
+    otext = otext.replace(
+        ogles_signature,
+        ogles_signature + '\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Extensions", "checking %s", extension ? extension : "(null)");\\n  if (extension == NULL || *extension == 0) return 0;',
+        1)
+ogles_query = "  extensions = glGetString(GL_EXTENSIONS);"
+if ogles_query in otext and "Glide64-GLES-Extensions" in otext and "GL_EXTENSIONS=%p" not in otext:
+    otext = otext.replace(
+        ogles_query,
+        '  extensions = glGetString(GL_EXTENSIONS);\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Extensions", "GL_EXTENSIONS=%p", extensions);\\n  if (extensions == NULL) return 0;',
+        1)
+if "Glide64-GLES-Window" not in otext:
+    otext = otext.replace(
+        "  CoreVideo_Init();",
+        '  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Window", "before CoreVideo_Init");\\n  CoreVideo_Init();\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Window", "after CoreVideo_Init");',
+        1)
+    otext = otext.replace(
+        "  if(CoreVideo_SetVideoMode(width, height, 0, fullscreen ? M64VIDEO_FULLSCREEN : M64VIDEO_WINDOWED, (m64p_video_flags) 0) != M64ERR_SUCCESS)",
+        '  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Window", "before CoreVideo_SetVideoMode %dx%d", width, height);\\n  if(CoreVideo_SetVideoMode(width, height, 0, fullscreen ? M64VIDEO_FULLSCREEN : M64VIDEO_WINDOWED, (m64p_video_flags) 0) != M64ERR_SUCCESS)',
+        1)
+    otext = otext.replace(
+        "  char caption[500];",
+        '  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Window", "after CoreVideo_SetVideoMode");\\n  char caption[500];',
+        1)
+    otext = otext.replace(
+        "  CoreVideo_SetCaption(caption);",
+        '  CoreVideo_SetCaption(caption);\\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-GLES-Window", "after CoreVideo_SetCaption");',
+        1)
+ogles.write_text(otext)
+print("Added GLES renderer diagnostics:", ogles)
