@@ -91,7 +91,7 @@ if old_query not in wtext:
     raise SystemExit("Glide64 EGL extension query not found")
 wtext = wtext.replace(
     old_query,
-    '  if (glGetString == NULL) { __android_log_print(ANDROID_LOG_ERROR, "Glide64-Extensions", "glGetString is null"); return 0; }\n  extensions = glGetString(GL_EXTENSIONS);\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "GL_EXTENSIONS=%p", extensions);\n  if (extensions == NULL) return 0;',
+    '  extensions = glGetString(GL_EXTENSIONS);\n  __android_log_print(ANDROID_LOG_WARN, "Glide64-Extensions", "GL_EXTENSIONS=%p", extensions);\n  if (extensions == NULL) return 0;',
     1
 )
 wreplacements = [
