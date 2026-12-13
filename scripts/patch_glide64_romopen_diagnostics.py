@@ -33,6 +33,30 @@ replacements.extend([
     ("  if (!gfx_context)\n    gfx_context = grSstWinOpen ((uintptr_t)NULL,", "  if (!gfx_context) {\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before grSstWinOpen res_data=0x%x\", res_data);\n    gfx_context = grSstWinOpen ((uintptr_t)NULL,"),
     ("    1);   // 1 auxillary buffer\n\n  if (!gfx_context)", "    1);   // 1 auxillary buffer\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"after grSstWinOpen context=%p\", gfx_context);\n  }\n\n  if (!gfx_context)"),
 ]);
+
+replacements.extend([
+    ("  unsigned int SST_type = GR_SSTTYPE_VOODOO;\n  if (strstr(hardware, \"Rush\")) {",
+     "  unsigned int SST_type = GR_SSTTYPE_VOODOO;\n  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before hardware classification\");\n  if (strstr(hardware, \"Rush\")) {"),
+    ("  // 2Mb Texture boundary\n  voodoo.has_2mb_tex_boundary",
+     "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"hardware classification complete SST_type=%u evoodoo=%d\", SST_type, evoodoo);\n  // 2Mb Texture boundary\n  voodoo.has_2mb_tex_boundary"),
+    ("  if (strstr(extensions, \" TEXUMA \")) {",
+     "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before TEXUMA extension check\");\n  if (strstr(extensions, \" TEXUMA \")) {"),
+    ("  wxUint32 res_data = settings.res_data;",
+     "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"after TEXUMA check ev_fullscreen=%d evoodoo=%d\", ev_fullscreen, evoodoo);\n  wxUint32 res_data = settings.res_data;"),
+    ("  else if (evoodoo)\n  {\n      GRWRAPPERFULLSCREENRESOLUTIONEXT grWrapperFullScreenResolutionExt =",
+     "  else if (evoodoo)\n  {\n      __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before wrapper proc lookup\");\n      GRWRAPPERFULLSCREENRESOLUTIONEXT grWrapperFullScreenResolutionExt ="),
+    ("      if (grWrapperFullScreenResolutionExt != NULL)\n      {",
+     "      __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"wrapper proc=%p\", (void*)grWrapperFullScreenResolutionExt);\n      if (grWrapperFullScreenResolutionExt != NULL)\n      {"),
+    ("      res_data = settings.res_data | 0x80000000;",
+     "      res_data = settings.res_data | 0x80000000;\n      __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"EVOODOO res_data=0x%x\", res_data);"),
+    ("  gfx_context = 0;\n\n  // Select the window",
+     "  __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"before window selection fb_hwfbe_enabled=%d\", fb_hwfbe_enabled);\n  gfx_context = 0;\n\n  // Select the window"),
+    ("  if (!gfx_context)\n    gfx_context = grSstWinOpen (",
+     "  if (!gfx_context) {\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"calling grSstWinOpen res_data=0x%x\", res_data);\n    gfx_context = grSstWinOpen ("),
+    ("    1);   // 1 auxillary buffer\n\n  if (!gfx_context)",
+     "    1);   // 1 auxillary buffer\n    __android_log_print(ANDROID_LOG_WARN, \"Glide64-InitGfx\", \"grSstWinOpen returned context=%p\", gfx_context);\n  }\n\n  if (!gfx_context)"),
+]);
+
 for old, new in replacements:
     if old not in text:
         raise SystemExit("Expected Glide64 source fragment not found: " + old[:100].replace("\n", "\\n"))
