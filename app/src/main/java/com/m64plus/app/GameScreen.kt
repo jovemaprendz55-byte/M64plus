@@ -82,6 +82,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             preferences.edit().putBoolean("glide64_test_pending", false).apply()
                             val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
+                            // O plugin Glide64mk2 procura este arquivo na pasta de dados compartilhados
+                            // informada ao CoreStartup. Sem ele, PluginStartup retorna M64ERR_FILES (8).
+                            val glideIni = File(glideData, "Glide64mk2.ini")
+                            if (!glideIni.isFile || glideIni.length() == 0L) {
+                                context.assets.open("Glide64mk2.ini").use { input ->
+                                    glideIni.outputStream().use { output -> input.copyTo(output) }
+                                }
+                            }
                             val glideReport = runCatching {
                                 Glide64NativeProbe().checkRomAttach(
                                     holder.surface, romFile!!.absolutePath,
