@@ -347,7 +347,10 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         // Analógico fixo no canto inferior esquerdo, sem faixa ou painel cobrindo o jogo.
         Box(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 18.dp)) {
             VirtualStick(bridge) { x, y ->
-                if (glideBackend.get()) glideInputRef.get()?.setAnalog(x, y)
+                if (glideBackend.get()) {
+                    glideInputRef.get()?.setAnalog(x, y)
+                    true
+                } else false
             }
         }
 
@@ -417,7 +420,7 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
 
 
 @Composable
-private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -> Unit) {
+private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -> Boolean) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
     val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 116.dp.toPx() }
@@ -438,18 +441,20 @@ private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -
                         val y = (dy * scale).coerceIn(-1f, 1f)
                         stickX = x
                         stickY = y
-                        bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
-                        bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
-                        onGlideAnalog(x, y)
+                        if (!onGlideAnalog(x, y)) {
+                            bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
+                            bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
+                        }
                     }
                     MotionEvent.ACTION_UP,
                     MotionEvent.ACTION_CANCEL,
                     MotionEvent.ACTION_POINTER_UP -> {
                         stickX = 0f
                         stickY = 0f
-                        bridge.nativeSetAnalog(0, 0)
-                        bridge.nativeSetAnalog(1, 0)
-                        onGlideAnalog(0f, 0f)
+                        if (!onGlideAnalog(0f, 0f)) {
+                            bridge.nativeSetAnalog(0, 0)
+                            bridge.nativeSetAnalog(1, 0)
+                        }
                     }
                 }
                 true
