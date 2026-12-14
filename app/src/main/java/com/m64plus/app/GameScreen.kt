@@ -32,8 +32,10 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -123,14 +125,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
                             // O plugin Android usa 500 ms de buffer por padrão, o que
                             // deixa os efeitos sonoros perceptivelmente atrasados.
-                            // Reduzimos o alvo para 80 ms mantendo o buffer de hardware estável e o time-stretch ativo.
+                            // Reduzimos o alvo para 60 ms, mantendo o buffer de hardware estável e o time-stretch ativo.
                             val audioConfig = File(glideConfig, "mupen64plus.cfg")
                             val existingAudioConfig = if (audioConfig.isFile) audioConfig.readText() else ""
                             val audioSection = """[Audio-Android]
 Version = 1.000000
 SWAP_CHANNELS = False
 HARDWARE_BUFFER_SIZE = 256
-AUDIO_BUFFER_SIZE_MS = 70
+AUDIO_BUFFER_SIZE_MS = 60
 VOLUME = 100
 SAMPLING_RATE = 0
 SAMPLING_TYPE = 0
@@ -434,41 +436,32 @@ FORCE_SLES = False
 
 @Composable
 private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42, onGlideButton: (Boolean) -> Unit) {
-    var activePointerId by remember(label) { mutableIntStateOf(-1) }
-    val buttonPx = with(androidx.compose.ui.platform.LocalDensity.current) { diameter.dp.toPx() }
     Box(
-        Modifier.size(diameter.dp).clip(CircleShape)
-            .background(Color(0xFF263653))
-            .pointerInteropFilter { event ->
-                val index = event.actionIndex.coerceIn(0, event.pointerCount - 1)
-                val pointerId = event.getPointerId(index)
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                        val x = event.getX(index)
-                        val y = event.getY(index)
-                        if (activePointerId == -1 && x in 0f..buttonPx && y in 0f..buttonPx) {
-                            activePointerId = pointerId
-                            onGlideButton(true)
+        Modifier.size((diameter + 12).dp)
+            .pointerInput(label) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    onGlideButton(true)
+                    try {
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            pressed = change?.pressed == true
                         }
-                    }
-                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                        if (pointerId == activePointerId) {
-                            activePointerId = -1
-                            onGlideButton(false)
-                        }
-                    }
-                    MotionEvent.ACTION_CANCEL -> {
-                        if (activePointerId != -1) {
-                            activePointerId = -1
-                            onGlideButton(false)
-                        }
+                    } finally {
+                        onGlideButton(false)
                     }
                 }
-                true
             },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = if (label.length > 2) 8.sp else 14.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.size(diameter.dp).clip(CircleShape).background(Color(0xFF263653)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, color = Color.White, fontSize = if (label.length > 2) 8.sp else 14.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -477,54 +470,50 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
 private fun VirtualStick(bridge: LibretroBridge, sizeDp: Int = 116, onGlideAnalog: (Float, Float) -> Boolean) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
-    var stickPointerId by remember { mutableIntStateOf(-1) }
     val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.dp.toPx() }
     Box(
         Modifier.size(sizeDp.dp).clip(CircleShape)
             .background(Color(0xFF1A2942))
-            .pointerInteropFilter { event ->
-                val radius = diameterPx / 2f
-                fun updateStick(xPosition: Float, yPosition: Float) {
-                    val dx = (xPosition - radius) / (radius * 0.72f)
-                    val dy = (yPosition - radius) / (radius * 0.72f)
-                    val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
-                    val scale = if (magnitude > 1f) 1f / magnitude else 1f
-                    val x = (dx * scale).coerceIn(-1f, 1f)
-                    val y = (dy * scale).coerceIn(-1f, 1f)
-                    stickX = x
-                    stickY = y
-                    if (!onGlideAnalog(x, y)) {
-                        bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
-                        bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
-                    }
-                }
-                fun releaseStick() {
-                    stickPointerId = -1
-                    stickX = 0f
-                    stickY = 0f
-                    if (!onGlideAnalog(0f, 0f)) {
-                        bridge.nativeSetAnalog(0, 0)
-                        bridge.nativeSetAnalog(1, 0)
-                    }
-                }
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        stickPointerId = event.getPointerId(0)
-                        updateStick(event.getX(0), event.getY(0))
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        val pointerIndex = event.findPointerIndex(stickPointerId)
-                        if (stickPointerId != -1 && pointerIndex >= 0) {
-                            updateStick(event.getX(pointerIndex), event.getY(pointerIndex))
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val pointerId = down.id
+                    val radius = diameterPx / 2f
+                    fun updateStick(position: androidx.compose.ui.geometry.Offset) {
+                        val dx = (position.x - radius) / (radius * 0.72f)
+                        val dy = (position.y - radius) / (radius * 0.72f)
+                        val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
+                        val scale = if (magnitude > 1f) 1f / magnitude else 1f
+                        val x = (dx * scale).coerceIn(-1f, 1f)
+                        val y = (dy * scale).coerceIn(-1f, 1f)
+                        stickX = x
+                        stickY = y
+                        if (!onGlideAnalog(x, y)) {
+                            bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
+                            bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
                         }
                     }
-                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                        val liftedId = event.getPointerId(event.actionIndex)
-                        if (liftedId == stickPointerId) releaseStick()
+                    fun releaseStick() {
+                        stickX = 0f
+                        stickY = 0f
+                        if (!onGlideAnalog(0f, 0f)) {
+                            bridge.nativeSetAnalog(0, 0)
+                            bridge.nativeSetAnalog(1, 0)
+                        }
                     }
-                    MotionEvent.ACTION_CANCEL -> releaseStick()
+                    updateStick(down.position)
+                    try {
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                            if (change?.pressed == true) updateStick(change.position)
+                            else pressed = false
+                        }
+                    } finally {
+                        releaseStick()
+                    }
                 }
-                true
             },
         contentAlignment = Alignment.Center
     ) {
