@@ -37,7 +37,8 @@ internal class Glide64InputAdapter {
         // NativeInput.setState uses doubles, but the Android plugin expects
         // signed N64 axis values in the range [-80, 80].
         axisX = normalizedX.coerceIn(-1f, 1f) * 80f
-        axisY = normalizedY.coerceIn(-1f, 1f) * 80f
+        // Android touch Y grows downward; the N64 stick expects positive Y upward.
+        axisY = -normalizedY.coerceIn(-1f, 1f) * 80f
         if (initialized) sendState()
     }
 
