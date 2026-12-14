@@ -1,6 +1,7 @@
 package com.m64plus.app
 
 import paulscode.android.mupen64plusae.jni.NativeInput
+import kotlin.math.pow
 
 /**
  * Adapts the M64plus touchscreen controls to the Mupen64Plus Android input plugin.
@@ -43,7 +44,7 @@ internal class Glide64InputAdapter {
         val magnitude = kotlin.math.sqrt(x * x + y * y).coerceAtMost(1f)
         val deadzone = 0.08f
         val curvedMagnitude = if (magnitude <= deadzone) 0f else
-            kotlin.math.pow((magnitude - deadzone) / (1f - deadzone), 1.35f)
+            ((magnitude - deadzone) / (1f - deadzone)).pow(1.35f)
         val scale = if (magnitude > 0f) curvedMagnitude / magnitude else 0f
         axisX = x * scale * 80f
         // Android touch Y grows downward; the N64 stick expects positive Y upward.
