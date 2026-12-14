@@ -376,7 +376,7 @@ FORCE_SLES = False
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(2, pressed) }
-            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(12, pressed) }
+            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(1, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
         Box(Modifier.align(Alignment.TopEnd).padding(end = 42.dp, top = 18.dp)) {
@@ -394,16 +394,16 @@ FORCE_SLES = False
 
         // Cluster dos botões C no meio da lateral direita.
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 62.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            PadButton("C↑", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PadButton("C←", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
-                PadButton("C→", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
+            PadButton("C↑", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                PadButton("C←", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
+                PadButton("C→", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
             }
-            PadButton("C↓", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
+            PadButton("C↓", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
         }
 
         Row(
