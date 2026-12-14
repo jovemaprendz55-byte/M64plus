@@ -37,14 +37,14 @@ internal class Glide64InputAdapter {
     fun setAnalog(normalizedX: Float, normalizedY: Float) {
         // NativeInput.setState uses doubles, but the Android plugin expects
         // signed N64 axis values in the range [-80, 80].
-        // Curva radial suave: reduz a sensibilidade em movimentos parciais,
+        // Curva radial progressiva: dá mais precisão em movimentos parciais,
         // mas preserva 100% da amplitude quando o jogador empurra até a borda.
         val x = normalizedX.coerceIn(-1f, 1f)
         val y = normalizedY.coerceIn(-1f, 1f)
         val magnitude = kotlin.math.sqrt(x * x + y * y).coerceAtMost(1f)
         val deadzone = 0.08f
         val curvedMagnitude = if (magnitude <= deadzone) 0f else
-            ((magnitude - deadzone) / (1f - deadzone)).pow(1.35f)
+            ((magnitude - deadzone) / (1f - deadzone)).pow(1.55f)
         val scale = if (magnitude > 0f) curvedMagnitude / magnitude else 0f
         axisX = x * scale * 80f
         // Android touch Y grows downward; the N64 stick expects positive Y upward.
