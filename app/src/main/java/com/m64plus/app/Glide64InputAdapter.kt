@@ -10,8 +10,8 @@ import paulscode.android.mupen64plusae.jni.NativeInput
  */
 internal class Glide64InputAdapter {
     private val buttons = BooleanArray(16)
-    private var axisX = 0
-    private var axisY = 0
+    private var axisX = 0f
+    private var axisY = 0f
     private var initialized = false
 
     @Synchronized
@@ -34,8 +34,10 @@ internal class Glide64InputAdapter {
 
     @Synchronized
     fun setAnalog(normalizedX: Float, normalizedY: Float) {
-        axisX = (normalizedX.coerceIn(-1f, 1f) * 80f).toInt()
-        axisY = (normalizedY.coerceIn(-1f, 1f) * 80f).toInt()
+        // The native plugin expects normalized doubles in [-1.0, 1.0],
+        // then scales them internally to the N64 axis range.
+        axisX = normalizedX.coerceIn(-1f, 1f)
+        axisY = normalizedY.coerceIn(-1f, 1f)
         if (initialized) sendState()
     }
 
