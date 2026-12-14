@@ -17,8 +17,9 @@ public final class NativeInput {
     public static native void setState(
             int controllerNum,
             boolean[] buttons,
-            int axisX,
-            int axisY
+            double axisX,
+            double axisY,
+            boolean isDigital
     );
 
     public static native void setConfig(int controllerNum, boolean plugged, int pakType);
