@@ -130,7 +130,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 Version = 1.000000
 SWAP_CHANNELS = False
 HARDWARE_BUFFER_SIZE = 256
-AUDIO_BUFFER_SIZE_MS = 75
+AUDIO_BUFFER_SIZE_MS = 70
 VOLUME = 100
 SAMPLING_RATE = 0
 SAMPLING_TYPE = 0
@@ -381,8 +381,8 @@ FORCE_SLES = False
             PadButton("Z", bridge, 50) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 64.dp, bottom = 18.dp)) {
-            VirtualStick(bridge, sizeDp = 180) { x, y ->
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 12.dp)) {
+            VirtualStick(bridge, sizeDp = 132) { x, y ->
                 if (glideBackend.get()) {
                     glideInputRef.get()?.setAnalog(x, y)
                     true
@@ -409,8 +409,8 @@ FORCE_SLES = False
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PadButton("B", bridge, 76) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
-            PadButton("A", bridge, 76) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
+            PadButton("B", bridge, 60) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+            PadButton("A", bridge, 60) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
         }
 
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
@@ -434,14 +434,37 @@ FORCE_SLES = False
 
 @Composable
 private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42, onGlideButton: (Boolean) -> Unit) {
+    var activePointerId by remember(label) { mutableIntStateOf(-1) }
+    val buttonPx = with(androidx.compose.ui.platform.LocalDensity.current) { diameter.dp.toPx() }
     Box(
         Modifier.size(diameter.dp).clip(CircleShape)
             .background(Color(0xFF263653))
-            .pointerInput(label) {
-                detectTapGestures(onPress = {
-                    onGlideButton(true)
-                    try { tryAwaitRelease() } finally { onGlideButton(false) }
-                })
+            .pointerInteropFilter { event ->
+                val index = event.actionIndex.coerceIn(0, event.pointerCount - 1)
+                val pointerId = event.getPointerId(index)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                        val x = event.getX(index)
+                        val y = event.getY(index)
+                        if (activePointerId == -1 && x in 0f..buttonPx && y in 0f..buttonPx) {
+                            activePointerId = pointerId
+                            onGlideButton(true)
+                        }
+                    }
+                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
+                        if (pointerId == activePointerId) {
+                            activePointerId = -1
+                            onGlideButton(false)
+                        }
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (activePointerId != -1) {
+                            activePointerId = -1
+                            onGlideButton(false)
+                        }
+                    }
+                }
+                true
             },
         contentAlignment = Alignment.Center
     ) {
@@ -454,39 +477,52 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
 private fun VirtualStick(bridge: LibretroBridge, sizeDp: Int = 116, onGlideAnalog: (Float, Float) -> Boolean) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
+    var stickPointerId by remember { mutableIntStateOf(-1) }
     val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.dp.toPx() }
     Box(
         Modifier.size(sizeDp.dp).clip(CircleShape)
             .background(Color(0xFF1A2942))
             .pointerInteropFilter { event ->
                 val radius = diameterPx / 2f
+                fun updateStick(xPosition: Float, yPosition: Float) {
+                    val dx = (xPosition - radius) / (radius * 0.72f)
+                    val dy = (yPosition - radius) / (radius * 0.72f)
+                    val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
+                    val scale = if (magnitude > 1f) 1f / magnitude else 1f
+                    val x = (dx * scale).coerceIn(-1f, 1f)
+                    val y = (dy * scale).coerceIn(-1f, 1f)
+                    stickX = x
+                    stickY = y
+                    if (!onGlideAnalog(x, y)) {
+                        bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
+                        bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
+                    }
+                }
+                fun releaseStick() {
+                    stickPointerId = -1
+                    stickX = 0f
+                    stickY = 0f
+                    if (!onGlideAnalog(0f, 0f)) {
+                        bridge.nativeSetAnalog(0, 0)
+                        bridge.nativeSetAnalog(1, 0)
+                    }
+                }
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN,
-                    MotionEvent.ACTION_MOVE,
-                    MotionEvent.ACTION_POINTER_DOWN -> {
-                        val dx = (event.x - radius) / (radius * 0.72f)
-                        val dy = (event.y - radius) / (radius * 0.72f)
-                        val magnitude = kotlin.math.sqrt(dx * dx + dy * dy)
-                        val scale = if (magnitude > 1f) 1f / magnitude else 1f
-                        val x = (dx * scale).coerceIn(-1f, 1f)
-                        val y = (dy * scale).coerceIn(-1f, 1f)
-                        stickX = x
-                        stickY = y
-                        if (!onGlideAnalog(x, y)) {
-                            bridge.nativeSetAnalog(0, (x * 32767f).roundToInt())
-                            bridge.nativeSetAnalog(1, (y * 32767f).roundToInt())
+                    MotionEvent.ACTION_DOWN -> {
+                        stickPointerId = event.getPointerId(0)
+                        updateStick(event.getX(0), event.getY(0))
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val pointerIndex = event.findPointerIndex(stickPointerId)
+                        if (stickPointerId != -1 && pointerIndex >= 0) {
+                            updateStick(event.getX(pointerIndex), event.getY(pointerIndex))
                         }
                     }
-                    MotionEvent.ACTION_UP,
-                    MotionEvent.ACTION_CANCEL,
-                    MotionEvent.ACTION_POINTER_UP -> {
-                        stickX = 0f
-                        stickY = 0f
-                        if (!onGlideAnalog(0f, 0f)) {
-                            bridge.nativeSetAnalog(0, 0)
-                            bridge.nativeSetAnalog(1, 0)
-                        }
+                    MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
+                        val liftedId = event.getPointerId(event.actionIndex)
+                        if (liftedId == stickPointerId) releaseStick()
                     }
+                    MotionEvent.ACTION_CANCEL -> releaseStick()
                 }
                 true
             },
