@@ -72,7 +72,15 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         }
     }
     val bridge = remember { LibretroBridge() }
-    val surfaceView = remember { SurfaceView(context) }
+    val surfaceView = remember {
+        SurfaceView(context).apply {
+            // Garante que a superfície nativa acompanhe toda a área da tela em landscape.
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+    }
     val active = remember { AtomicBoolean(false) }
     val workerRunning = remember { AtomicBoolean(false) }
     val sessionId = remember { AtomicLong(0L) }
