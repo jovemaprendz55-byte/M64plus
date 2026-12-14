@@ -123,14 +123,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
                             // O plugin Android usa 500 ms de buffer por padrão, o que
                             // deixa os efeitos sonoros perceptivelmente atrasados.
-                            // Reduzimos o alvo para 100 ms mantendo o time-stretch ativo.
+                            // Reduzimos o alvo para 80 ms mantendo o buffer de hardware estável e o time-stretch ativo.
                             val audioConfig = File(glideConfig, "mupen64plus.cfg")
                             val existingAudioConfig = if (audioConfig.isFile) audioConfig.readText() else ""
                             val audioSection = """[Audio-Android]
 Version = 1.000000
 SWAP_CHANNELS = False
 HARDWARE_BUFFER_SIZE = 256
-AUDIO_BUFFER_SIZE_MS = 100
+AUDIO_BUFFER_SIZE_MS = 80
 VOLUME = 100
 SAMPLING_RATE = 0
 SAMPLING_TYPE = 0
