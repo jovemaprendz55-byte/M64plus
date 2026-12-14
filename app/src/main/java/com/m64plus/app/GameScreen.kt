@@ -375,12 +375,12 @@ FORCE_SLES = False
             Modifier.align(Alignment.TopStart).padding(start = 42.dp, top = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(2, pressed) }
+            PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(2, pressed) }
             PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
         Box(Modifier.align(Alignment.TopEnd).padding(end = 42.dp, top = 18.dp)) {
-            PadButton("Z", bridge, 50) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
+            PadButton("Z", bridge, 50) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
         Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 12.dp)) {
@@ -437,16 +437,18 @@ FORCE_SLES = False
 @Composable
 private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42, onGlideButton: (Boolean) -> Unit) {
     Box(
-        Modifier.size((diameter + 12).dp)
-            .pointerInput(label) {
+        Modifier.size((diameter + 24).dp)
+            .pointerInput(label, diameter) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    down.consume()
                     onGlideButton(true)
                     try {
                         var pressed = true
                         while (pressed) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change != null) change.consume()
                             pressed = change?.pressed == true
                         }
                     } finally {
