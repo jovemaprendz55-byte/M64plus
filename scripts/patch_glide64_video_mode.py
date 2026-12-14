@@ -23,6 +23,25 @@ if marker not in s:
 else:
     print("Glide64 core render settings already forced to 1600x720")
 
+# Force the encoded resolution passed to grSstWinOpen in the EVOODOO path.
+# The packed value is: fullscreen bit 31, height bits 16..30, width bits 0..15.
+main_anchor = "res_data = settings.res_data | 0x80000000;"
+main_marker = "// M64plus: force encoded 1600x720 before grSstWinOpen."
+if main_marker not in s:
+    if main_anchor not in s:
+        raise SystemExit("Glide64 EVOODOO res_data assignment not found in Main.cpp")
+    s = s.replace(main_anchor, main_anchor + """
+      """ + main_marker + """
+      res_data = 0x80000000u | (720u << 16) | 1600u;
+      settings.res_data = res_data & 0x7fffffffu;
+      settings.scr_res_x = settings.res_x = 1600;
+      settings.scr_res_y = settings.res_y = 720;
+      LOG("M64plus encoded Glide64 res_data=0x%08x (%ux%u)\\n", res_data, 1600u, 720u);""", 1)
+    main.write_text(s)
+    print("Glide64 grSstWinOpen encoded resolution forced to 1600x720")
+else:
+    print("Glide64 grSstWinOpen encoded resolution already forced to 1600x720")
+
 # Keep the EGL wrapper's window and viewport dimensions consistent.
 wrapper = root / "mupen64plus-video-glide64mk2/OGLglitchmainEGL.cpp"
 s = wrapper.read_text()
