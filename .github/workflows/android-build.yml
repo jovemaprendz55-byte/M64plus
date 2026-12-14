@@ -119,6 +119,7 @@ jobs:
           touch "$RUNNER_TEMP/mupen64plus-ae/local.properties"
           python3 scripts/patch_ae_bridge_egl_diagnostics.py "$RUNNER_TEMP/mupen64plus-ae"
           python3 scripts/patch_glide64_romopen_diagnostics.py "$RUNNER_TEMP/mupen64plus-ae"
+          python3 scripts/patch_glide64_video_mode.py "$RUNNER_TEMP/mupen64plus-ae"
 
       - name: Build ARM64 Mupen64Plus core, Glide64mk2 EGL and Android bridge
         run: |
