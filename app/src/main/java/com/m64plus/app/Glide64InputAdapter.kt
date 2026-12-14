@@ -34,10 +34,10 @@ internal class Glide64InputAdapter {
 
     @Synchronized
     fun setAnalog(normalizedX: Float, normalizedY: Float) {
-        // The native plugin expects normalized doubles in [-1.0, 1.0],
-        // then scales them internally to the N64 axis range.
-        axisX = normalizedX.coerceIn(-1f, 1f)
-        axisY = normalizedY.coerceIn(-1f, 1f)
+        // NativeInput.setState uses doubles, but the Android plugin expects
+        // signed N64 axis values in the range [-80, 80].
+        axisX = normalizedX.coerceIn(-1f, 1f) * 80f
+        axisY = normalizedY.coerceIn(-1f, 1f) * 80f
         if (initialized) sendState()
     }
 
