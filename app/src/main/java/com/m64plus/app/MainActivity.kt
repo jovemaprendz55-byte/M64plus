@@ -142,7 +142,7 @@ private fun M64plusApp() {
     }
 
     Surface(Modifier.fillMaxSize(), color = Night) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(if (isPlaying) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
                 if (isPlaying && selectedRomUri != null) {
                     GameScreen(selectedGame!!, selectedRomUri!!) {
