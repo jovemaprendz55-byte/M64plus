@@ -1,6 +1,10 @@
 package com.m64plus.app
 
 import android.net.Uri
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.view.View
+import android.view.WindowManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -43,6 +47,30 @@ import java.util.concurrent.locks.LockSupport
 @Composable
 internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val context = LocalContext.current
+    val activity = context as? Activity
+    DisposableEffect(activity) {
+        val previousOrientation = activity?.requestedOrientation
+        val decor = activity?.window?.decorView
+        val previousUiVisibility = decor?.systemUiVisibility ?: 0
+        val previousFlags = activity?.window?.attributes?.flags ?: 0
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        decor?.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+            )
+        onDispose {
+            decor?.systemUiVisibility = previousUiVisibility
+            activity?.requestedOrientation = previousOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            if ((previousFlags and WindowManager.LayoutParams.FLAG_FULLSCREEN) == 0) {
+                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            }
+        }
+    }
     val bridge = remember { LibretroBridge() }
     val surfaceView = remember { SurfaceView(context) }
     val active = remember { AtomicBoolean(false) }
