@@ -376,7 +376,7 @@ FORCE_SLES = False
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(2, pressed) }
-            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(1, pressed) else bridge.nativeSetButton(3, pressed) }
+            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
         Box(Modifier.align(Alignment.TopEnd).padding(end = 42.dp, top = 18.dp)) {
@@ -457,7 +457,7 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
         contentAlignment = Alignment.Center
     ) {
         Box(
-            Modifier.size(diameter.dp).clip(CircleShape).background(Color(0xFF263653)),
+            Modifier.size(diameter.dp).clip(CircleShape).background(Color(0xFF702638)),
             contentAlignment = Alignment.Center
         ) {
             Text(label, color = Color.White, fontSize = if (label.length > 2) 8.sp else 14.sp, fontWeight = FontWeight.Bold)
@@ -473,7 +473,7 @@ private fun VirtualStick(bridge: LibretroBridge, sizeDp: Int = 116, onGlideAnalo
     val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.dp.toPx() }
     Box(
         Modifier.size(sizeDp.dp).clip(CircleShape)
-            .background(Color(0xFF1A2942))
+            .background(Color(0xFF35151E))
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -520,7 +520,7 @@ private fun VirtualStick(bridge: LibretroBridge, sizeDp: Int = 116, onGlideAnalo
         Box(Modifier.size((sizeDp * 0.71f).dp).clip(CircleShape).background(Color(0xFF263653)))
         Box(
             Modifier.offset(x = (stickX * sizeDp * 0.22f).dp, y = (stickY * sizeDp * 0.22f).dp)
-                .size((sizeDp * 0.36f).dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
+                .size((sizeDp * 0.36f).dp).clip(CircleShape).background(Color(0xFFD97886)),
             contentAlignment = Alignment.Center
         ) {
             Box(Modifier.size((sizeDp * 0.10f).dp).clip(CircleShape).background(Color(0xFF263653)))
