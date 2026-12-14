@@ -330,55 +330,63 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF090D18))) {
-        AndroidView(factory = { surfaceView }, modifier = Modifier.fillMaxSize().background(Color.Black))
-        Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0xCC131B2D)).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(game, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(status, color = Color(0xFF9AA8C2), fontSize = 9.sp, maxLines = 2)
-            }
-            TextButton(onClick = {
-                isPaused = !isPaused
-                paused.set(isPaused)
-                status = if (isPaused) "Pausado" else "Em execução"
-            }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                Text(if (isPaused) "RETOMAR" else "PAUSAR", color = Color(0xFF8FB2FF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-            }
-            Text("N64", color = Color(0xFF8FB2FF), fontWeight = FontWeight.ExtraBold)
-        }
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x660E1525)).padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { surfaceView },
+            modifier = Modifier.fillMaxSize().background(Color.Black)
+        )
+
+        // Analógico fixo no canto inferior esquerdo, sem faixa ou painel cobrindo o jogo.
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 18.dp)) {
             VirtualStick(bridge) { x, y ->
                 if (glideBackend.get()) glideInputRef.get()?.setAnalog(x, y)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    PadButton("C↑", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        PadButton("C←", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
-                        Spacer(Modifier.size(28.dp))
-                        PadButton("C→", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
+        }
+
+        // Botões agrupados no canto inferior direito, com espaço entre cada conjunto.
+        Column(
+            Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 18.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                PadButton("L", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(2, pressed) }
+                PadButton("Z", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
+                PadButton("R", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(13, pressed) }
+                PadButton("START", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    PadButton("C↑", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PadButton("C←", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
+                        Spacer(Modifier.size(34.dp))
+                        PadButton("C→", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
                     }
-                    PadButton("C↓", bridge, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
+                    PadButton("C↓", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("B", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
-                    PadButton("A", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("L", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(2, pressed) }
-                    PadButton("Z", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
-                    PadButton("R", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(13, pressed) }
-                    PadButton("START", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PadButton("B", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+                    PadButton("A", bridge, 58) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
                 }
             }
         }
+
+        // O comando de pausa continua disponível por toque longo no canto superior direito,
+        // sem ocupar espaço fixo nem exibir a antiga barra azul.
+        Box(
+            Modifier.align(Alignment.TopEnd).size(42.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = {
+                        isPaused = !isPaused
+                        paused.set(isPaused)
+                        status = if (isPaused) "Pausado" else "Em execução"
+                    })
+                }
+        )
     }
 }
 
