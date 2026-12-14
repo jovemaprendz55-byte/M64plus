@@ -49,6 +49,6 @@ internal class Glide64InputAdapter {
 
     @Synchronized
     private fun sendState() {
-        NativeInput.setState(0, buttons.copyOf(), axisX, axisY)
+        NativeInput.setState(0, buttons.copyOf(), axisX.toDouble(), axisY.toDouble(), false)
     }
 }
