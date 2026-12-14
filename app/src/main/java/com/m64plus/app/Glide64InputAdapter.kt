@@ -44,11 +44,11 @@ internal class Glide64InputAdapter {
         val magnitude = kotlin.math.sqrt(x * x + y * y).coerceAtMost(1f)
         val deadzone = 0.08f
         val curvedMagnitude = if (magnitude <= deadzone) 0f else
-            ((magnitude - deadzone) / (1f - deadzone)).pow(1.45f)
+            ((magnitude - deadzone) / (1f - deadzone)).pow(1.8f)
         val scale = if (magnitude > 0f) curvedMagnitude / magnitude else 0f
-        axisX = x * scale * 80f
+        axisX = x * scale * 60f
         // Android touch Y grows downward; the N64 stick expects positive Y upward.
-        axisY = -y * scale * 80f
+        axisY = -y * scale * 60f
         if (initialized) sendState()
     }
 
