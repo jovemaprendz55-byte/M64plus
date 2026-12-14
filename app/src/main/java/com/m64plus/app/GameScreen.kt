@@ -139,9 +139,9 @@ FORCE_SLES = False
 """
                             val audioSectionRegex = Regex("(?ms)^\\[Audio-Android\\][^\\[]*(?=^\\[|\\z)")
                             val updatedAudioConfig = if (audioSectionRegex.containsMatchIn(existingAudioConfig)) {
-                                audioSectionRegex.replace(existingAudioConfig, audioSection + "\\n")
+                                audioSectionRegex.replace(existingAudioConfig, audioSection + "\n")
                             } else {
-                                existingAudioConfig.trimEnd() + if (existingAudioConfig.isBlank()) audioSection else "\\n\\n" + audioSection
+                                existingAudioConfig.trimEnd() + if (existingAudioConfig.isBlank()) audioSection else "\n\n" + audioSection
                             }
                             audioConfig.writeText(updatedAudioConfig)
                             val glideIni = File(glideData, "Glide64mk2.ini")
