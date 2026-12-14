@@ -42,6 +42,23 @@ if main_marker not in s:
 else:
     print("Glide64 grSstWinOpen encoded resolution already forced to 1600x720")
 
+# Force Glide64's aspect mode to stretch (mode 2) instead of preserving 4:3.
+# ChangeSize() uses aspectmode 0 for 4:3, 1 for 16:9, 2 for stretch, 3 original.
+aspect_anchor = 'settings.special_aspect = Config_ReadInt("aspect", "Aspect ratio: -1=Game default, 0=Force 4:3, 1=Force 16:9, 2=Stretch, 3=Original", -1, TRUE, FALSE);'
+aspect_marker = "// M64plus: stretch the N64 image across the full 1600x720 display."
+if aspect_marker not in s:
+    if aspect_anchor not in s:
+        raise SystemExit("Glide64 aspect setting anchor not found in Main.cpp")
+    s = s.replace(aspect_anchor, aspect_anchor + """
+  """ + aspect_marker + """
+  settings.special_aspect = 2;
+  settings.aspectmode = 2;
+  LOG("M64plus Glide64 aspect mode forced to stretch (2)\\n");""", 1)
+    main.write_text(s)
+    print("Glide64 aspect mode forced to stretch")
+else:
+    print("Glide64 aspect mode already forced to stretch")
+
 # Keep the EGL wrapper's window and viewport dimensions consistent.
 wrapper = root / "mupen64plus-video-glide64mk2/OGLglitchmainEGL.cpp"
 s = wrapper.read_text()
