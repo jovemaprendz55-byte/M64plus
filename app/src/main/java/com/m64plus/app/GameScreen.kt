@@ -121,6 +121,29 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             preferences.edit().putBoolean("glide64_test_pending", false).apply()
                             val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
+                            // O plugin Android usa 500 ms de buffer por padrão, o que
+                            // deixa os efeitos sonoros perceptivelmente atrasados.
+                            // Reduzimos o alvo para 100 ms mantendo o time-stretch ativo.
+                            val audioConfig = File(glideConfig, "mupen64plus.cfg")
+                            val existingAudioConfig = if (audioConfig.isFile) audioConfig.readText() else ""
+                            val audioSection = """[Audio-Android]
+Version = 1.000000
+SWAP_CHANNELS = False
+HARDWARE_BUFFER_SIZE = 256
+AUDIO_BUFFER_SIZE_MS = 100
+VOLUME = 100
+SAMPLING_RATE = 0
+SAMPLING_TYPE = 0
+TIME_STRETCH_ENABLED = True
+FORCE_SLES = False
+"""
+                            val audioSectionRegex = Regex("(?ms)^\\[Audio-Android\\][^\\[]*(?=^\\[|\\z)")
+                            val updatedAudioConfig = if (audioSectionRegex.containsMatchIn(existingAudioConfig)) {
+                                audioSectionRegex.replace(existingAudioConfig, audioSection + "\\n")
+                            } else {
+                                existingAudioConfig.trimEnd() + if (existingAudioConfig.isBlank()) audioSection else "\\n\\n" + audioSection
+                            }
+                            audioConfig.writeText(updatedAudioConfig)
                             val glideIni = File(glideData, "Glide64mk2.ini")
                             if (!glideIni.isFile || glideIni.length() == 0L) {
                                 context.assets.open("Glide64mk2.ini").use { input ->
