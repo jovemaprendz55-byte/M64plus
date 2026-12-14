@@ -44,8 +44,8 @@ internal class Glide64InputAdapter {
     @Synchronized
     fun releaseAll() {
         buttons.fill(false)
-        axisX = 0
-        axisY = 0
+        axisX = 0f
+        axisY = 0f
         if (initialized) sendState()
     }
 
