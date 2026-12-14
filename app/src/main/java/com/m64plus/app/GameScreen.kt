@@ -130,7 +130,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 Version = 1.000000
 SWAP_CHANNELS = False
 HARDWARE_BUFFER_SIZE = 256
-AUDIO_BUFFER_SIZE_MS = 80
+AUDIO_BUFFER_SIZE_MS = 75
 VOLUME = 100
 SAMPLING_RATE = 0
 SAMPLING_TYPE = 0
@@ -367,9 +367,22 @@ FORCE_SLES = False
             modifier = Modifier.fillMaxSize().background(Color.Black)
         )
 
-        // Analógico fixo no canto inferior esquerdo, sem faixa ou painel cobrindo o jogo.
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 18.dp)) {
-            VirtualStick(bridge) { x, y ->
+        // Organização inspirada no layout de referência: ombros no alto,
+        // analógico embaixo à esquerda, C à direita e A/B no canto inferior.
+        Row(
+            Modifier.align(Alignment.TopStart).padding(start = 42.dp, top = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(0, pressed) else bridge.nativeSetButton(2, pressed) }
+            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(1, pressed) else bridge.nativeSetButton(3, pressed) }
+        }
+
+        Box(Modifier.align(Alignment.TopEnd).padding(end = 42.dp, top = 18.dp)) {
+            PadButton("Z", bridge, 50) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
+        }
+
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 64.dp, bottom = 18.dp)) {
+            VirtualStick(bridge, sizeDp = 180) { x, y ->
                 if (glideBackend.get()) {
                     glideInputRef.get()?.setAnalog(x, y)
                     true
@@ -377,36 +390,31 @@ FORCE_SLES = False
             }
         }
 
-        // Botões agrupados no canto inferior direito, com espaço entre cada conjunto.
+        // Cluster dos botões C no meio da lateral direita.
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 18.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.align(Alignment.CenterEnd).padding(end = 62.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                PadButton("L", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(2, pressed) }
-                PadButton("Z", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
-                PadButton("R", bridge, 38) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(13, pressed) }
-                PadButton("START", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
+            PadButton("C↑", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PadButton("C←", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
+                PadButton("C→", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    PadButton("C↑", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PadButton("C←", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
-                        Spacer(Modifier.size(34.dp))
-                        PadButton("C→", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
-                    }
-                    PadButton("C↓", bridge, 34) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PadButton("B", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
-                    PadButton("A", bridge, 58) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
-                }
-            }
+            PadButton("C↓", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
+        }
+
+        Row(
+            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PadButton("B", bridge, 76) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+            PadButton("A", bridge, 76) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
+        }
+
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp)) {
+            PadButton("START", bridge, 58) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
         }
 
         // O comando de pausa continua disponível por toque longo no canto superior direito,
@@ -443,12 +451,12 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
 
 
 @Composable
-private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -> Boolean) {
+private fun VirtualStick(bridge: LibretroBridge, sizeDp: Int = 116, onGlideAnalog: (Float, Float) -> Boolean) {
     var stickX by remember { mutableFloatStateOf(0f) }
     var stickY by remember { mutableFloatStateOf(0f) }
-    val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { 116.dp.toPx() }
+    val diameterPx = with(androidx.compose.ui.platform.LocalDensity.current) { sizeDp.dp.toPx() }
     Box(
-        Modifier.size(116.dp).clip(CircleShape)
+        Modifier.size(sizeDp.dp).clip(CircleShape)
             .background(Color(0xFF1A2942))
             .pointerInteropFilter { event ->
                 val radius = diameterPx / 2f
@@ -484,13 +492,13 @@ private fun VirtualStick(bridge: LibretroBridge, onGlideAnalog: (Float, Float) -
             },
         contentAlignment = Alignment.Center
     ) {
-        Box(Modifier.size(82.dp).clip(CircleShape).background(Color(0xFF263653)))
+        Box(Modifier.size((sizeDp * 0.71f).dp).clip(CircleShape).background(Color(0xFF263653)))
         Box(
-            Modifier.offset(x = (stickX * 25f).dp, y = (stickY * 25f).dp)
-                .size(42.dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
+            Modifier.offset(x = (stickX * sizeDp * 0.22f).dp, y = (stickY * sizeDp * 0.22f).dp)
+                .size((sizeDp * 0.36f).dp).clip(CircleShape).background(Color(0xFF8FB2FF)),
             contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.size(12.dp).clip(CircleShape).background(Color(0xFF263653)))
+            Box(Modifier.size((sizeDp * 0.10f).dp).clip(CircleShape).background(Color(0xFF263653)))
         }
     }
 }
