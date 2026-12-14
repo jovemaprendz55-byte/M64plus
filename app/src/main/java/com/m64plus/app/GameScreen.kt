@@ -330,9 +330,10 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF090D18))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF090D18))) {
+        AndroidView(factory = { surfaceView }, modifier = Modifier.fillMaxSize().background(Color.Black))
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF131B2D)).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color(0xCC131B2D)).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
@@ -348,9 +349,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             }
             Text("N64", color = Color(0xFF8FB2FF), fontWeight = FontWeight.ExtraBold)
         }
-        AndroidView(factory = { surfaceView }, modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black))
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF0E1525)).padding(horizontal = 18.dp, vertical = 12.dp),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x660E1525)).padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
