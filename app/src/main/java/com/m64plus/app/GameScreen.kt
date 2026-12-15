@@ -363,28 +363,37 @@ FORCE_SLES = False
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+        val screenW = maxWidth
+        val screenH = maxHeight
+
         AndroidView(
             factory = { surfaceView },
             modifier = Modifier.fillMaxSize().background(Color.Black)
         )
 
-        // Organização inspirada no layout de referência: ombros no alto,
-        // analógico embaixo à esquerda, C à direita e A/B no canto inferior.
-        Row(
-            Modifier.align(Alignment.TopStart).padding(start = 42.dp, top = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            PadButton("R", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(2, pressed) }
-            PadButton("L", bridge, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(12, pressed) }
+        // Posições proporcionais à tela: mantém a composição da referência 20:9
+        // mesmo quando a resolução ou a densidade do aparelho muda.
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.098f - 38.dp, y = screenH * 0.148f - 38.dp
+        )) {
+            PadButton("R", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(12, pressed) else bridge.nativeSetButton(2, pressed) }
         }
-
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 42.dp, top = 18.dp)) {
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.210f - 38.dp, y = screenH * 0.148f - 38.dp
+        )) {
+            PadButton("L", bridge, 52) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(13, pressed) else bridge.nativeSetButton(12, pressed) }
+        }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.902f - 37.dp, y = screenH * 0.148f - 37.dp
+        )) {
             PadButton("Z", bridge, 50) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(5, pressed) else bridge.nativeSetButton(12, pressed) }
         }
 
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 12.dp)) {
-            VirtualStick(bridge, sizeDp = 132) { x, y ->
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.105f - 75.dp, y = screenH * 0.784f - 75.dp
+        )) {
+            VirtualStick(bridge, sizeDp = 150) { x, y ->
                 if (glideBackend.get()) {
                     glideInputRef.get()?.setAnalog(x, y)
                     true
@@ -392,35 +401,47 @@ FORCE_SLES = False
             }
         }
 
-        // Cluster dos botões C no meio da lateral direita.
-        Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 100.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        // Los cuatro C forman un rombo compacto, por encima de A/B.
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.790f - 33.dp, y = screenH * 0.292f - 33.dp
+        )) {
             PadButton("C↑", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                PadButton("C←", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
-                PadButton("C→", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
-            }
+        }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.750f - 33.dp, y = screenH * 0.420f - 33.dp
+        )) {
+            PadButton("C←", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
+        }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.830f - 33.dp, y = screenH * 0.420f - 33.dp
+        )) {
+            PadButton("C→", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
+        }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.790f - 33.dp, y = screenH * 0.545f - 33.dp
+        )) {
             PadButton("C↓", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(10, pressed) else bridge.nativeSetButton(8, pressed) }
         }
 
-        Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 44.dp),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PadButton("B", bridge, 60, 32) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
-            PadButton("A", bridge, 60, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
+        // A/B na mesma linha, no canto inferior direito, com espaço visível.
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.850f - 46.dp, y = screenH * 0.736f - 46.dp
+        )) {
+            PadButton("B", bridge, 64, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+        }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.935f - 46.dp, y = screenH * 0.736f - 46.dp
+        )) {
+            PadButton("A", bridge, 64, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
         }
 
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 0.dp)) {
-            PadButton("START", bridge, 58) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
+        Box(Modifier.align(Alignment.TopStart).offset(
+            x = screenW * 0.497f - 45.dp, y = screenH * 0.887f - 45.dp
+        )) {
+            PadButton("START", bridge, 66) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(4, pressed) else bridge.nativeSetButton(3, pressed) }
         }
 
-        // O comando de pausa continua disponível por toque longo no canto superior direito,
-        // sem ocupar espaço fixo nem exibir a antiga barra azul.
+        // Pausa por toque longo no canto superior direito, sem botão visível.
         Box(
             Modifier.align(Alignment.TopEnd).size(42.dp)
                 .pointerInput(Unit) {
