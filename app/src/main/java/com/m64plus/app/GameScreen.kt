@@ -92,6 +92,11 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
     var selectedSaveSlot by remember { mutableIntStateOf(1) }
+    var showSaveControls by remember { mutableStateOf(false) }
+
+    BackHandler {
+        showSaveControls = !showSaveControls
+    }
 
     fun requestSaveState(save: Boolean) {
         val safeGame = game.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40).ifBlank { "game" }
@@ -435,20 +440,25 @@ FORCE_SLES = False
             modifier = Modifier.fillMaxSize().background(Color.Black)
         )
 
-        Row(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-                .clip(RoundedCornerShape(18.dp)).background(Color(0xCC241018)).padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            TextButton(onClick = { selectedSaveSlot = if (selectedSaveSlot >= 3) 1 else selectedSaveSlot + 1 }) {
-                Text("SLOT $selectedSaveSlot", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            TextButton(onClick = { requestSaveState(true) }) {
-                Text("SALVAR", color = Color(0xFFFFD7E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            TextButton(onClick = { requestSaveState(false) }) {
-                Text("CARREGAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (showSaveControls) {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xCC241018)).padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(onClick = { selectedSaveSlot = if (selectedSaveSlot >= 3) 1 else selectedSaveSlot + 1 }) {
+                    Text("SLOT $selectedSaveSlot", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { requestSaveState(true) }) {
+                    Text("SALVAR", color = Color(0xFFFFD7E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { requestSaveState(false) }) {
+                    Text("CARREGAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { showSaveControls = false }) {
+                    Text("FECHAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         Text(
