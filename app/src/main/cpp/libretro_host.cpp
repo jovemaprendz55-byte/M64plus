@@ -3,6 +3,7 @@
 #include <android/native_window_jni.h>
 #include <dlfcn.h>
 #include <cstdio>
+#include <cstdint>
 #include <atomic>
 #include <cstdarg>
 #include <cstdlib>
@@ -34,6 +35,9 @@ using run_t = void (*)(void);
 using get_system_av_info_t = void (*)(retro_system_av_info*);
 using set_controller_port_device_t = void (*)(unsigned, unsigned);
 using api_version_t = unsigned (*)(void);
+using serialize_size_t = size_t (*)(void);
+using serialize_t = bool (*)(void*, size_t);
+using unserialize_t = bool (*)(const void*, size_t);
 
 struct Core {
     void* handle = nullptr;
@@ -50,6 +54,9 @@ struct Core {
     run_t run = nullptr;
     get_system_av_info_t get_system_av_info = nullptr;
     set_controller_port_device_t set_controller_port_device = nullptr;
+    serialize_size_t serialize_size = nullptr;
+    serialize_t serialize = nullptr;
+    unserialize_t unserialize = nullptr;
 };
 Core g_core;
 std::mutex g_mutex;
@@ -82,6 +89,9 @@ uint64_t g_perf_present_max_ns = 0;
 uint64_t g_perf_skipped = 0;
 bool g_vulkan_ready = false;
 bool g_context_reset_done = false;
+int g_state_request = 0; // 1 = save, 2 = load
+int g_state_result = 0;  // 1 = success, -1 = failure
+std::string g_state_path;
 
 void log_message(enum retro_log_level level, const char* format, ...) {
     if (!format) return;
@@ -414,6 +424,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     LOAD(unload_game)
     LOAD(run)
     LOAD(get_system_av_info)
+    LOAD(serialize_size)
+    LOAD(serialize)
+    LOAD(unserialize)
 #undef LOAD
     // Select RetroPad + analog stick on player 1; digital buttons remain available.
     load_symbol(g_core.set_controller_port_device, "retro_set_controller_port_device");
@@ -499,6 +512,42 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
     using Clock = std::chrono::steady_clock;
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_game_loaded || !g_core.run) return;
+    if (g_state_request != 0) {
+        bool ok = false;
+        if (g_state_request == 1) {
+            const size_t stateSize = g_core.serialize_size ? g_core.serialize_size() : 0;
+            if (stateSize > 0 && stateSize <= 64u * 1024u * 1024u) {
+                std::vector<uint8_t> state(stateSize);
+                if (g_core.serialize(state.data(), state.size())) {
+                    const std::string tempPath = g_state_path + ".tmp";
+                    FILE* out = std::fopen(tempPath.c_str(), "wb");
+                    if (out) {
+                        const size_t written = std::fwrite(state.data(), 1, state.size(), out);
+                        const bool flushed = std::fflush(out) == 0;
+                        std::fclose(out);
+                        if (written == state.size() && flushed && std::rename(tempPath.c_str(), g_state_path.c_str()) == 0) ok = true;
+                        else std::remove(tempPath.c_str());
+                    }
+                }
+            }
+        } else if (g_state_request == 2) {
+            FILE* in = std::fopen(g_state_path.c_str(), "rb");
+            if (in) {
+                std::fseek(in, 0, SEEK_END);
+                const long length = std::ftell(in);
+                std::rewind(in);
+                if (length > 0 && length <= 64 * 1024 * 1024) {
+                    std::vector<uint8_t> state(static_cast<size_t>(length));
+                    const size_t read = std::fread(state.data(), 1, state.size(), in);
+                    if (read == state.size()) ok = g_core.unserialize(state.data(), state.size());
+                }
+                std::fclose(in);
+            }
+        }
+        g_state_result = ok ? 1 : -1;
+        g_state_request = 0;
+        g_state_path.clear();
+    }
     const auto beginStart = Clock::now();
     if (vkfe::is_active() && !vkfe::begin_frame()) {
         ++g_perf_skipped;
@@ -535,6 +584,38 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
         g_perf_frames = g_perf_begin_ns = g_perf_run_ns = g_perf_present_ns = 0;
         g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_present_max_ns = g_perf_skipped = 0;
     }
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeRequestSaveState(JNIEnv* env, jobject, jstring path) {
+    if (!env || !path) return JNI_FALSE;
+    const char* value = env->GetStringUTFChars(path, nullptr);
+    if (!value) return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const bool accepted = g_game_loaded && g_state_request == 0;
+    if (accepted) { g_state_path = value; g_state_request = 1; g_state_result = 0; }
+    env->ReleaseStringUTFChars(path, value);
+    return accepted ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeRequestLoadState(JNIEnv* env, jobject, jstring path) {
+    if (!env || !path) return JNI_FALSE;
+    const char* value = env->GetStringUTFChars(path, nullptr);
+    if (!value) return JNI_FALSE;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const bool accepted = g_game_loaded && g_state_request == 0;
+    if (accepted) { g_state_path = value; g_state_request = 2; g_state_result = 0; }
+    env->ReleaseStringUTFChars(path, value);
+    return accepted ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_m64plus_app_LibretroBridge_nativeGetStateResult(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    const int result = g_state_result;
+    g_state_result = 0;
+    return result;
 }
 
 extern "C" JNIEXPORT void JNICALL
