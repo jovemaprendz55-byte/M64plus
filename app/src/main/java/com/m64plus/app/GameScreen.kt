@@ -92,8 +92,10 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
     var selectedSaveSlot by remember { mutableIntStateOf(1) }
+    var showSaveControls by remember { mutableStateOf(false) }
+
     BackHandler {
-        onExit()
+        showSaveControls = !showSaveControls
     }
 
     fun requestSaveState(save: Boolean) {
@@ -438,10 +440,36 @@ FORCE_SLES = False
             modifier = Modifier.fillMaxSize().background(Color.Black)
         )
 
-        // Interface limpa: apenas jogo, controles virtuais e saída.
+        // Menu de estados aparece somente quando o usuário aperta Voltar.
+        if (showSaveControls) {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xE6241018))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(onClick = {
+                    selectedSaveSlot = if (selectedSaveSlot >= 3) 1 else selectedSaveSlot + 1
+                }) {
+                    Text("SLOT $selectedSaveSlot", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { requestSaveState(true) }) {
+                    Text("SALVAR", color = Color(0xFFFFD7E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { requestSaveState(false) }) {
+                    Text("CARREGAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { showSaveControls = false }) {
+                    Text("FECHAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // O botão SAIR permanece disponível mesmo com o menu fechado.
         Button(
             onClick = onExit,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp).height(32.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (showSaveControls) 54.dp else 6.dp).height(32.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF702638))
