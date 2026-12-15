@@ -223,6 +223,12 @@ FORCE_SLES = False
                                     lastPaused = shouldPause
                                 }
                                 val now = SystemClock.elapsedRealtime()
+                                when (glide.nativeGlide64GetStateResult()) {
+                                    1 -> Handler(Looper.getMainLooper()).post { status = "Partida carregada com sucesso." }
+                                    -1 -> Handler(Looper.getMainLooper()).post { status = "Falha ao carregar a partida." }
+                                    2 -> Handler(Looper.getMainLooper()).post { status = "Partida salva com sucesso." }
+                                    -2 -> Handler(Looper.getMainLooper()).post { status = "Falha ao salvar a partida." }
+                                }
                                 if (now - lastStatus >= 1000L) {
                                     val frames = glide.nativeGlide64GetFrames()
                                     Handler(Looper.getMainLooper()).post {
