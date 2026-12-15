@@ -24,6 +24,8 @@ internal class Glide64NativeProbe {
     /** Starts a persistent Glide64 session; returns immediately after the execute worker starts. */
     external fun nativeGlide64Start(surface: Surface, romPath: String, configDirectory: String, dataDirectory: String): String
     external fun nativeGlide64Stop()
+    /** Rebinds the active emulator to a newly-created Android Surface without reopening the ROM. */
+    external fun nativeGlide64SetSurface(surface: Surface): Boolean
     external fun nativeGlide64SetPaused(paused: Boolean)
     external fun nativeGlide64GetFrames(): Int
 }
