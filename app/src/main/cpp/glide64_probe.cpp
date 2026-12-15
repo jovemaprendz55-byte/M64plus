@@ -269,7 +269,7 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
     }
 
     overrideVideo();
-    setWindow(env, surface);
+    s->setWindow(env, surface);
 
     bool coreStarted = false;
     bool romOpened = false;
@@ -460,6 +460,7 @@ struct GlideSession {
     GCoreCommand command = nullptr;
     GVoid unsetWindow = nullptr;
     GVoid destroySurface = nullptr;
+    GSetWindow setWindow = nullptr;
     std::vector<unsigned char> rom;
     GPluginState plugins[4] = {
         {"libmupen64plus-video-glide64mk2-egl.so", "mupen64plus-video-glide64mk2-egl", 2},
@@ -551,11 +552,11 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64Start(
     s->detach = reinterpret_cast<GCoreDetach>(dlsym(s->core, "CoreDetachPlugin"));
     s->command = reinterpret_cast<GCoreCommand>(dlsym(s->core, "CoreDoCommand"));
     auto overrideVideo = reinterpret_cast<GVoid>(dlsym(s->bridge, "overrideAeVidExtFuncs"));
-    auto setWindow = reinterpret_cast<GSetWindow>(dlsym(s->bridge, "setNativeWindow"));
+    s->setWindow = reinterpret_cast<GSetWindow>(dlsym(s->bridge, "setNativeWindow"));
     s->unsetWindow = reinterpret_cast<GVoid>(dlsym(s->bridge, "unsetNativeWindow"));
     s->destroySurface = reinterpret_cast<GVoid>(dlsym(s->bridge, "emuDestroySurface"));
     if (!coreStartup || !s->shutdownCore || !attach || !s->detach || !s->command ||
-        !overrideVideo || !setWindow || !s->unsetWindow) {
+        !overrideVideo || !s->setWindow || !s->unsetWindow) {
         dlclose(s->bridge); dlclose(s->core);
         release(); return env->NewStringUTF("Glide64: APIs do Core ou EGL incompletas.");
     }
@@ -621,6 +622,18 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64Stop(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(g_glideSessionMutex);
     stopGlideSessionLocked();
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64SetSurface(
+        JNIEnv* env, jobject, jobject surface) {
+    std::lock_guard<std::mutex> guard(g_glideSessionMutex);
+    if (!g_glideSession || !g_glideSession->setWindow || !surface) return JNI_FALSE;
+    // Pause is requested before rebinding so no frame is rendered to the invalid Surface.
+    if (g_glideSession->command) g_glideSession->command(7, 0, nullptr);
+    if (g_glideSession->unsetWindow) g_glideSession->unsetWindow();
+    g_glideSession->setWindow(env, surface);
+    return JNI_TRUE;
 }
 
 extern "C" JNIEXPORT void JNICALL
