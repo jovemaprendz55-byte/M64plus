@@ -4,6 +4,15 @@ import sys
 
 path = pathlib.Path(sys.argv[1])
 source = path.read_text()
+
+# Experimental Vulkan-only test: avoid blocking the CPU at RDP SyncFull.
+# The normal frame/swapchain synchronization remains enabled in begin_frame().
+old_sync = "bool synchronous = true, divot_filter = true, gamma_dither = true;"
+new_sync = "bool synchronous = false, divot_filter = true, gamma_dither = true;"
+if source.count(old_sync) != 1:
+    raise SystemExit("Could not find unique ParaLLEl-RDP synchronous flag")
+source = source.replace(old_sync, new_sync, 1)
+print("Applied experimental ParaLLEl-RDP non-blocking SyncFull test")
 old = """\tunsigned index = vulkan->get_sync_index(vulkan->handle);
 
 \tif (!image)
