@@ -91,6 +91,34 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val glideInputRef = remember { java.util.concurrent.atomic.AtomicReference<Glide64InputAdapter?>(null) }
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
+    var selectedSaveSlot by remember { mutableIntStateOf(1) }
+
+    fun requestSaveState(save: Boolean) {
+        val safeGame = game.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40).ifBlank { "game" }
+        val stateDirectory = File(context.filesDir, "m64plus-states").apply { mkdirs() }
+        val stateFile = File(stateDirectory, "${safeGame}_${romUri.hashCode()}_slot_${selectedSaveSlot}.state")
+        if (!save && !stateFile.isFile) {
+            status = "Slot $selectedSaveSlot ainda está vazio."
+            return
+        }
+        if (!glideBackend.get() && paused.get()) {
+            status = "Retome o jogo antes de salvar ou carregar."
+            return
+        }
+        val accepted = if (glideBackend.get()) {
+            val native = Glide64NativeProbe()
+            if (save) native.nativeGlide64SaveState(stateFile.absolutePath)
+            else native.nativeGlide64LoadState(stateFile.absolutePath)
+        } else {
+            if (save) bridge.nativeRequestSaveState(stateFile.absolutePath)
+            else bridge.nativeRequestLoadState(stateFile.absolutePath)
+        }
+        status = when {
+            !accepted -> "Não foi possível ${if (save) "salvar" else "carregar"} o slot $selectedSaveSlot."
+            save -> "Salvando partida • Slot $selectedSaveSlot…"
+            else -> "Carregando partida • Slot $selectedSaveSlot…"
+        }
+    }
 
     DisposableEffect(surfaceView, romUri) {
         val callback = object : SurfaceHolder.Callback {
@@ -275,6 +303,10 @@ FORCE_SLES = False
                             }
                             val nativeStartNs = SystemClock.elapsedRealtimeNanos()
                             bridge.nativeRunFrame()
+                            when (bridge.nativeGetStateResult()) {
+                                1 -> Handler(Looper.getMainLooper()).post { status = "Estado da partida concluído com sucesso." }
+                                -1 -> Handler(Looper.getMainLooper()).post { status = "Falha ao salvar/carregar o estado." }
+                            }
                             val nativeElapsedNs = SystemClock.elapsedRealtimeNanos() - nativeStartNs
                             runCatching { performanceSession?.reportActualWorkDuration(nativeElapsedNs) }
                             perfNativeNs += nativeElapsedNs
@@ -394,6 +426,29 @@ FORCE_SLES = False
         AndroidView(
             factory = { surfaceView },
             modifier = Modifier.fillMaxSize().background(Color.Black)
+        )
+
+        Row(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+                .clip(RoundedCornerShape(18.dp)).background(Color(0xCC241018)).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TextButton(onClick = { selectedSaveSlot = if (selectedSaveSlot >= 3) 1 else selectedSaveSlot + 1 }) {
+                Text("SLOT $selectedSaveSlot", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = { requestSaveState(true) }) {
+                Text("SALVAR", color = Color(0xFFFFD7E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = { requestSaveState(false) }) {
+                Text("CARREGAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(
+            text = status,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
+            color = Color.White, fontSize = 9.sp, maxLines = 1
         )
 
         // Posições proporcionais à tela: mantém a composição da referência 20:9
