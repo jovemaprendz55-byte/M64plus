@@ -118,7 +118,9 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 
                         // O modo de teste agora mantém uma sessão Glide64 contínua na Surface do jogo.
                         val preferences = context.getSharedPreferences("m64plus", 0)
-                        val useGlide64 = preferences.getBoolean("glide64_test_pending", false)
+                        val selectedProfile = preferences.getString("emulation_profile", "vulkan") ?: "vulkan"
+                        val useGlide64 = selectedProfile == "glide64" ||
+                            preferences.getBoolean("glide64_test_pending", false)
                         if (useGlide64) {
                             preferences.edit().putBoolean("glide64_test_pending", false).apply()
                             val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
