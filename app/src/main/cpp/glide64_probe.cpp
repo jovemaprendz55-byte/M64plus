@@ -269,7 +269,7 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
     }
 
     overrideVideo();
-    s->setWindow(env, surface);
+    setWindow(env, surface);
 
     bool coreStarted = false;
     bool romOpened = false;
@@ -572,7 +572,7 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64Start(
     }
     s->coreStarted = true;
     overrideVideo();
-    setWindow(env, surface);
+    s->setWindow(env, surface);
 
     std::string error;
     for (auto& p : s->plugins) {
