@@ -846,9 +846,10 @@ VkPresentModeKHR choose_present_mode() {
     return std::find(modes.begin(), modes.end(), m) != modes.end();
   };
   if (!g_fe.vsync.load(std::memory_order_relaxed)) {
-    // MAILBOX entrega triplo-buffer sem tearing e sem travar FPS pela metade
-    if (has(VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
+    // Prioriza IMMEDIATE para reduzir a espera de apresentação em GPUs móveis.
+    // Se não for suportado, mantém MAILBOX e depois FIFO_RELAXED como fallback.
     if (has(VK_PRESENT_MODE_IMMEDIATE_KHR)) return VK_PRESENT_MODE_IMMEDIATE_KHR;
+    if (has(VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
     if (has(VK_PRESENT_MODE_FIFO_RELAXED_KHR))
       return VK_PRESENT_MODE_FIFO_RELAXED_KHR;
   }
