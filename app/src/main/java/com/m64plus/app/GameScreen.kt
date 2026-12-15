@@ -396,10 +396,10 @@ FORCE_SLES = False
         Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             PadButton("C↑", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(11, pressed) else bridge.nativeSetButton(9, pressed) }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 PadButton("C←", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(9, pressed) else bridge.nativeSetButton(10, pressed) }
                 PadButton("C→", bridge, 42) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(8, pressed) else bridge.nativeSetButton(11, pressed) }
             }
@@ -407,7 +407,7 @@ FORCE_SLES = False
         }
 
         Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 18.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
