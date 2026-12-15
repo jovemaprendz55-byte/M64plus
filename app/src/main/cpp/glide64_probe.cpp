@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <string>
 #include <vector>
+#include <atomic>
 
 namespace {
 struct Plugin {
@@ -291,7 +292,8 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
         {"libmupen64plus-rsp-hle.so", "mupen64plus-rsp-hle", "RSP HLE", 1},
     };
 
-    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, nullptr);
+    g_glideStateResult.store(0, std::memory_order_release);
+    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, persistentStateCallback);
     report = "CoreStartup: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
     coreStarted = result == 0;
 
@@ -433,7 +435,8 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
 #include <mutex>
 #include <memory>
 namespace {
-using GCoreStartup = int (*)(int, const char*, const char*, void*, void*, void*, void*);
+using GStateCallback = void (*)(void*, int, int);
+using GCoreStartup = int (*)(int, const char*, const char*, void*, void*, void*, GStateCallback);
 using GCoreShutdown = int (*)();
 using GCoreAttach = int (*)(int, void*);
 using GCoreDetach = int (*)(int);
@@ -476,9 +479,15 @@ struct GlideSession {
 };
 std::mutex g_glideSessionMutex;
 std::unique_ptr<GlideSession> g_glideSession;
+std::atomic<int> g_glideStateResult{0}; // +/-1 load, +/-2 save
 
 void persistentFrameCallback() {
     if (g_glideSession) g_glideSession->frames.fetch_add(1, std::memory_order_relaxed);
+}
+
+void persistentStateCallback(void*, int parameter, int value) {
+    if (parameter == 10) g_glideStateResult.store(value ? 1 : -1, std::memory_order_release);
+    else if (parameter == 11) g_glideStateResult.store(value ? 2 : -2, std::memory_order_release);
 }
 
 void stopGlideSessionLocked() {
@@ -652,6 +661,7 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64SaveState(
     const char* filePath = env->GetStringUTFChars(path, nullptr);
     if (!filePath) return JNI_FALSE;
     std::lock_guard<std::mutex> guard(g_glideSessionMutex);
+    g_glideStateResult.store(0, std::memory_order_release);
     const int result = (g_glideSession && g_glideSession->command)
         ? g_glideSession->command(11, 1, const_cast<char*>(filePath)) : -1; // M64CMD_STATE_SAVE
     env->ReleaseStringUTFChars(path, filePath);
@@ -665,10 +675,16 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64LoadState(
     const char* filePath = env->GetStringUTFChars(path, nullptr);
     if (!filePath) return JNI_FALSE;
     std::lock_guard<std::mutex> guard(g_glideSessionMutex);
+    g_glideStateResult.store(0, std::memory_order_release);
     const int result = (g_glideSession && g_glideSession->command)
         ? g_glideSession->command(10, 0, const_cast<char*>(filePath)) : -1; // M64CMD_STATE_LOAD
     env->ReleaseStringUTFChars(path, filePath);
     return result == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64GetStateResult(JNIEnv*, jobject) {
+    return g_glideStateResult.exchange(0, std::memory_order_acq_rel);
 }
 
 extern "C" JNIEXPORT jint JNICALL
