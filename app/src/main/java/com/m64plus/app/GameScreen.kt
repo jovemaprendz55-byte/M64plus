@@ -95,6 +95,21 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     DisposableEffect(surfaceView, romUri) {
         val callback = object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
+                // If Android recreated the Surface while the app was in the background,
+                // reconnect the existing Glide64 session instead of opening the ROM again.
+                if (glideBackend.get() && workerRunning.get()) {
+                    val rebound = runCatching {
+                        Glide64NativeProbe().nativeGlide64SetSurface(holder.surface)
+                    }.getOrDefault(false)
+                    if (rebound) {
+                        paused.set(false)
+                        runCatching { Glide64NativeProbe().nativeGlide64SetPaused(false) }
+                        Handler(Looper.getMainLooper()).post { status = "Retomando • Glide64-Accurate" }
+                    } else {
+                        Log.e("M64plusLifecycle", "Não foi possível reconectar a Surface Glide64.")
+                    }
+                    return
+                }
                 val session = sessionId.incrementAndGet()
                 Thread({
                     // Aguarda a sessão anterior liberar o core e o frontend Vulkan.
@@ -350,6 +365,13 @@ FORCE_SLES = False
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                if (glideBackend.get() && workerRunning.get()) {
+                    // Keep the ROM/core alive while Android temporarily removes the window.
+                    paused.set(true)
+                    runCatching { Glide64NativeProbe().nativeGlide64SetPaused(true) }
+                    Handler(Looper.getMainLooper()).post { status = "Em pausa • aguardando tela" }
+                    return
+                }
                 // Invalida também threads que ainda estejam aguardando a sessão anterior.
                 sessionId.incrementAndGet()
                 active.set(false)
