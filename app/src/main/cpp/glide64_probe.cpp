@@ -645,6 +645,32 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64SetPaused(JNIEnv*, jobject,
     }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64SaveState(
+        JNIEnv* env, jobject, jstring path) {
+    if (!path) return JNI_FALSE;
+    const char* filePath = env->GetStringUTFChars(path, nullptr);
+    if (!filePath) return JNI_FALSE;
+    std::lock_guard<std::mutex> guard(g_glideSessionMutex);
+    const int result = (g_glideSession && g_glideSession->command)
+        ? g_glideSession->command(11, 1, const_cast<char*>(filePath)) : -1; // M64CMD_STATE_SAVE
+    env->ReleaseStringUTFChars(path, filePath);
+    return result == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64LoadState(
+        JNIEnv* env, jobject, jstring path) {
+    if (!path) return JNI_FALSE;
+    const char* filePath = env->GetStringUTFChars(path, nullptr);
+    if (!filePath) return JNI_FALSE;
+    std::lock_guard<std::mutex> guard(g_glideSessionMutex);
+    const int result = (g_glideSession && g_glideSession->command)
+        ? g_glideSession->command(10, 0, const_cast<char*>(filePath)) : -1; // M64CMD_STATE_LOAD
+    env->ReleaseStringUTFChars(path, filePath);
+    return result == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64GetFrames(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(g_glideSessionMutex);
