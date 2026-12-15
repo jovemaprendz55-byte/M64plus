@@ -722,8 +722,14 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
     var selectedProfile by remember {
         mutableStateOf(preferences.getString("emulation_profile", "vulkan") ?: "vulkan")
     }
-    var glideDiagnostic by remember { mutableStateOf(preferences.getString("glide64_last_rom_test", "Nenhum teste com ROM real foi executado.") ?: "Nenhum teste com ROM real foi executado.") }
-    var diagnosticRunning by remember { mutableStateOf(false) }
+
+    fun chooseProfile(profile: String) {
+        selectedProfile = profile
+        preferences.edit()
+            .putString("emulation_profile", profile)
+            .putBoolean("glide64_test_pending", false)
+            .apply()
+    }
 
     Column(
         Modifier.fillMaxSize().background(Night)
@@ -740,66 +746,51 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
 
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
-                .clickable {
-                    selectedProfile = "vulkan"
-                    preferences.edit().putString("emulation_profile", "vulkan").apply()
-                }.padding(16.dp),
+                .clickable { chooseProfile("vulkan") }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
                 selected = selectedProfile == "vulkan",
-                onClick = {
-                    selectedProfile = "vulkan"
-                    preferences.edit().putString("emulation_profile", "vulkan").apply()
-                },
+                onClick = { chooseProfile("vulkan") },
                 colors = RadioButtonDefaults.colors(selectedColor = Blue, unselectedColor = Muted)
             )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("Vulkan • ParaLLEl-RDP", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Perfil atual. Renderizador Vulkan integrado e disponível.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Renderizador Vulkan integrado.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
-            Text("ATIVO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            if (selectedProfile == "vulkan") {
+                Text("SELECIONADO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
-                .padding(16.dp),
+                .clickable { chooseProfile("glide64") }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RadioButton(
-                selected = false,
-                onClick = null,
-                enabled = false,
-                colors = RadioButtonDefaults.colors(disabledUnselectedColor = Muted)
+                selected = selectedProfile == "glide64",
+                onClick = { chooseProfile("glide64") },
+                colors = RadioButtonDefaults.colors(selectedColor = Color(0xFF83D6A5), unselectedColor = Muted)
             )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("Glide64-Accurate", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Ainda não integrado. A seleção será liberada depois que o plugin e o suporte OpenGL ES forem adicionados e testados.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                Text("Glide64-Accurate", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Plugin Glide64-Accurate. Será usado ao iniciar os jogos quando este perfil estiver selecionado.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
-            Text("INDISPONÍVEL", color = Color(0xFFFFB36B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            if (selectedProfile == "glide64") {
+                Text("SELECIONADO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
-            "A escolha fica salva no aplicativo. No momento, somente Vulkan pode iniciar jogos; Glide64-Accurate ainda precisa ser integrado ao mecanismo de emulação.",
+            "O perfil escolhido fica salvo e será aplicado na próxima vez que você abrir um jogo. Você pode voltar a esta tela para trocar entre Vulkan e Glide64-Accurate.",
             color = Muted, fontSize = 11.sp, lineHeight = 17.sp
         )
-        Spacer(Modifier.height(14.dp))
-        OutlinedButton(
-            onClick = {
-                preferences.edit().putBoolean("glide64_test_pending", true).apply()
-                glideDiagnostic = "Teste agendado. Abra um jogo da biblioteca para testar a ROM, a Surface EGL e a conexão dos quatro plugins."
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
-        ) {
-            Text("TESTAR GLIDE64 NA PRÓXIMA ROM")
-        }
-        Text(glideDiagnostic, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(20.dp))
         Button(
             onClick = onBackHome,
             modifier = Modifier.fillMaxWidth().height(50.dp),
