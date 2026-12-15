@@ -91,6 +91,7 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val glideInputRef = remember { java.util.concurrent.atomic.AtomicReference<Glide64InputAdapter?>(null) }
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
+    var selectedSaveSlot by remember { mutableIntStateOf(1) }
     BackHandler {
         onExit()
     }
