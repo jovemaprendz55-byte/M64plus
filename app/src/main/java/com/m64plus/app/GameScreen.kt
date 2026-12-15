@@ -91,11 +91,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val glideInputRef = remember { java.util.concurrent.atomic.AtomicReference<Glide64InputAdapter?>(null) }
     var isPaused by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Preparando renderizador Vulkan…") }
-    var selectedSaveSlot by remember { mutableIntStateOf(1) }
-    var showSaveControls by remember { mutableStateOf(false) }
-
     BackHandler {
-        showSaveControls = !showSaveControls
+        onExit()
     }
 
     fun requestSaveState(save: Boolean) {
@@ -440,33 +437,16 @@ FORCE_SLES = False
             modifier = Modifier.fillMaxSize().background(Color.Black)
         )
 
-        if (showSaveControls) {
-            Row(
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(Color(0xCC241018)).padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                TextButton(onClick = { selectedSaveSlot = if (selectedSaveSlot >= 3) 1 else selectedSaveSlot + 1 }) {
-                    Text("SLOT $selectedSaveSlot", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { requestSaveState(true) }) {
-                    Text("SALVAR", color = Color(0xFFFFD7E1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { requestSaveState(false) }) {
-                    Text("CARREGAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                TextButton(onClick = { showSaveControls = false }) {
-                    Text("FECHAR", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+        // Interface limpa: apenas jogo, controles virtuais e saída.
+        Button(
+            onClick = onExit,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp).height(32.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF702638))
+        ) {
+            Text("SAIR", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Text(
-            text = status,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
-                .clip(RoundedCornerShape(10.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
-            color = Color.White, fontSize = 9.sp, maxLines = 1
-        )
 
         // Posições proporcionais à tela: mantém a composição da referência 20:9
         // mesmo quando a resolução ou a densidade do aparelho muda.
