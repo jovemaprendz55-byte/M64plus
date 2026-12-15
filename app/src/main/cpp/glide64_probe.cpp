@@ -292,8 +292,7 @@ Java_com_m64plus_app_Glide64NativeProbe_checkRomAttach(
         {"libmupen64plus-rsp-hle.so", "mupen64plus-rsp-hle", "RSP HLE", 1},
     };
 
-    g_glideStateResult.store(0, std::memory_order_release);
-    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, persistentStateCallback);
+    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, nullptr);
     report = "CoreStartup: " + std::string(result == 0 ? "OK" : "ERRO " + std::to_string(result));
     coreStarted = result == 0;
 
@@ -573,7 +572,8 @@ Java_com_m64plus_app_Glide64NativeProbe_nativeGlide64Start(
     // A API oficial exige CoreStartup antes de registrar as funções VidExt.
     // Registrar a ponte antes do CoreStartup falha silenciosamente: o core
     // continua usando o backend SDL e a Surface Android fica preta.
-    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, nullptr);
+    g_glideStateResult.store(0, std::memory_order_release);
+    int result = coreStartup(0x00020001, config, data, nullptr, nullptr, nullptr, persistentStateCallback);
     if (result != 0) {
         dlclose(s->bridge); dlclose(s->core);
         release();
