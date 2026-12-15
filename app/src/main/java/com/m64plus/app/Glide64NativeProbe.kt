@@ -29,5 +29,7 @@ internal class Glide64NativeProbe {
     external fun nativeGlide64SetPaused(paused: Boolean)
     external fun nativeGlide64SaveState(path: String): Boolean
     external fun nativeGlide64LoadState(path: String): Boolean
+    /** 1/-1 = load success/failure, 2/-2 = save success/failure, 0 = pending. */
+    external fun nativeGlide64GetStateResult(): Int
     external fun nativeGlide64GetFrames(): Int
 }
