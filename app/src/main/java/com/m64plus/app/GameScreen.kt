@@ -125,14 +125,14 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
                             val glideData = File(context.filesDir, "glide64-data").apply { mkdirs() }
                             // O plugin Android usa 500 ms de buffer por padrão, o que
                             // deixa os efeitos sonoros perceptivelmente atrasados.
-                            // Reduzimos o alvo para 40 ms, mantendo o buffer de hardware estável e o time-stretch ativo.
+                            // Reduzimos o alvo para 10 ms para priorizar a menor latência possível; se houver cortes, será necessário aumentar um pouco.
                             val audioConfig = File(glideConfig, "mupen64plus.cfg")
                             val existingAudioConfig = if (audioConfig.isFile) audioConfig.readText() else ""
                             val audioSection = """[Audio-Android]
 Version = 1.000000
 SWAP_CHANNELS = False
 HARDWARE_BUFFER_SIZE = 256
-AUDIO_BUFFER_SIZE_MS = 40
+AUDIO_BUFFER_SIZE_MS = 10
 VOLUME = 100
 SAMPLING_RATE = 0
 SAMPLING_TYPE = 0
@@ -407,12 +407,12 @@ FORCE_SLES = False
         }
 
         Row(
-            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 0.dp),
+            Modifier.align(Alignment.BottomEnd).padding(end = 34.dp, bottom = 44.dp),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PadButton("B", bridge, 60, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
-            PadButton("A", bridge, 60, 28) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
+            PadButton("B", bridge, 60, 32) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(6, pressed) else bridge.nativeSetButton(1, pressed) }
+            PadButton("A", bridge, 60, 48) { pressed -> if (glideBackend.get()) glideInputRef.get()?.setButton(7, pressed) else bridge.nativeSetButton(0, pressed) }
         }
 
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 0.dp)) {
@@ -448,8 +448,9 @@ private fun PadButton(label: String, bridge: LibretroBridge, diameter: Int = 42,
                         while (pressed) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change != null) change.consume()
-                            pressed = change?.pressed == true
+                            if (change == null) continue
+                            change.consume()
+                            pressed = change.pressed
                         }
                     } finally {
                         onGlideButton(false)
