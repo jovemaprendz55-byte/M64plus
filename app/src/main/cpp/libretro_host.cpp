@@ -363,6 +363,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_hw_callback = retro_hw_render_callback{};
     g_vulkan_ready = false;
     g_context_reset_done = false;
+    g_state_request = 0;
+    g_state_result = 0;
+    g_state_path.clear();
     g_audio_sample_rate.store(44100, std::memory_order_relaxed);
     g_pad_buttons.store(0, std::memory_order_relaxed);
     g_analog_x.store(0, std::memory_order_relaxed);
@@ -642,6 +645,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
     if (g_window) { ANativeWindow_release(g_window); g_window = nullptr; }
     g_vulkan_ready = false;
     g_context_reset_done = false;
+    g_state_request = 0;
+    g_state_result = 0;
+    g_state_path.clear();
     g_audio_sample_rate.store(44100, std::memory_order_relaxed);
 }
 
