@@ -908,13 +908,10 @@ bool create_swapchain() {
   if (g_fn.surfaceCaps(g_fe.gpu, g_fe.surface, &caps) != VK_SUCCESS)
     return false;
 
-  // Triple buffering quando possível para pipeline suave no SurfaceTexture
-  uint32_t count = std::max(caps.minImageCount + 1, 3u);
-  if (caps.maxImageCount > 0 && count > caps.maxImageCount)
-    count = caps.maxImageCount;
-  if (count < caps.minImageCount) count = caps.minImageCount;
-  if (count < 2 && (caps.maxImageCount == 0 || caps.maxImageCount >= 2))
-    count = 2;
+  // Teste de baixa latência: solicitar somente o mínimo exigido pela
+  // superfície. O driver ainda pode alocar mais imagens; registramos ambos.
+  const uint32_t requestedImageCount = caps.minImageCount;
+  uint32_t count = requestedImageCount;
 
   VkExtent2D ext = caps.currentExtent;
   const int32_t winW = g_fe.window ? ANativeWindow_getWidth(g_fe.window) : 0;
@@ -1036,8 +1033,9 @@ bool create_swapchain() {
     g_fe.surfaceLost = false;
   }
   VK_LOGI(
-      "Swapchain criado: %ux%u, imagens=%u, format=%d, presentMode=%d",
-      ext.width, ext.height, imgCount, static_cast<int>(g_fe.swapFormat),
+      "Swapchain criado: %ux%u, imagens solicitadas=%u, imagens recebidas=%u, min=%u max=%u, format=%d, presentMode=%d",
+      ext.width, ext.height, requestedImageCount, imgCount,
+      caps.minImageCount, caps.maxImageCount, static_cast<int>(g_fe.swapFormat),
       static_cast<int>(sci.presentMode));
   return true;
 }
