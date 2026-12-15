@@ -28,5 +28,9 @@ internal class LibretroBridge {
     external fun nativeSetButton(buttonId: Int, pressed: Boolean)
     external fun nativeSetAnalog(axis: Int, value: Int)
     external fun nativeDrainAudioBuffer(maxSamples: Int): ShortArray
+    external fun nativeRequestSaveState(path: String): Boolean
+    external fun nativeRequestLoadState(path: String): Boolean
+    /** 1 = success, -1 = failure, 0 = no completed operation. */
+    external fun nativeGetStateResult(): Int
     external fun nativeStop()
 }
