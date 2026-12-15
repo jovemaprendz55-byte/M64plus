@@ -96,7 +96,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     fun requestSaveState(save: Boolean) {
         val safeGame = game.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40).ifBlank { "game" }
         val stateDirectory = File(context.filesDir, "m64plus-states").apply { mkdirs() }
-        val stateFile = File(stateDirectory, "${safeGame}_${romUri.hashCode()}_slot_${selectedSaveSlot}.state")
+        val backendSuffix = if (glideBackend.get()) "glide64" else "vulkan"
+        val stateFile = File(stateDirectory, "${safeGame}_${romUri.hashCode()}_${backendSuffix}_slot_${selectedSaveSlot}.state")
         if (!save && !stateFile.isFile) {
             status = "Slot $selectedSaveSlot ainda está vazio."
             return
