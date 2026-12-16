@@ -108,3 +108,28 @@ if core.count(old_branch) != 1:
     raise SystemExit("Could not find unique masked_memcpy SIMD branch in rdp_device.cpp")
 core_file.write_text(core.replace(old_branch, new_branch, 1))
 print("Applied ARM64 NEON masked RDRAM merge")
+
+# ARM64 fallback optimization: coalesce adjacent dirty 1 KiB pages before memcpy.
+# Keep the exact list of page indices consumed by the resolve compute shader.
+renderer_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_renderer.cpp"
+renderer = renderer_file.read_text()
+old_pages = """\t\t\tUtil::for_each_bit(indirect, [&](unsigned index) {
+\t\t\t\tindex += base_index;
+\t\t\t\tmasked_page_copies.push_back(index);
+\t\t\t\tmemcpy(mapped_staging + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       incoherent.host_rdram + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       ImplementationConstants::IncoherentPageSize);
+\t\t\t});"""
+new_pages = """\t\t\tUtil::for_each_bit_range(indirect, [&](unsigned index, unsigned count) {
+\t\t\t\tindex += base_index;
+\t\t\t\tfor (unsigned i = 0; i < count; i++)
+\t\t\t\t\tmasked_page_copies.push_back(index + i);
+\t\t\t\tmemcpy(mapped_staging + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       incoherent.host_rdram + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       ImplementationConstants::IncoherentPageSize * count);
+\t\t\t});"""
+if renderer.count(old_pages) != 1:
+    raise SystemExit("Could not find unique masked dirty-page copy block in rdp_renderer.cpp")
+renderer_file.write_text(renderer.replace(old_pages, new_pages, 1))
+print("Applied batched ARM64 dirty-page staging copies")
+
