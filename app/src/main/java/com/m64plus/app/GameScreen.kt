@@ -359,7 +359,7 @@ FORCE_SLES = False
                             val now = SystemClock.elapsedRealtime()
                             if (now - perfWindowStart >= 5000L) {
                                 val seconds = (now - perfWindowStart) / 1000.0
-                                Log.i("M64plusPerf", "PERF_KOTLIN target_fps=%.2f fps=%.1f native_avg_ms=%.2f native_max_ms=%.2f audio_drained_ms=%.1f audio_written_ms=%.1f empty_drains=%d write_errors=%d".format(
+                                Log.i("M64plusPerf", "PERF_KOTLIN target_fps=%.2f fps=%.1f native_avg_ms=%.2f native_max_ms=%.2f audio_drained_ms=%.1f audio_written_ms=%.1f empty_drains=%d write_errors=%d audio_underruns=%d".format(
                                     java.util.Locale.US,
                                     frameRate,
                                     perfFrames / seconds,
@@ -368,7 +368,8 @@ FORCE_SLES = False
                                     perfAudioDrained / 2.0 / sampleRate * 1000.0,
                                     perfAudioWritten / 2.0 / sampleRate * 1000.0,
                                     perfAudioEmpty,
-                                    perfAudioWriteErrors
+                                    perfAudioWriteErrors,
+                                    audioTrack?.underrunCount ?: -1
                                 ))
                                 perfWindowStart = now
                                 perfFrames = 0L
