@@ -1,6 +1,7 @@
 package com.m64plus.app
 
 import android.os.Bundle
+import android.util.Log
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
