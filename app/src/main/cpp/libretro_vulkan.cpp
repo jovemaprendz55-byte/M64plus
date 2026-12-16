@@ -958,7 +958,14 @@ bool create_swapchain() {
     sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
   }
 
-  sci.preTransform = caps.currentTransform;
+  // Em Android, preferimos identidade quando o driver permite. Usar
+  // currentTransform diretamente pode aplicar uma rotação adicional ao
+  // conteúdo Vulkan, deixando o vídeo em retrato mesmo com a Activity em paisagem.
+  const VkSurfaceTransformFlagBitsKHR selectedTransform =
+      (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+          ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+          : caps.currentTransform;
+  sci.preTransform = selectedTransform;
   sci.compositeAlpha = choose_composite_alpha(caps.supportedCompositeAlpha);
   sci.presentMode = choose_present_mode();
   sci.clipped = VK_TRUE;
@@ -1034,8 +1041,11 @@ bool create_swapchain() {
     g_fe.surfaceLost = false;
   }
   VK_LOGI(
-      "Swapchain criado: %ux%u, imagens solicitadas=%u, imagens recebidas=%u, min=%u max=%u, format=%d, presentMode=%d",
-      ext.width, ext.height, requestedImageCount, imgCount,
+      "Swapchain criada: extent=%ux%u janela=%dx%d currentTransform=%u supportedTransforms=%u selectedTransform=%u imagens=%u min=%u max=%u format=%d presentMode=%d",
+      ext.width, ext.height, winW, winH,
+      static_cast<unsigned>(caps.currentTransform),
+      static_cast<unsigned>(caps.supportedTransforms),
+      static_cast<unsigned>(selectedTransform), imgCount,
       caps.minImageCount, caps.maxImageCount, static_cast<int>(g_fe.swapFormat),
       static_cast<int>(sci.presentMode));
   return true;
