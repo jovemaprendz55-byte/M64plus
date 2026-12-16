@@ -97,6 +97,15 @@ class MainActivity : ComponentActivity() {
         gameBackAction = action
         gameBackCallback.isEnabled = action != null
     }
+
+    fun setGameOrientation(playing: Boolean) {
+        requestedOrientation = if (playing) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        Log.i("M64plusOrientation", "setGameOrientation playing=$playing requested=$requestedOrientation")
+    }
 }
 
 @Composable
@@ -123,11 +132,7 @@ private fun M64plusApp() {
     }
     SideEffect {
         // A sessão inteira (SurfaceView e controles Compose) deve permanecer em paisagem.
-        activity?.requestedOrientation = if (isPlaying) {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        (activity as? MainActivity)?.setGameOrientation(isPlaying)
         (activity as? MainActivity)?.setGameBackAction(
             if (isPlaying) {
                 {
@@ -180,7 +185,11 @@ private fun M64plusApp() {
                     }, onToggleFavorite = {
                         val game = selectedGame!!
                         if (game in favorites) favorites.remove(game) else favorites.add(game)
-                    }, onPlay = { isPlaying = true })
+                    }, onPlay = {
+                        // Solicita a rotação antes de criar a SurfaceView e os controles Compose.
+                        (activity as? MainActivity)?.setGameOrientation(true)
+                        isPlaying = true
+                    })
                 }
             } else {
                 when (selectedTab) {
