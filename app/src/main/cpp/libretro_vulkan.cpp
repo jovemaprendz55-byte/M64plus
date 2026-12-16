@@ -1671,12 +1671,12 @@ void present_frame(unsigned frameW, unsigned frameH) {
     fe.needsRecreate = true;
     fe.suboptimalTried = false;
   } else if (pres == VK_SUBOPTIMAL_KHR) {
-    VK_LOGW("vkQueuePresentKHR retornou VK_SUBOPTIMAL_KHR");
-    std::lock_guard<std::mutex> slock(fe.stateMutex);
-    if (!fe.suboptimalTried) {
-      fe.needsRecreate = true;
-      fe.suboptimalTried = true;
-    }
+    // SUBOPTIMAL means the image was presented successfully, but the surface
+    // configuration is not ideal. On some Android/Mali drivers this is
+    // reported on every present even when the window extent is unchanged.
+    // Keep using the swapchain; recreate only for OUT_OF_DATE, SURFACE_LOST,
+    // an actual window-size change, or an explicit reconfiguration.
+    VK_LOGW("vkQueuePresentKHR retornou VK_SUBOPTIMAL_KHR; mantendo swapchain");
   } else if (pres != VK_SUCCESS) {
     VK_LOGW("vkQueuePresentKHR falhou: %d", static_cast<int>(pres));
     std::lock_guard<std::mutex> slock(fe.stateMutex);
