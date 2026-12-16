@@ -7,6 +7,7 @@ import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
@@ -108,14 +109,26 @@ private fun M64plusApp() {
     val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar", "Config.")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections, Icons.Rounded.Settings)
     val context = LocalContext.current
-    val activity = context as? ComponentActivity
+    val activity = remember(context) {
+        var current: Context = context
+        var found: ComponentActivity? = null
+        while (current is ContextWrapper) {
+            if (current is ComponentActivity) {
+                found = current
+                break
+            }
+            current = current.baseContext
+        }
+        found ?: (current as? ComponentActivity)
+    }
     SideEffect {
+        // A sessão inteira (SurfaceView e controles Compose) deve permanecer em paisagem.
         activity?.requestedOrientation = if (isPlaying) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
-        (context as? MainActivity)?.setGameBackAction(
+        (activity as? MainActivity)?.setGameBackAction(
             if (isPlaying) {
                 {
                     isPlaying = false
