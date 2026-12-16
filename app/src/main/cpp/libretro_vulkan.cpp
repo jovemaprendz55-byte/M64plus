@@ -831,6 +831,12 @@ VkCompositeAlphaFlagBitsKHR choose_composite_alpha(
 }
 
 VkPresentModeKHR choose_present_mode() {
+  // Android SurfaceView usa BufferQueue/BLAST para entregar os buffers ao
+  // SurfaceFlinger. IMMEDIATE/MAILBOX podem deixar a fila do compositor sem
+  // cadência estável em alguns drivers móveis (incluindo Mali). FIFO é o
+  // único modo obrigatório do Vulkan e mantém a apresentação sincronizada.
+  // Primeiro teste isolado: priorizar estabilidade da fila em vez de
+  // latência mínima; depois comparar FPS, NO_BUFFER_AVAILABLE e underruns.
   uint32_t count = 0;
   if (g_fn.surfacePresentModes(g_fe.gpu, g_fe.surface, &count, nullptr) !=
           VK_SUCCESS ||
@@ -842,18 +848,10 @@ VkPresentModeKHR choose_present_mode() {
       VK_SUCCESS) {
     return VK_PRESENT_MODE_FIFO_KHR;
   }
-  auto has = [&](VkPresentModeKHR m) {
-    return std::find(modes.begin(), modes.end(), m) != modes.end();
-  };
-  if (!g_fe.vsync.load(std::memory_order_relaxed)) {
-    // Prioriza IMMEDIATE para reduzir a espera de apresentação em GPUs móveis.
-    // Se não for suportado, mantém MAILBOX e depois FIFO_RELAXED como fallback.
-    if (has(VK_PRESENT_MODE_IMMEDIATE_KHR)) return VK_PRESENT_MODE_IMMEDIATE_KHR;
-    if (has(VK_PRESENT_MODE_MAILBOX_KHR)) return VK_PRESENT_MODE_MAILBOX_KHR;
-    if (has(VK_PRESENT_MODE_FIFO_RELAXED_KHR))
-      return VK_PRESENT_MODE_FIFO_RELAXED_KHR;
-  }
-  return VK_PRESENT_MODE_FIFO_KHR;
+  const bool fifoSupported =
+      std::find(modes.begin(), modes.end(), VK_PRESENT_MODE_FIFO_KHR) !=
+      modes.end();
+  return fifoSupported ? VK_PRESENT_MODE_FIFO_KHR : modes.front();
 }
 
 void free_sync_objects_locked() {
