@@ -1410,6 +1410,11 @@ bool acquire_frame() {
   }
 
   if (needRec) {
+    VK_LOGW("Swapchain recreate solicitada: needsRecreate=%d surfaceLost=%d window=%dx%d criada=%dx%d suboptimalTried=%d",
+            fe.needsRecreate ? 1 : 0, fe.surfaceLost ? 1 : 0,
+            fe.window ? ANativeWindow_getWidth(fe.window) : 0,
+            fe.window ? ANativeWindow_getHeight(fe.window) : 0,
+            fe.winWidthAtCreate, fe.winHeightAtCreate, subTried ? 1 : 0);
     if (!recreate_swapchain()) return false;
   }
 
@@ -1431,6 +1436,8 @@ bool acquire_frame() {
                                        VK_NULL_HANDLE, &idx);
   if (res == VK_ERROR_SURFACE_LOST_KHR || res == VK_ERROR_OUT_OF_DATE_KHR ||
       (res == VK_SUBOPTIMAL_KHR && !subTried)) {
+    VK_LOGW("vkAcquireNextImageKHR solicita recriacao: resultado=%d suboptimalTried=%d",
+            static_cast<int>(res), subTried ? 1 : 0);
     const bool wasSuboptimal = (res == VK_SUBOPTIMAL_KHR);
     if (res == VK_ERROR_SURFACE_LOST_KHR) {
       std::lock_guard<std::mutex> slock(fe.stateMutex);
@@ -1664,6 +1671,7 @@ void present_frame(unsigned frameW, unsigned frameH) {
     fe.needsRecreate = true;
     fe.suboptimalTried = false;
   } else if (pres == VK_SUBOPTIMAL_KHR) {
+    VK_LOGW("vkQueuePresentKHR retornou VK_SUBOPTIMAL_KHR");
     std::lock_guard<std::mutex> slock(fe.stateMutex);
     if (!fe.suboptimalTried) {
       fe.needsRecreate = true;
