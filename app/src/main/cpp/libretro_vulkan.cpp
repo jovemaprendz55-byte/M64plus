@@ -831,27 +831,42 @@ VkCompositeAlphaFlagBitsKHR choose_composite_alpha(
 }
 
 VkPresentModeKHR choose_present_mode() {
-  // Android SurfaceView usa BufferQueue/BLAST para entregar os buffers ao
-  // SurfaceFlinger. IMMEDIATE/MAILBOX podem deixar a fila do compositor sem
-  // cadência estável em alguns drivers móveis (incluindo Mali). FIFO é o
-  // único modo obrigatório do Vulkan e mantém a apresentação sincronizada.
-  // Primeiro teste isolado: priorizar estabilidade da fila em vez de
-  // latência mínima; depois comparar FPS, NO_BUFFER_AVAILABLE e underruns.
+  // Android SurfaceView usa BufferQueue/BLAST. IMMEDIATE/MAILBOX podem
+  // produzir cadência instável em alguns drivers móveis (incluindo Mali).
+  // VK_PRESENT_MODE_FIFO_KHR é obrigatório pela especificação Vulkan; se a
+  // enumeração do driver omitir FIFO, registramos a anomalia, mas ainda
+  // solicitamos FIFO em vez de cair silenciosamente em MAILBOX.
   uint32_t count = 0;
-  if (g_fn.surfacePresentModes(g_fe.gpu, g_fe.surface, &count, nullptr) !=
-          VK_SUCCESS ||
-      count == 0) {
+  const VkResult countRes =
+      g_fn.surfacePresentModes(g_fe.gpu, g_fe.surface, &count, nullptr);
+  if (countRes != VK_SUCCESS || count == 0) {
+    VK_LOGI("Present modes: consulta de quantidade falhou res=%d count=%u; solicitando FIFO",
+            static_cast<int>(countRes), count);
     return VK_PRESENT_MODE_FIFO_KHR;
   }
+
   std::vector<VkPresentModeKHR> modes(count);
-  if (g_fn.surfacePresentModes(g_fe.gpu, g_fe.surface, &count, modes.data()) !=
-      VK_SUCCESS) {
+  const VkResult listRes =
+      g_fn.surfacePresentModes(g_fe.gpu, g_fe.surface, &count, modes.data());
+  if (listRes != VK_SUCCESS) {
+    VK_LOGI("Present modes: consulta da lista falhou res=%d; solicitando FIFO",
+            static_cast<int>(listRes));
     return VK_PRESENT_MODE_FIFO_KHR;
   }
-  const bool fifoSupported =
+
+  const bool fifoReported =
       std::find(modes.begin(), modes.end(), VK_PRESENT_MODE_FIFO_KHR) !=
       modes.end();
-  return fifoSupported ? VK_PRESENT_MODE_FIFO_KHR : modes.front();
+  VK_LOGI("Present modes enumerados: count=%u FIFO_reportado=%d; solicitando FIFO",
+          count, fifoReported ? 1 : 0);
+  for (uint32_t i = 0; i < count; ++i) {
+    VK_LOGI("Present mode disponível[%u]=%d", i,
+            static_cast<int>(modes[i]));
+  }
+  if (!fifoReported) {
+    VK_LOGI("Driver omitiu FIFO na enumeração; solicitando modo FIFO obrigatório pela especificação Vulkan");
+  }
+  return VK_PRESENT_MODE_FIFO_KHR;
 }
 
 void free_sync_objects_locked() {
