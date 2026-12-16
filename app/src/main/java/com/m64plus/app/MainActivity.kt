@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -107,7 +108,13 @@ private fun M64plusApp() {
     val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar", "Config.")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections, Icons.Rounded.Settings)
     val context = LocalContext.current
+    val activity = context as? ComponentActivity
     SideEffect {
+        activity?.requestedOrientation = if (isPlaying) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
         (context as? MainActivity)?.setGameBackAction(
             if (isPlaying) {
                 {
