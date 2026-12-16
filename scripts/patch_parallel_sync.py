@@ -14,16 +14,6 @@ if source.count(old_sync) != 1:
 source = source.replace(old_sync, new_sync, 1)
 print("Applied experimental ParaLLEl-RDP non-blocking SyncFull test")
 
-# Vulkan-only performance test: avoid blending the previous VI frame during
-# scanout. The N64 frame is still scanned out normally; this only disables the
-# extra previous-frame blend/deinterlace path on mobile GPUs.
-old_interlace = "bool interlacing = true, super_sampled_read_back = false, super_sampled_dither = true;"
-new_interlace = "bool interlacing = false, super_sampled_read_back = false, super_sampled_dither = true;"
-if source.count(old_interlace) != 1:
-    raise SystemExit("Could not find unique ParaLLEl-RDP interlacing flag")
-source = source.replace(old_interlace, new_interlace, 1)
-print("Applied Vulkan-only scanout optimization: previous-frame blending disabled")
-
 old = """\tunsigned index = vulkan->get_sync_index(vulkan->handle);
 
 \tif (!image)
