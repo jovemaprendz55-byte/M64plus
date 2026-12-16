@@ -51,11 +51,9 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     DisposableEffect(activity) {
-        val previousOrientation = activity?.requestedOrientation
         val decor = activity?.window?.decorView
         val previousUiVisibility = decor?.systemUiVisibility ?: 0
         val previousFlags = activity?.window?.attributes?.flags ?: 0
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         decor?.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
@@ -67,7 +65,6 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
             )
         onDispose {
             decor?.systemUiVisibility = previousUiVisibility
-            activity?.requestedOrientation = previousOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             if ((previousFlags and WindowManager.LayoutParams.FLAG_FULLSCREEN) == 0) {
                 activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             }
