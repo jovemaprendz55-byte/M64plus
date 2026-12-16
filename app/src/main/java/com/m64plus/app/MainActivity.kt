@@ -556,6 +556,13 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
     val has8BitStorage = vulkanCapabilities and 0x02 != 0
     val has16BitStorage = vulkanCapabilities and 0x04 != 0
     val hasExternalHost = vulkanCapabilities and 0x08 != 0
+    val hasShaderInt8 = vulkanCapabilities and 0x10 != 0
+    val hasSubgroupOps = vulkanCapabilities and 0x20 != 0
+    val hasComputeSubgroup = vulkanCapabilities and 0x40 != 0
+    val hasSubgroupSizeControl = vulkanCapabilities and 0x80 != 0
+    val subgroupSize = (vulkanCapabilities ushr 8) and 0xFF
+    val subgroupTileBinningCandidate = hasSubgroupOps && hasComputeSubgroup &&
+        hasSubgroupSizeControl && subgroupSize in 32..64
 
 
     LaunchedEffect(folderUriText, scanVersion) {
@@ -631,6 +638,30 @@ private fun GameFolderScreen(onRomsFound: (List<RomEntry>) -> Unit) {
                 color = Muted,
                 fontSize = 10.sp,
                 lineHeight = 15.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text("DIAGNÓSTICO DE COMPUTAÇÃO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Subgroup informado pelo driver: ${if (subgroupSize > 0) subgroupSize.toString() + " lanes" else "não disponível"}",
+                color = Color.White, fontSize = 11.sp
+            )
+            Text(
+                "Operações ballot/basic/vote/arithmetic: ${if (hasSubgroupOps) "suportadas" else "não confirmadas"}",
+                color = Muted, fontSize = 10.sp
+            )
+            Text(
+                "Subgrupos em compute: ${if (hasComputeSubgroup) "suportados" else "não confirmados"}  •  shaderInt8: ${if (hasShaderInt8) "suportado" else "não confirmado"}",
+                color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+            )
+            Text(
+                "Tile binning por subgrupo: " + when {
+                    vulkanCapabilities < 0 -> "verificando"
+                    subgroupTileBinningCandidate -> "hardware compatível (ainda depende da ativação no renderizador)"
+                    else -> "requisitos não confirmados; caminho alternativo provável"
+                },
+                color = if (subgroupTileBinningCandidate) Color(0xFF83D6A5) else Color(0xFFFFB36B),
+                fontSize = 10.sp, lineHeight = 15.sp
             )
         }
         Spacer(Modifier.height(16.dp))
