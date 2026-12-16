@@ -90,7 +90,7 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
 
         VkPhysicalDevice8BitStorageFeatures storage8{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_8BIT_STORAGE_FEATURES};
         VkPhysicalDevice16BitStorageFeatures storage16{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES};
-        VkPhysicalDeviceFloat16Int8Features float16int8{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT16_INT8_FEATURES};
+        VkPhysicalDeviceFloat16Int8FeaturesKHR float16int8{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FLOAT16_INT8_FEATURES_KHR};
         storage8.pNext = &storage16;
         storage16.pNext = &float16int8;
         VkPhysicalDeviceFeatures2 features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
@@ -128,7 +128,6 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
             flags |= (static_cast<jint>(std::min(subgroup.subgroupSize, 255u)) << SUBGROUP_SIZE_SHIFT);
 
             if (has_extension(extensions, VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME) &&
-                subgroupControl.computeFullSubgroups &&
                 subgroupControl.minSubgroupSize <= 32 &&
                 subgroupControl.maxSubgroupSize >= 32 &&
                 ((subgroupControl.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT) ||
@@ -138,8 +137,8 @@ Java_com_m64plus_app_VulkanProbe_nativeGetCapabilities(JNIEnv*, jobject) {
             }
         }
 
-        if (__builtin_popcount(static_cast<unsigned int>(flags)) >
-            __builtin_popcount(static_cast<unsigned int>(best))) best = flags;
+        if (__builtin_popcount(static_cast<unsigned int>(flags & 0xFF)) >
+            __builtin_popcount(static_cast<unsigned int>(best & 0xFF))) best = flags;
     }
 
     destroy_instance(instance, nullptr);
