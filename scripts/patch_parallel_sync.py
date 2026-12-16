@@ -13,6 +13,7 @@ if source.count(old_sync) != 1:
     raise SystemExit("Could not find unique ParaLLEl-RDP synchronous flag")
 source = source.replace(old_sync, new_sync, 1)
 print("Applied experimental ParaLLEl-RDP non-blocking SyncFull test")
+
 old = """\tunsigned index = vulkan->get_sync_index(vulkan->handle);
 
 \tif (!image)
@@ -40,7 +41,70 @@ new = """\tunsigned index = vulkan->get_sync_index(vulkan->handle);
 
 \tif (!image)
 """
-if old not in source:
-    raise SystemExit("Could not find complete_frame insertion point")
+if source.count(old) != 1:
+    raise SystemExit("Could not find unique complete_frame insertion point")
 path.write_text(source.replace(old, new, 1))
 print("Applied ParaLLEl-RDP sync-index guard")
+
+# ARM64 optimization: vectorize the masked RDRAM merge using NEON.
+# Preserve the scalar implementation's exact rule: any non-zero mask byte
+# selects the corresponding source byte (not merely the high bit).
+core_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_device.cpp"
+core = core_file.read_text()
+
+old_include = """#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
+"""
+new_include = """#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
+
+#if defined(__aarch64__) || defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
+"""
+if core.count(old_include) != 1:
+    raise SystemExit("Could not find unique SIMD include block in rdp_device.cpp")
+core = core.replace(old_include, new_include, 1)
+
+old_branch = """\t}
+#else
+\tauto * __restrict data32 = reinterpret_cast<const uint32_t *>(data_src);
+"""
+new_branch = """\t}
+#elif defined(__aarch64__) || defined(__ARM_NEON)
+\tsize_t i = 0;
+\tconst uint8x16_t zero = vdupq_n_u8(0);
+\tfor (; i + 16 <= size; i += 16)
+\t{
+\t\tuint8x16_t data = vld1q_u8(data_src + i);
+\t\tuint8x16_t mask = vld1q_u8(masked_src + i);
+\t\tuint8x16_t old = vld1q_u8(dst + i);
+\t\tuint8x16_t select = vmvnq_u8(vceqq_u8(mask, zero));
+\t\tvst1q_u8(dst + i, vbslq_u8(select, data, old));
+\t}
+
+\t// Keep the original word/byte behavior for any tail shorter than 16 bytes.
+\tauto * __restrict data32 = reinterpret_cast<const uint32_t *>(data_src);
+\tauto * __restrict mask32 = reinterpret_cast<const uint32_t *>(masked_src);
+\tauto * __restrict dst32 = reinterpret_cast<uint32_t *>(dst);
+\tfor (size_t word = i >> 2; word < (size >> 2); word++)
+\t{
+\t\tauto mask = mask32[word];
+\t\tif (mask == ~0u)
+\t\t\tdst32[word] = data32[word];
+\t\telse if (mask)
+\t\t{
+\t\t\tfor (unsigned j = 0; j < 4; j++)
+\t\t\t\tif (masked_src[4 * word + j])
+\t\t\t\t\tdst[4 * word + j] = data_src[4 * word + j];
+\t\t}
+\t}
+#else
+\tauto * __restrict data32 = reinterpret_cast<const uint32_t *>(data_src);
+"""
+if core.count(old_branch) != 1:
+    raise SystemExit("Could not find unique masked_memcpy SIMD branch in rdp_device.cpp")
+core_file.write_text(core.replace(old_branch, new_branch, 1))
+print("Applied ARM64 NEON masked RDRAM merge")
