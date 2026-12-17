@@ -219,11 +219,16 @@ FORCE_SLES = False
                             }
                             var lastPaused = false
                             var lastStatus = 0L
+                            var glidePerfWindowStart = SystemClock.elapsedRealtime()
+                            var glidePerfLastFrames = glide.nativeGlide64GetFrames()
                             while (active.get() && sessionId.get() == session) {
                                 val shouldPause = paused.get()
                                 if (shouldPause != lastPaused) {
                                     glide.nativeGlide64SetPaused(shouldPause)
                                     lastPaused = shouldPause
+                                    // Recomeça a janela ao pausar/retomar para não contar o tempo pausado.
+                                    glidePerfWindowStart = SystemClock.elapsedRealtime()
+                                    glidePerfLastFrames = glide.nativeGlide64GetFrames()
                                 }
                                 val now = SystemClock.elapsedRealtime()
                                 when (glide.nativeGlide64GetStateResult()) {
@@ -231,6 +236,20 @@ FORCE_SLES = False
                                     -1 -> Handler(Looper.getMainLooper()).post { status = "Falha ao carregar a partida." }
                                     2 -> Handler(Looper.getMainLooper()).post { status = "Partida salva com sucesso." }
                                     -2 -> Handler(Looper.getMainLooper()).post { status = "Falha ao salvar a partida." }
+                                }
+                                if (!shouldPause && now - glidePerfWindowStart >= 5000L) {
+                                    val currentFrames = glide.nativeGlide64GetFrames()
+                                    val elapsed = (now - glidePerfWindowStart).coerceAtLeast(1L)
+                                    val deltaFrames = (currentFrames - glidePerfLastFrames).coerceAtLeast(0)
+                                    val fps = deltaFrames * 1000.0 / elapsed.toDouble()
+                                    Log.i(
+                                        "M64plusPerf",
+                                        "PERF_GLIDE fps=%.1f frames=%d window_ms=%d".format(
+                                            java.util.Locale.US, fps, deltaFrames, elapsed
+                                        )
+                                    )
+                                    glidePerfWindowStart = now
+                                    glidePerfLastFrames = currentFrames
                                 }
                                 if (now - lastStatus >= 1000L) {
                                     val frames = glide.nativeGlide64GetFrames()
