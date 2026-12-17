@@ -86,6 +86,10 @@ uint64_t g_perf_present_ns = 0;
 uint64_t g_perf_begin_max_ns = 0;
 uint64_t g_perf_run_max_ns = 0;
 uint64_t g_perf_present_max_ns = 0;
+uint64_t g_perf_audio_callback_ns = 0;
+uint64_t g_perf_audio_callback_max_ns = 0;
+uint64_t g_perf_audio_callback_calls = 0;
+uint64_t g_perf_video_callback_calls = 0;
 uint64_t g_perf_skipped = 0;
 bool g_vulkan_ready = false;
 bool g_context_reset_done = false;
@@ -121,21 +125,39 @@ void audio_push_sample(int16_t sample) {
 }
 
 void audio_sample(int16_t left, int16_t right) {
-    std::lock_guard<std::mutex> lock(g_audio_mutex);
-    if (g_audio_size + 2 > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
-    audio_push_sample(left);
-    audio_push_sample(right);
+    using Clock = std::chrono::steady_clock;
+    const auto callbackStart = Clock::now();
+    {
+        std::lock_guard<std::mutex> lock(g_audio_mutex);
+        if (g_audio_size + 2 > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
+        audio_push_sample(left);
+        audio_push_sample(right);
+    }
+    const uint64_t elapsedNs = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - callbackStart).count());
+    g_perf_audio_callback_ns += elapsedNs;
+    ++g_perf_audio_callback_calls;
+    g_perf_audio_callback_max_ns = std::max(g_perf_audio_callback_max_ns, elapsedNs);
 }
 
 size_t audio_sample_batch(const int16_t* data, size_t frames) {
     if (!data) return 0;
-    std::lock_guard<std::mutex> lock(g_audio_mutex);
-    const size_t count = frames * 2;
-    // Keep stereo channel alignment and retain only the newest samples on overflow.
-    const size_t first = count > MAX_AUDIO_SAMPLES ? count - MAX_AUDIO_SAMPLES : 0;
-    const size_t incoming = count - first;
-    while (g_audio_size + incoming > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
-    for (size_t i = first; i < count; ++i) audio_push_sample(data[i]);
+    using Clock = std::chrono::steady_clock;
+    const auto callbackStart = Clock::now();
+    {
+        std::lock_guard<std::mutex> lock(g_audio_mutex);
+        const size_t count = frames * 2;
+        // Keep stereo channel alignment and retain only the newest samples on overflow.
+        const size_t first = count > MAX_AUDIO_SAMPLES ? count - MAX_AUDIO_SAMPLES : 0;
+        const size_t incoming = count - first;
+        while (g_audio_size + incoming > MAX_AUDIO_SAMPLES) audio_drop_oldest_pair();
+        for (size_t i = first; i < count; ++i) audio_push_sample(data[i]);
+    }
+    const uint64_t elapsedNs = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - callbackStart).count());
+    g_perf_audio_callback_ns += elapsedNs;
+    ++g_perf_audio_callback_calls;
+    g_perf_audio_callback_max_ns = std::max(g_perf_audio_callback_max_ns, elapsedNs);
     return frames;
 }
 void input_poll() {}
@@ -173,6 +195,7 @@ void video_refresh(const void* data, unsigned width, unsigned height, size_t) {
         const uint64_t presentNs = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::nanoseconds>(presentEnd - presentStart).count());
         g_perf_present_ns += presentNs;
+        ++g_perf_video_callback_calls;
         g_perf_present_max_ns = std::max(g_perf_present_max_ns, presentNs);
     }
 }
@@ -574,17 +597,30 @@ Java_com_m64plus_app_LibretroBridge_nativeRunFrame(JNIEnv*, jobject) {
             std::lock_guard<std::mutex> audioLock(g_audio_mutex);
             queuedSamples = g_audio_size;
         }
-        LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_max_ms=%.3f present_avg_ms=%.3f present_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
+        const double frameCount = static_cast<double>(g_perf_frames);
+        const double coreOtherNs = static_cast<double>(g_perf_run_ns) -
+            static_cast<double>(g_perf_present_ns) -
+            static_cast<double>(g_perf_audio_callback_ns);
+        LOGI("PERF_NATIVE frames=%llu begin_avg_ms=%.3f begin_max_ms=%.3f core_avg_ms=%.3f core_other_avg_ms=%.3f core_max_ms=%.3f present_avg_ms=%.3f present_calls=%llu present_max_ms=%.3f audio_cb_avg_ms=%.4f audio_cb_calls=%llu audio_cb_max_ms=%.3f skipped=%llu audio_queued_ms=%.1f",
              static_cast<unsigned long long>(g_perf_frames),
-             (g_perf_begin_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             (g_perf_begin_ns / frameCount) / 1000000.0,
              g_perf_begin_max_ns / 1000000.0,
-             (g_perf_run_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             (g_perf_run_ns / frameCount) / 1000000.0,
+             (coreOtherNs / frameCount) / 1000000.0,
              g_perf_run_max_ns / 1000000.0,
-             (g_perf_present_ns / static_cast<double>(g_perf_frames)) / 1000000.0,
+             (g_perf_present_ns / frameCount) / 1000000.0,
+             static_cast<unsigned long long>(g_perf_video_callback_calls),
              g_perf_present_max_ns / 1000000.0,
+             g_perf_audio_callback_calls
+                 ? (g_perf_audio_callback_ns / static_cast<double>(g_perf_audio_callback_calls)) / 1000000.0
+                 : 0.0,
+             static_cast<unsigned long long>(g_perf_audio_callback_calls),
+             g_perf_audio_callback_max_ns / 1000000.0,
              static_cast<unsigned long long>(g_perf_skipped),
              (queuedSamples / 2.0) / static_cast<double>(g_audio_sample_rate.load(std::memory_order_relaxed)) * 1000.0);
         g_perf_frames = g_perf_begin_ns = g_perf_run_ns = g_perf_present_ns = 0;
+        g_perf_audio_callback_ns = g_perf_audio_callback_max_ns = 0;
+        g_perf_audio_callback_calls = g_perf_video_callback_calls = 0;
         g_perf_begin_max_ns = g_perf_run_max_ns = g_perf_present_max_ns = g_perf_skipped = 0;
     }
 }
