@@ -1689,7 +1689,15 @@ void present_frame(unsigned frameW, unsigned frameH) {
     // reported on every present even when the window extent is unchanged.
     // Keep using the swapchain; recreate only for OUT_OF_DATE, SURFACE_LOST,
     // an actual window-size change, or an explicit reconfiguration.
-    VK_LOGW("vkQueuePresentKHR retornou VK_SUBOPTIMAL_KHR; mantendo swapchain");
+    // Alguns drivers Android retornam SUBOPTIMAL em toda apresentacao.
+    // Limita o aviso para evitar inundar o Logcat sem alterar a swapchain.
+    static std::atomic<uint64_t> suboptimalPresentCount{0};
+    const uint64_t suboptimalCount =
+        suboptimalPresentCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (suboptimalCount == 1 || suboptimalCount % 300 == 0) {
+      VK_LOGW("vkQueuePresentKHR retornou VK_SUBOPTIMAL_KHR; mantendo swapchain (ocorrencias=%llu)",
+              static_cast<unsigned long long>(suboptimalCount));
+    }
   } else if (pres != VK_SUCCESS) {
     VK_LOGW("vkQueuePresentKHR falhou: %d", static_cast<int>(pres));
     std::lock_guard<std::mutex> slock(fe.stateMutex);
