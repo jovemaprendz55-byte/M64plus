@@ -15,6 +15,7 @@ source = source.replace(old_sync, new_sync, 1)
 
 # Add low-overhead CPU-side timing to the Vulkan renderer source.
 NL = chr(10)
+TAB = chr(9)
 perf_include = "#include <assert.h>" + NL
 if source.count(perf_include) != 1:
     raise SystemExit("Could not find unique assert include in rdp.cpp")
