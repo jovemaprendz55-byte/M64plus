@@ -12,6 +12,67 @@ new_sync = "bool synchronous = false, divot_filter = true, gamma_dither = true;"
 if source.count(old_sync) != 1:
     raise SystemExit("Could not find unique ParaLLEl-RDP synchronous flag")
 source = source.replace(old_sync, new_sync, 1)
+
+# Add low-overhead CPU-side timing to the Vulkan renderer source.
+NL = chr(10)
+perf_include = "#include <assert.h>" + NL
+if source.count(perf_include) != 1:
+    raise SystemExit("Could not find unique assert include in rdp.cpp")
+source = source.replace(perf_include, perf_include + "#include <chrono>" + NL, 1)
+perf_anchor = "extern retro_environment_t environ_cb;" + NL + NL + "namespace RDP" + NL
+perf_helper = r'''extern retro_environment_t environ_cb;
+
+// Low-overhead CPU-side timing for Vulkan/ParaLLEl-RDP stages.
+namespace
+{
+enum PerfStage { PERF_COMMANDS, PERF_WAIT_SYNC, PERF_SIGNAL_TIMELINE, PERF_SCANOUT, PERF_BEGIN_CONTEXT, PERF_STAGE_COUNT };
+struct PerfStats { uint64_t total_ns = 0, max_ns = 0, calls = 0; };
+static PerfStats perf_stats[PERF_STAGE_COUNT];
+static const char *perf_names[PERF_STAGE_COUNT] = { "process_commands", "wait_sync_index", "signal_timeline", "scanout", "begin_frame_context" };
+static auto perf_window_start = std::chrono::steady_clock::now();
+class PerfScope
+{
+public:
+ explicit PerfScope(PerfStage stage_) : stage(stage_), start(std::chrono::steady_clock::now()) {}
+ ~PerfScope()
+ {
+  uint64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
+  auto &stat = perf_stats[stage]; stat.total_ns += ns; stat.calls++; if (ns > stat.max_ns) stat.max_ns = ns;
+  auto now = std::chrono::steady_clock::now();
+  if (now - perf_window_start >= std::chrono::seconds(2))
+  {
+   for (unsigned i = 0; i < PERF_STAGE_COUNT; i++)
+   {
+    const auto &v = perf_stats[i];
+    log_cb(RETRO_LOG_INFO, "VULKAN_STAGE %s avg_ms=%.3f max_ms=%.3f calls=%llu\n", perf_names[i],
+      v.calls ? double(v.total_ns) / double(v.calls) / 1.0e6 : 0.0,
+      double(v.max_ns) / 1.0e6, (unsigned long long)v.calls);
+    perf_stats[i] = PerfStats{};
+   }
+   perf_window_start = now;
+  }
+ }
+private:
+ PerfStage stage; std::chrono::steady_clock::time_point start;
+};
+}
+
+namespace RDP
+'''
+if source.count(perf_anchor) != 1:
+    raise SystemExit("Could not find unique Vulkan timing helper insertion point")
+source = source.replace(perf_anchor, perf_helper, 1)
+timing_edits = [
+    ("void process_commands()" + NL + "{", "void process_commands()" + NL + "{" + NL + "\tPerfScope perf_scope(PERF_COMMANDS);"),
+    (TAB + "vulkan->wait_sync_index(vulkan->handle);", TAB + "{ PerfScope perf_scope(PERF_WAIT_SYNC); vulkan->wait_sync_index(vulkan->handle); }"),
+    (TAB + "timeline_value = frontend->signal_timeline();", TAB + "{ PerfScope perf_scope(PERF_SIGNAL_TIMELINE); timeline_value = frontend->signal_timeline(); }"),
+    (TAB + "auto image = frontend->scanout(opts);", TAB + "ImageHandle image;" + NL + TAB + "{ PerfScope perf_scope(PERF_SCANOUT); image = frontend->scanout(opts); }"),
+    (TAB + "frontend->begin_frame_context();", TAB + "{ PerfScope perf_scope(PERF_BEGIN_CONTEXT); frontend->begin_frame_context(); }"),
+]
+for old, new in timing_edits:
+    if source.count(old) != 1:
+        raise SystemExit("Could not find unique Vulkan timing target: " + old)
+    source = source.replace(old, new, 1)
 print("Applied experimental ParaLLEl-RDP non-blocking SyncFull test")
 
 old = """\tunsigned index = vulkan->get_sync_index(vulkan->handle);
