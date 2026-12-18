@@ -323,3 +323,67 @@ if renderer.count(old_pages) != 1:
 renderer_file.write_text(renderer.replace(old_pages, new_pages, 1))
 print("Applied batched ARM64 dirty-page staging copies")
 
+# Experimental fallback path used when RDRAM is not host-mappable (POCO/Mali).
+# Coalesce contiguous masked/direct 1 KiB pages into fewer CPU copies and
+# fewer VkBufferCopy regions, while preserving per-page resolve/write-mask indices.
+old_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
+\t\tfor (size_t i = 0; i < num_packed_pages; i++)
+\t\t{
+\t\t\tuint32_t base_index = 32 * i;
+\t\t\tuint32_t tmp = incoherent.page_to_masked_copy[i] | incoherent.page_to_direct_copy[i];
+\t\t\tUtil::for_each_bit(tmp, [&](unsigned index) {
+\t\t\t\tunsigned bit = index;
+\t\t\t\tindex += base_index;
+\t\t\t\tif ((1u << bit) & incoherent.page_to_masked_copy[i])
+\t\t\t\t\tmasked_page_copies.push_back(index);
+\t\t\t\telse
+\t\t\t\t{
+\t\t\t\t\tVkBufferCopy copy = {};
+\t\t\t\t\tcopy.size = ImplementationConstants::IncoherentPageSize;
+\t\t\t\t\tcopy.dstOffset = copy.srcOffset = index * ImplementationConstants::IncoherentPageSize;
+\t\t\t\t\tbuffer_copies.push_back(copy);
+\t\t\t\t\tto_clear_write_mask.push_back(index);
+\t\t\t\t}
+\t\t\t\tmemcpy(mapped_rdram + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       incoherent.host_rdram + ImplementationConstants::IncoherentPageSize * index,
+\t\t\t\t       ImplementationConstants::IncoherentPageSize);
+\t\t\t});
+\t\t\tincoherent.page_to_masked_copy[i] = 0;
+\t\t\tincoherent.page_to_direct_copy[i] = 0;
+\t\t}"""
+new_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
+\t\tfor (size_t i = 0; i < num_packed_pages; i++)
+\t\t{
+\t\t\tuint32_t base_index = 32 * i;
+\t\t\tuint32_t masked_bits = incoherent.page_to_masked_copy[i];
+\t\t\tuint32_t direct_bits = incoherent.page_to_direct_copy[i];
+\t\t\tUtil::for_each_bit_range(masked_bits, [&](unsigned index, unsigned count) {
+\t\t\t\tindex += base_index;
+\t\t\t\tfor (unsigned page = 0; page < count; page++)
+\t\t\t\t\tmasked_page_copies.push_back(index + page);
+\t\t\t\tsize_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;
+\t\t\t\tmemcpy(mapped_rdram + offset, incoherent.host_rdram + offset,
+\t\t\t\t       size_t(count) * ImplementationConstants::IncoherentPageSize);
+\t\t\t});
+\t\t\tUtil::for_each_bit_range(direct_bits, [&](unsigned index, unsigned count) {
+\t\t\t\tindex += base_index;
+\t\t\t\tVkBufferCopy copy = {};
+\t\t\t\tcopy.size = VkDeviceSize(count) * ImplementationConstants::IncoherentPageSize;
+\t\t\t\tcopy.dstOffset = copy.srcOffset = VkDeviceSize(index) * ImplementationConstants::IncoherentPageSize;
+\t\t\t\tbuffer_copies.push_back(copy);
+\t\t\t\tfor (unsigned page = 0; page < count; page++)
+\t\t\t\t\tto_clear_write_mask.push_back(index + page);
+\t\t\t\tsize_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;
+\t\t\t\tmemcpy(mapped_rdram + offset, incoherent.host_rdram + offset,
+\t\t\t\t       size_t(count) * ImplementationConstants::IncoherentPageSize);
+\t\t\t});
+\t\t\tincoherent.page_to_masked_copy[i] = 0;
+\t\t\tincoherent.page_to_direct_copy[i] = 0;
+\t\t}"""
+if renderer.count(old_fallback) != 1:
+    raise SystemExit("Could not find unique non-host-mappable fallback block")
+renderer = renderer.replace(old_fallback, new_fallback, 1)
+renderer_file.write_text(renderer)
+print("Applied coalesced non-host-mappable RDRAM staging")
+
+
