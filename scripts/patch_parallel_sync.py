@@ -108,6 +108,134 @@ if source.count(old) != 1:
 path.write_text(source.replace(old, new, 1))
 print("Applied ParaLLEl-RDP sync-index guard")
 
+
+# Add low-overhead fallback-path CPU profiling to the renderer and readback worker.
+renderer_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_renderer.cpp"
+renderer = renderer_file.read_text()
+renderer_include = '#include "timer.hpp"' + NL
+if renderer.count(renderer_include) != 1:
+    raise SystemExit("Could not find unique renderer timer include")
+renderer = renderer.replace(renderer_include, renderer_include + "#include <chrono>" + NL + "#include <mutex>" + NL, 1)
+renderer_anchor = "namespace RDP" + NL + "{"
+renderer_helper = r'''namespace RDP
+{
+namespace
+{
+struct CoherencyPerfStats { uint64_t ns[3] = {}; uint64_t max_ns[3] = {}; uint64_t calls[3] = {}; uint64_t bytes[3] = {}; };
+static CoherencyPerfStats coherency_perf;
+static std::chrono::steady_clock::time_point coherency_perf_start = std::chrono::steady_clock::now();
+static std::mutex coherency_perf_mutex;
+static const char *coherency_perf_names[3] = { "staging_cpu", "readback_fence_wait", "masked_merge_cpu" };
+static void record_coherency_perf(unsigned stage, uint64_t elapsed_ns, uint64_t bytes)
+{
+    std::lock_guard<std::mutex> lock(coherency_perf_mutex);
+    coherency_perf.ns[stage] += elapsed_ns;
+    coherency_perf.calls[stage]++;
+    coherency_perf.bytes[stage] += bytes;
+    if (elapsed_ns > coherency_perf.max_ns[stage]) coherency_perf.max_ns[stage] = elapsed_ns;
+    auto now = std::chrono::steady_clock::now();
+    if (now - coherency_perf_start >= std::chrono::seconds(2))
+    {
+        for (unsigned i = 0; i < 3; i++)
+        {
+            LOGI("VULKAN_COHERENCY %s avg_ms=%.3f max_ms=%.3f calls=%llu bytes=%llu\n",
+                 coherency_perf_names[i],
+                 coherency_perf.calls[i] ? double(coherency_perf.ns[i]) / double(coherency_perf.calls[i]) / 1.0e6 : 0.0,
+                 double(coherency_perf.max_ns[i]) / 1.0e6,
+                 (unsigned long long)coherency_perf.calls[i],
+                 (unsigned long long)coherency_perf.bytes[i]);
+        }
+        coherency_perf = CoherencyPerfStats{};
+        coherency_perf_start = now;
+    }
+}
+}
+'''
+if renderer.count(renderer_anchor) != 1:
+    raise SystemExit("Could not find unique renderer namespace")
+renderer = renderer.replace(renderer_anchor, renderer_helper, 1)
+
+# Host-allocation path: measure the masked-page staging map/copy/unmap as one CPU interval.
+stage_anchor = '''		auto *mapped_staging = static_cast<uint8_t *>(device->map_host_buffer(*incoherent.staging_rdram,
+		                                                                      Vulkan::MEMORY_ACCESS_WRITE_BIT));'''
+stage_new = '''		auto staging_start = std::chrono::steady_clock::now();
+		auto *mapped_staging = static_cast<uint8_t *>(device->map_host_buffer(*incoherent.staging_rdram,
+		                                                                      Vulkan::MEMORY_ACCESS_WRITE_BIT));'''
+if renderer.count(stage_anchor) != 1:
+    raise SystemExit("Could not find unique host-allocation staging map")
+renderer = renderer.replace(stage_anchor, stage_new, 1)
+stage_end = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);
+	}
+	else'''
+stage_end_new = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);
+		record_coherency_perf(0, std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - staging_start).count(),
+		                      uint64_t(masked_page_copies.size()) * ImplementationConstants::IncoherentPageSize);
+	}
+	else'''
+if renderer.count(stage_end) != 1:
+    raise SystemExit("Could not find host-allocation staging end")
+renderer = renderer.replace(stage_end, stage_end_new, 1)
+
+# Non-host-allocation path: measure CPU writes into the staging buffer separately from GPU execution.
+nonhost_anchor = '''		auto *mapped_rdram = static_cast<uint8_t *>(device->map_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT));
+
+		size_t num_packed_pages'''
+nonhost_new = '''		auto staging_start = std::chrono::steady_clock::now();
+		auto *mapped_rdram = static_cast<uint8_t *>(device->map_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT));
+
+		size_t num_packed_pages'''
+if renderer.count(nonhost_anchor) != 1:
+    raise SystemExit("Could not find unique non-host staging map")
+renderer = renderer.replace(nonhost_anchor, nonhost_new, 1)
+nonhost_end = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);
+	}
+
+	if (!masked_page_copies.empty())'''
+nonhost_end_new = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);
+		record_coherency_perf(0, std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - staging_start).count(),
+		                      uint64_t(masked_page_copies.size()) * ImplementationConstants::IncoherentPageSize);
+	}
+
+	if (!masked_page_copies.empty())'''
+if renderer.count(nonhost_end) != 1:
+    raise SystemExit("Could not find non-host staging end")
+renderer = renderer.replace(nonhost_end, nonhost_end_new, 1)
+renderer_file.write_text(renderer)
+print("Applied Vulkan staging CPU timing")
+
+# The readback worker reports GPU-fence wait and CPU masked merge separately.
+device_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_device.cpp"
+device = device_file.read_text()
+device_include = "#include <chrono>" + NL
+if device.count(device_include) != 1:
+    raise SystemExit("Could not find unique chrono include in rdp_device.cpp")
+device = device.replace(device_include, device_include + "#include <mutex>" + NL, 1)
+device_anchor = "namespace RDP" + NL + "{"
+if device.count(device_anchor) != 1:
+    raise SystemExit("Could not find unique rdp_device namespace")
+device = device.replace(device_anchor, renderer_helper, 1)
+
+wait_old = '''	if (work.fence)
+		work.fence->wait();'''
+wait_new = '''	if (work.fence)
+	{
+		auto wait_start = std::chrono::steady_clock::now();
+		work.fence->wait();
+		record_coherency_perf(1, std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - wait_start).count(), 0);
+	}'''
+if device.count(wait_old) != 1:
+    raise SystemExit("Could not find unique readback fence wait")
+device = device.replace(wait_old, wait_new, 1)
+merge_old = '''			masked_memcpy(work.dst + copy.dst_offset, mapped_data, mapped_mask, copy.size);'''
+merge_new = '''			auto merge_start = std::chrono::steady_clock::now();
+			masked_memcpy(work.dst + copy.dst_offset, mapped_data, mapped_mask, copy.size);
+			record_coherency_perf(2, std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - merge_start).count(), copy.size);'''
+if device.count(merge_old) != 1:
+    raise SystemExit("Could not find unique masked merge call")
+device = device.replace(merge_old, merge_new, 1)
+device_file.write_text(device)
+print("Applied Vulkan readback wait and CPU merge timing")
+
 # ARM64 optimization: vectorize the masked RDRAM merge using NEON.
 # Preserve the scalar implementation's exact rule: any non-zero mask byte
 # selects the corresponding source byte (not merely the high bit).
