@@ -193,7 +193,7 @@ nonhost_end = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::
 	if (!masked_page_copies.empty())'''
 nonhost_end_new = '''		device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);
 		record_coherency_perf(0, std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - staging_start).count(),
-		                      uint64_t(masked_page_copies.size()) * ImplementationConstants::IncoherentPageSize);
+		                      uint64_t(masked_page_copies.size() + buffer_copies.size()) * ImplementationConstants::IncoherentPageSize);
 	}
 
 	if (!masked_page_copies.empty())'''
