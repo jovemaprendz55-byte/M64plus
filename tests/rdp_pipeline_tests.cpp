@@ -103,7 +103,8 @@ void test_dma_rejections() {
 } // namespace
 
 int main() {
-    test_command_decoder();\n    test_split_command_accumulation();
+    test_command_decoder();
+    test_split_command_accumulation();
     test_dram_dma();
     test_xbus_wrap();
     test_dma_rejections();
