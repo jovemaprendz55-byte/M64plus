@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.LockSupport
 
 @Composable
-internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
+internal fun GameScreen(game: String, romUri: String, selectedProfile: String, onExit: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     DisposableEffect(activity) {
@@ -98,7 +98,11 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
     fun requestSaveState(save: Boolean) {
         val safeGame = game.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40).ifBlank { "game" }
         val stateDirectory = File(context.filesDir, "m64plus-states").apply { mkdirs() }
-        val backendSuffix = if (glideBackend.get()) "glide64" else "vulkan"
+        val backendSuffix = when {
+            glideBackend.get() || selectedProfile == "glide64" -> "glide64"
+            selectedProfile == "vulkan_new" -> "vulkan_new"
+            else -> "vulkan"
+        }
         val stateFile = File(stateDirectory, "${safeGame}_${romUri.hashCode()}_${backendSuffix}_slot_${selectedSaveSlot}.state")
         if (!save && !stateFile.isFile) {
             status = "Slot $selectedSaveSlot ainda está vazio."
@@ -164,9 +168,8 @@ internal fun GameScreen(game: String, romUri: String, onExit: () -> Unit) {
 
                         // O modo de teste agora mantém uma sessão Glide64 contínua na Surface do jogo.
                         val preferences = context.getSharedPreferences("m64plus", 0)
-                        val selectedProfile = preferences.getString("emulation_profile", "vulkan") ?: "vulkan"
                         val useGlide64 = selectedProfile == "glide64" ||
-                            preferences.getBoolean("glide64_test_pending", false)
+                            (selectedProfile != "vulkan_new" && preferences.getBoolean("glide64_test_pending", false))
                         if (useGlide64) {
                             preferences.edit().putBoolean("glide64_test_pending", false).apply()
                             val glideConfig = File(context.filesDir, "glide64-config").apply { mkdirs() }
@@ -268,8 +271,10 @@ FORCE_SLES = False
 
                         val corePath = File(context.applicationInfo.nativeLibraryDir,
                             "libmupen64plus_next_libretro.so").absolutePath
-                        val systemDir = File(context.filesDir, "n64-system").apply { mkdirs() }.absolutePath
-                        val saveDir = File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
+                        val profileStorageName = if (selectedProfile == "vulkan_new") "vulkan-new-profile" else "vulkan-profile"
+                        val profileStorage = File(context.filesDir, profileStorageName).apply { mkdirs() }
+                        val systemDir = File(profileStorage, "n64-system").apply { mkdirs() }.absolutePath
+                        val saveDir = File(profileStorage, "n64-saves").apply { mkdirs() }.absolutePath
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error(bridge.nativeGetLastError().ifBlank { "Falha desconhecida ao iniciar Vulkan." })
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
