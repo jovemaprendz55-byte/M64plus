@@ -119,6 +119,9 @@ private fun M64plusApp() {
     val tabs = listOf("Início", "Jogos", "Favoritos", "Adicionar", "Config.")
     val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Collections, Icons.Rounded.Favorite, Icons.Rounded.Collections, Icons.Rounded.Settings)
     val context = LocalContext.current
+    var selectedEmulationProfile by remember {
+        mutableStateOf(context.getSharedPreferences("m64plus", 0).getString("emulation_profile", "vulkan") ?: "vulkan")
+    }
     val activity = remember(context) {
         var current: Context = context
         var found: ComponentActivity? = null
@@ -171,7 +174,7 @@ private fun M64plusApp() {
         Column(if (isPlaying) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             if (selectedGame != null) {
                 if (isPlaying && selectedRomUri != null) {
-                    GameScreen(selectedGame!!, selectedRomUri!!) {
+                    GameScreen(selectedGame!!, selectedRomUri!!, selectedEmulationProfile) {
                         // SAIR deve encerrar a sessão e voltar diretamente à tela inicial.
                         isPlaying = false
                         selectedGame = null
@@ -179,13 +182,16 @@ private fun M64plusApp() {
                         selectedTab = 0
                     }
                 } else {
-                    GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, {
+                    GameDetailsScreen(selectedGame!!, selectedGame in favorites, scannedRoms.any { it.name == selectedGame }, selectedRomUri, selectedEmulationProfile, {
                         selectedGame = null
                         selectedRomUri = null
                         isPlaying = false
                     }, onToggleFavorite = {
                         val game = selectedGame!!
                         if (game in favorites) favorites.remove(game) else favorites.add(game)
+                    }, onProfileChange = { profile ->
+                        selectedEmulationProfile = profile
+                        context.getSharedPreferences("m64plus", 0).edit().putString("emulation_profile", profile).apply()
                     }, onPlay = {
                         // Solicita a rotação antes de criar a SurfaceView e os controles Compose.
                         (activity as? MainActivity)?.setGameOrientation(true)
@@ -470,7 +476,7 @@ private fun LibraryScreen(favorites: List<String>, scannedRoms: List<RomEntry>, 
 }
 
 @Composable
-private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, romUri: String?, onBack: () -> Unit, onToggleFavorite: () -> Unit, onPlay: () -> Unit) {
+private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boolean, romUri: String?, selectedProfile: String, onBack: () -> Unit, onToggleFavorite: () -> Unit, onProfileChange: (String) -> Unit, onPlay: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Night).verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(22.dp))
         TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
@@ -517,12 +523,20 @@ private fun GameDetailsScreen(game: String, isFavorite: Boolean, isImported: Boo
             Text(if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos")
         }
         Spacer(Modifier.height(10.dp))
+        Text("PERFIL DE EMULAÇÃO", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = selectedProfile == "glide64", onClick = { onProfileChange("glide64") }, label = { Text("Glide64-Accurate • estável") })
+            FilterChip(selected = selectedProfile == "vulkan", onClick = { onProfileChange("vulkan") }, label = { Text("Vulkan atual • ParaLLEl-RDP") })
+            FilterChip(selected = selectedProfile == "vulkan_new", onClick = { onProfileChange("vulkan_new") }, label = { Text("Novo Vulkan • experimental") })
+        }
+        Spacer(Modifier.height(10.dp))
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth(), enabled = romUri != null, shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(disabledContainerColor = Color(0xFF26334D))) {
-            Text(if (romUri != null) "INICIAR JOGO • VULKAN" else "ROM NÃO ASSOCIADA", color = if (romUri != null) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(if (romUri == null) "ROM NÃO ASSOCIADA" else when (selectedProfile) { "glide64" -> "INICIAR JOGO • GLIDE64"; "vulkan_new" -> "INICIAR JOGO • NOVO VULKAN"; else -> "INICIAR JOGO • VULKAN" }, color = if (romUri != null) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(14.dp))
-        Text("Modo experimental: ParaLLEl-RDP via Vulkan. A compatibilidade depende das extensões e do driver do aparelho; áudio e controles ainda precisam de validação física.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+        Text(when (selectedProfile) { "glide64" -> "Perfil Glide64-Accurate. Mantido separado do renderizador Vulkan."; "vulkan_new" -> "Novo perfil experimental isolado. Nesta primeira etapa ele usa a ponte Vulkan existente com pastas próprias; o renderizador independente será desenvolvido nas próximas etapas."; else -> "Perfil Vulkan atual: ParaLLEl-RDP. Mantido para comparação com o novo perfil." }, color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -828,6 +842,27 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+                .clickable { chooseProfile("vulkan_new") }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = selectedProfile == "vulkan_new",
+                onClick = { chooseProfile("vulkan_new") },
+                colors = RadioButtonDefaults.colors(selectedColor = Blue, unselectedColor = Muted)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Novo Vulkan • experimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Perfil novo com armazenamento separado. Renderizador independente em desenvolvimento.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            if (selectedProfile == "vulkan_new") {
+                Text("SELECIONADO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
                 .clickable { chooseProfile("glide64") }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -848,7 +883,7 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Text(
-            "O perfil escolhido fica salvo e será aplicado na próxima vez que você abrir um jogo. Você pode voltar a esta tela para trocar entre Vulkan e Glide64-Accurate.",
+            "O perfil escolhido fica salvo e será aplicado na próxima vez que você abrir um jogo. Você pode alternar entre Vulkan atual, Novo Vulkan experimental e Glide64-Accurate.",
             color = Muted, fontSize = 11.sp, lineHeight = 17.sp
         )
         Spacer(Modifier.height(20.dp))

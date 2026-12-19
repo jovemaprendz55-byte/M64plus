@@ -150,6 +150,8 @@ struct retro_hw_render_interface_vulkan_local {
 // ---------------------------------------------------------------------------
 struct VulkanFns {
   void* lib = nullptr;
+  std::string loadedDriverKey;
+  bool bcnPatchAttempted = false;
   PFN_vkGetInstanceProcAddr gipa = nullptr;
   PFN_vkCreateInstance createInstance = nullptr;
   PFN_vkDestroyInstance destroyInstance = nullptr;
@@ -197,9 +199,11 @@ struct VulkanFns {
   PFN_vkGetSwapchainImagesKHR getSwapchainImages = nullptr;
   PFN_vkAcquireNextImageKHR acquireNextImage = nullptr;
   PFN_vkQueuePresentKHR queuePresent = nullptr;
-};
-
-VulkanFns g_fn;
+};// Cada perfil mantém sua própria tabela de funções. Os ponteiros device-level// são obtidos de VkDevice específico e não podem ser compartilhados entre perfis.
+VulkanFns g_fn_legacy;
+VulkanFns g_fn_new;
+VulkanFns* g_active_fn = &g_fn_legacy;
+#define g_fn (*g_active_fn)
 
 void clear_instance_and_device_fns() {
   g_fn.destroyInstance = nullptr;
@@ -248,10 +252,8 @@ std::string g_hookLibDir;
 std::string g_tmpDir;
 std::string g_customDriverDir;
 std::string g_customDriverName;
-std::string g_loadedDriverKey;
 std::string g_freedrenoPreset;
 bool g_adrenoTurbo = false;
-bool g_bcnPatchAttempted = false;
 
 std::string ensure_trailing_slash(const char* raw) {
   if (!raw || !*raw) return {};
@@ -340,8 +342,8 @@ void close_loader_lib() {
     dlclose(g_fn.lib);
   }
   g_fn = VulkanFns{};
-  g_loadedDriverKey.clear();
-  g_bcnPatchAttempted = false;
+  g_fn.loadedDriverKey.clear();
+  g_fn.bcnPatchAttempted = false;
 }
 
 bool load_loader() {
@@ -349,7 +351,7 @@ bool load_loader() {
   const std::string desiredKey =
       g_customDriverDir + "|" + g_customDriverName;
   if (g_fn.lib && g_fn.gipa && g_fn.createInstance &&
-      g_loadedDriverKey == desiredKey) {
+      g_fn.loadedDriverKey == desiredKey) {
 #if defined(LOOPGAMER_HAS_ADRENOTOOLS)
     adrenotools_set_turbo(g_adrenoTurbo);
 #endif
@@ -393,12 +395,9 @@ bool load_loader() {
         redirectDir.empty() ? nullptr : redirectDir.c_str(),
         nullptr);
     if (g_fn.lib) {
-      adrenotools_set_turbo(g_adrenoTurbo);
-      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
-              g_adrenoTurbo ? 1 : 0);
-    } else {
-      VK_LOGW("adrenotools_open_libvulkan falhou; usando driver do sistema");
-    }
+      adrenotools_set_turbo(g_adrenoTurbo);      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
+              g_adrenoTurbo ? 1 : 0);    } else {
+      VK_LOGW("adrenotools_open_libvulkan falhou; usando driver do sistema");    }
   } else if (g_adrenoTurbo) {
     adrenotools_set_turbo(true);
   }
@@ -436,7 +435,7 @@ bool load_loader() {
     close_loader_lib();
     return false;
   }
-  g_loadedDriverKey = desiredKey;
+  g_fn.loadedDriverKey = desiredKey;
   return true;
 }
 
@@ -518,7 +517,15 @@ struct VkFe {
   retro_hw_render_interface_vulkan_local iface{};
 };
 
-VkFe g_fe;
+// Estado Vulkan separado por perfil. Só um perfil fica ativo por vez;
+// isso preserva o contrato do core e evita sessões concorrentes no mesmo Surface.
+VkFe g_fe_legacy;
+VkFe g_fe_new;
+VkFe* g_active_fe = &g_fe_legacy;
+#define g_fe (*g_active_fe)
+// Identifica a sessão selecionada para diagnóstico e futura seleção de instância.
+// 1 = Vulkan legado; 2 = novo Vulkan experimental. Ainda compartilham o frontend.
+int g_selectedProfileId = 1;
 
 bool device_has_extension(VkPhysicalDevice pd, const char* extName) {
   if (!g_fn.enumDevExt) return false;
@@ -586,16 +593,13 @@ bool load_device_fns() {
   LOADD(createFence, "vkCreateFence")
   LOADD(destroyFence, "vkDestroyFence")
   LOADD(waitForFences, "vkWaitForFences")
-  LOADD(resetFences, "vkResetFences")
-  LOADD(createSemaphore, "vkCreateSemaphore")
+  LOADD(resetFences, "vkResetFences")  LOADD(createSemaphore, "vkCreateSemaphore")
   LOADD(destroySemaphore, "vkDestroySemaphore")
-  LOADD(createSwapchain, "vkCreateSwapchainKHR")
-  LOADD(destroySwapchain, "vkDestroySwapchainKHR")
+  LOADD(createSwapchain, "vkCreateSwapchainKHR")  LOADD(destroySwapchain, "vkDestroySwapchainKHR")
   LOADD(getSwapchainImages, "vkGetSwapchainImagesKHR")
   LOADD(acquireNextImage, "vkAcquireNextImageKHR")
   LOADD(queuePresent, "vkQueuePresentKHR")
-#undef LOADD
-  return true;
+#undef LOADD  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -787,15 +791,12 @@ bool choose_swapchain_format() {
     return VkSurfaceFormatKHR{VK_FORMAT_UNDEFINED,
                               VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
   };
-
   // UNORM evita dupla conversão gama quando cores entregam BGRA/RGBA UNORM
   // (PPSSPP usa VK_FORMAT_B8G8R8A8_UNORM diretamente).
   const VkFormat preferred[] = {
-      VK_FORMAT_B8G8R8A8_UNORM,
-      VK_FORMAT_R8G8B8A8_UNORM,
+      VK_FORMAT_B8G8R8A8_UNORM,      VK_FORMAT_R8G8B8A8_UNORM,
       VK_FORMAT_B8G8R8A8_SRGB,
-      VK_FORMAT_R8G8B8A8_SRGB,
-  };
+      VK_FORMAT_R8G8B8A8_SRGB,  };
   VkSurfaceFormatKHR pick{VK_FORMAT_UNDEFINED,
                           VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
   for (VkFormat f : preferred) {
@@ -988,14 +989,11 @@ bool create_swapchain() {
       g_fn.createSwapchain(g_fe.device, &sci, nullptr, &g_fe.swapchain);
   if (scRes != VK_SUCCESS || g_fe.swapchain == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateSwapchainKHR falhou: %d", static_cast<int>(scRes));
-    return false;
-  }
+    return false;  }
 
   uint32_t imgCount = 0;
   if (g_fn.getSwapchainImages(g_fe.device, g_fe.swapchain, &imgCount,
-                              nullptr) != VK_SUCCESS ||
-      imgCount == 0) {
-    return false;
+                              nullptr) != VK_SUCCESS ||      imgCount == 0) {    return false;
   }
   g_fe.swapImages.resize(imgCount);
   if (g_fn.getSwapchainImages(g_fe.device, g_fe.swapchain, &imgCount,
@@ -1189,15 +1187,12 @@ uint32_t cb_get_sync_index_mask(void* handle) {
   return static_cast<VkFe*>(handle)->syncMask;
 }
 
-void cb_set_command_buffers(void* handle, uint32_t num_cmd,
-                            const VkCommandBuffer* cmd) {
+void cb_set_command_buffers(void* handle, uint32_t num_cmd,                            const VkCommandBuffer* cmd) {
   VkFe& fe = *static_cast<VkFe*>(handle);
   fe.pendingCmds.clear();
   if (cmd && num_cmd > 0) {
-    fe.pendingCmds.reserve(num_cmd);
-    for (uint32_t i = 0; i < num_cmd; ++i) {
-      if (cmd[i] != VK_NULL_HANDLE) {
-        fe.pendingCmds.push_back(cmd[i]);
+    fe.pendingCmds.reserve(num_cmd);    for (uint32_t i = 0; i < num_cmd; ++i) {
+      if (cmd[i] != VK_NULL_HANDLE) {        fe.pendingCmds.push_back(cmd[i]);
       }
     }
   }
@@ -1390,16 +1385,13 @@ void consume_signal_semaphore() {
 }
 
 bool acquire_frame() {
-  VkFe& fe = g_fe;
-  fe.frameValid = false;
+  VkFe& fe = g_fe;  fe.frameValid = false;
   fe.hasImage = false;
   fe.pendingCmds.clear();
-  fe.pendingSems.clear();
-  fe.signalSem = VK_NULL_HANDLE;
+  fe.pendingSems.clear();  fe.signalSem = VK_NULL_HANDLE;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.swapchain == VK_NULL_HANDLE || fe.slots.empty()) {
-    return false;
-  }
+    return false;  }
 
   // Detecta mudança de tamanho do SurfaceTexture (setDefaultBufferSize pós-load)
   if (fe.window) {
@@ -1591,17 +1583,14 @@ void present_frame(unsigned frameW, unsigned frameH) {
   si.signalSemaphoreCount = sigCount;
   si.pSignalSemaphores = signals;
 
-  VkResult pres = VK_SUCCESS;
-  bool needConsumeSignal = false;
+  VkResult pres = VK_SUCCESS;  bool needConsumeSignal = false;
   bool fatalDeviceLost = false;
-  {
-    // queueMutex protege VkQueue contra corrida com threads de render do core
+  {    // queueMutex protege VkQueue contra corrida com threads de render do core
     // (ex.: Worker Vulkan do PPSSPP via lock_queue/unlock_queue).
     std::lock_guard<std::recursive_mutex> lock(fe.queueMutex);
     VkResult subRes = g_fn.queueSubmit(fe.queue, 1, &si, fs.fence);
     if (subRes != VK_SUCCESS) {
-      VK_LOGE("vkQueueSubmit falhou: %d", static_cast<int>(subRes));
-      fe.hasAcquired = false;
+      VK_LOGE("vkQueueSubmit falhou: %d", static_cast<int>(subRes));      fe.hasAcquired = false;
       fe.frameValid = false;
       fe.hasImage = false;
       fe.pendingSems.clear();
@@ -1792,18 +1781,15 @@ bool create_default_device(retro_vulkan_context* ctx, VkPhysicalDevice gpu) {
     if (present && presFam == UINT32_MAX) presFam = i;
   }
   if (gfxFam == UINT32_MAX || presFam == UINT32_MAX) return false;
-
   const float prio = 1.0f;
-  VkDeviceQueueCreateInfo qcis[2]{};
-  uint32_t qciCount = 1;
+  VkDeviceQueueCreateInfo qcis[2]{};  uint32_t qciCount = 1;
   qcis[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
   qcis[0].queueFamilyIndex = gfxFam;
   qcis[0].queueCount = 1;
   qcis[0].pQueuePriorities = &prio;
   if (presFam != gfxFam) {
     qcis[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    qcis[1].queueFamilyIndex = presFam;
-    qcis[1].queueCount = 1;
+    qcis[1].queueFamilyIndex = presFam;    qcis[1].queueCount = 1;
     qcis[1].pQueuePriorities = &prio;
     qciCount = 2;
   }
@@ -1993,9 +1979,7 @@ bool init_from_negotiation(
 
   if (!load_instance_fns(fe.instance)) {
     shutdown_internal(true);
-    return false;
-  }
-
+    return false;  }
   VkAndroidSurfaceCreateInfoKHR sci{
       VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
   sci.window = window;
@@ -2004,8 +1988,7 @@ bool init_from_negotiation(
   if (surfRes != VK_SUCCESS || fe.surface == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateAndroidSurfaceKHR falhou: %d", static_cast<int>(surfRes));
     shutdown_internal(true);
-    return false;
-  }
+    return false;  }
 
   if (!pick_physical_device(&fe.gpu)) {
     VK_LOGE("Nenhuma GPU Vulkan compatível encontrada");
@@ -2094,9 +2077,9 @@ bool init_from_negotiation(
 #if defined(LOOPGAMER_HAS_ADRENOTOOLS)
   const auto bcnType =
       adrenotools_get_bcn_type(drvMajor, drvMinor, props.vendorID);
-  if (!g_customDriverName.empty() && !g_bcnPatchAttempted &&
+  if (!g_customDriverName.empty() && !g_fn.bcnPatchAttempted &&
       bcnType == ADRENOTOOLS_BCN_PATCH && g_fn.formatProps) {
-    g_bcnPatchAttempted = true;
+    g_fn.bcnPatchAttempted = true;
     const bool patched =
         adrenotools_patch_bcn(reinterpret_cast<void*>(g_fn.formatProps));
     VK_LOGI("BCeNabler patch Adreno %u.%u: %s", drvMajor, drvMinor,
@@ -2157,9 +2140,15 @@ void set_custom_driver(const char* hook_lib_dir,
   g_customDriverDir = nextDir;
   g_customDriverName = nextName;
   g_adrenoTurbo = adreno_turbo;
-  if (changed && !g_fe.active.load(std::memory_order_acquire)) {
-    g_fe.probed = false;
-    g_fe.probeOk = false;
+  if (changed) {
+    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
+      g_fe_legacy.probed = false;
+      g_fe_legacy.probeOk = false;
+    }
+    if (!g_fe_new.active.load(std::memory_order_acquire)) {
+      g_fe_new.probed = false;
+      g_fe_new.probeOk = false;
+    }
   }
 }
 
@@ -2169,25 +2158,42 @@ void set_freedreno_preset(const char* preset) {
   if (next != g_freedrenoPreset) {
     g_freedrenoPreset = next;
     apply_freedreno_env();
-    if (!g_fe.active.load(std::memory_order_acquire)) {
-      g_fe.probed = false;
-      g_fe.probeOk = false;
+    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
+      g_fe_legacy.probed = false;
+      g_fe_legacy.probeOk = false;
+    }
+    if (!g_fe_new.active.load(std::memory_order_acquire)) {
+      g_fe_new.probed = false;
+      g_fe_new.probeOk = false;
     }
   }
 }
 
+void set_profile(int profileId) {
+  std::lock_guard<std::mutex> lock(g_vkConfigMutex);
+  const int nextProfileId = (profileId == 2) ? 2 : 1;
+  if (nextProfileId != g_selectedProfileId) {
+    // Encerra a sessão atual usando sua própria tabela de funções antes de
+    // alternar os contextos. Nunca deixa VkDevice/queues vivos no perfil antigo.
+    shutdown_internal(false);
+    g_selectedProfileId = nextProfileId;
+    g_active_fe = (nextProfileId == 2) ? &g_fe_new : &g_fe_legacy;
+    g_active_fn = (nextProfileId == 2) ? &g_fn_new : &g_fn_legacy;
+  }
+  VK_LOGI("Perfil Vulkan selecionado: %s (id=%d; estado e tabela Vulkan isolados)",
+          g_selectedProfileId == 2 ? "novo experimental" : "legado",
+          g_selectedProfileId);
+}
+
 void set_backend(int mode) {
   std::lock_guard<std::mutex> lock(g_vkConfigMutex);
-  g_fe.wanted = (mode == 2);
-  if (g_fe.wanted) do_probe();
-}
+  g_fe.wanted = (mode == 2);  if (g_fe.wanted) do_probe();}
 
 void set_vsync(bool enabled) {
   const bool prev = g_fe.vsync.exchange(enabled, std::memory_order_relaxed);
   if (g_fe.active.load(std::memory_order_acquire) && prev != enabled) {
     std::lock_guard<std::mutex> slock(g_fe.stateMutex);
-    g_fe.needsRecreate = true;
-    g_fe.suboptimalTried = false;
+    g_fe.needsRecreate = true;    g_fe.suboptimalTried = false;
   }
 }
 

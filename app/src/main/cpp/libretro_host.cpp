@@ -364,7 +364,7 @@ bool load_symbol(T& target, const char* name) {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_m64plus_app_LibretroBridge_nativeStart(
-    JNIEnv* env, jobject, jobject surface, jstring corePath, jstring romPath,
+    JNIEnv* env, jobject, jobject surface, jint profileId, jstring corePath, jstring romPath,
     jstring systemDir, jstring saveDir) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_last_error = "Preparando núcleo...";
@@ -463,6 +463,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_audio_sample_batch(audio_sample_batch);
     g_core.set_input_poll(input_poll);
     g_core.set_input_state(input_state);
+    vkfe::set_profile(profileId);
     vkfe::set_backend(2);
     g_vulkan_ready = vkfe::vulkan_requested();
     if (!g_vulkan_ready) {
