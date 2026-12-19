@@ -2,7 +2,7 @@ name: Android build
 
 on:
   push:
-    branches: [main, vulkan-new-profile]
+    branches: [main, vulkan-new-profile, vulkan-new-from-zero]
   pull_request:
     branches: [main]
   workflow_dispatch:
