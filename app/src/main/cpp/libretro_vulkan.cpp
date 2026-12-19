@@ -1224,7 +1224,7 @@ void cb_set_signal_semaphore(void* handle, VkSemaphore semaphore) {
 // ---------------------------------------------------------------------------
 // Gravação do command buffer (Copy 1:1 rápido ou Blit escalado)
 // ---------------------------------------------------------------------------
-void image_barrier(VkCommandBuffer cbuf, VkImage img, VkImageLayout oldL,
+void image_barrier(VkFe& fe, VkCommandBuffer cbuf, VkImage img, VkImageLayout oldL,
                    VkImageLayout newL, VkAccessFlags srcA, VkAccessFlags dstA,
                    VkPipelineStageFlags srcS, VkPipelineStageFlags dstS,
                    uint32_t srcQ = VK_QUEUE_FAMILY_IGNORED,
@@ -1238,33 +1238,35 @@ void image_barrier(VkCommandBuffer cbuf, VkImage img, VkImageLayout oldL,
   b.dstQueueFamilyIndex = dstQ;
   b.image = img;
   b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-  g_fn.cmdPipelineBarrier(cbuf, srcS, dstS, 0, 0, nullptr, 0, nullptr, 1, &b);
+  if (fe.fn && fe.fn->cmdPipelineBarrier) fe.fn->cmdPipelineBarrier(cbuf, srcS, dstS, 0, 0, nullptr, 0, nullptr, 1, &b);
 }
 
-bool supports_linear_filter(VkFormat srcFmt) {
+bool supports_linear_filter(VkFe& fe, VkFormat srcFmt) {
   if (srcFmt == VK_FORMAT_UNDEFINED) return false;
-  if (srcFmt == g_fe.cachedSrcFmt) return g_fe.cachedSrcLinearOk;
+  if (srcFmt == fe.cachedSrcFmt) return fe.cachedSrcLinearOk;
+  if (!fe.fn || !fe.fn->formatProps) return false;
   VkFormatProperties fp{};
-  g_fn.formatProps(g_fe.gpu, srcFmt, &fp);
+  fe.fn->formatProps(fe.gpu, srcFmt, &fp);
   const bool ok =
       (fp.optimalTilingFeatures &
        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0 &&
       (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) != 0;
-  g_fe.cachedSrcFmt = srcFmt;
-  g_fe.cachedSrcLinearOk = ok;
+  fe.cachedSrcFmt = srcFmt;
+  fe.cachedSrcLinearOk = ok;
   return ok;
 }
 
-bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
+bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
                         unsigned frameH) {
-  VkFe& fe = g_fe;
+  if (!fe.fn) return false;
+  VulkanFns& fn = *fe.fn;
   VkImage dstImg = fe.swapImages[idx];
   VkImage srcImg = fe.curImage.create_info.image;
   if (srcImg == VK_NULL_HANDLE || dstImg == VK_NULL_HANDLE) return false;
 
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-  if (g_fn.beginCommandBuffer(cmd, &bi) != VK_SUCCESS) return false;
+  if (fn.beginCommandBuffer(cmd, &bi) != VK_SUCCESS) return false;
 
   const VkImageLayout srcLayout = fe.curImage.image_layout;
   const uint32_t srcMip = fe.curImage.create_info.subresourceRange.baseMipLevel;
@@ -1274,7 +1276,7 @@ bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
   const uint32_t srcH = frameH > 0 ? frameH : fe.extent.height;
 
   // dst: espera acquireSem em TRANSFER_BIT antes de gravar
-  image_barrier(cmd, dstImg, VK_IMAGE_LAYOUT_UNDEFINED,
+  image_barrier(fe, cmd, dstImg, VK_IMAGE_LAYOUT_UNDEFINED,
                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
                 VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -1291,13 +1293,13 @@ bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
 
   if (needOwn) {
     // Em acquire barrier de ownership transfer, srcAccessMask deve ser 0
-    image_barrier(cmd, srcImg, srcLayout, srcTransferLayout, 0,
+    image_barrier(fe, cmd, srcImg, srcLayout, srcTransferLayout, 0,
                   VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_TRANSFER_BIT, fe.srcQueueFamily,
                   fe.queueFamily);
   } else {
     // Sempre sincroniza escritas anteriores (shader/renderpass/transfer) do core
-    image_barrier(cmd, srcImg, srcLayout, srcTransferLayout,
+    image_barrier(fe, cmd, srcImg, srcLayout, srcTransferLayout,
                   VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                   VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                   VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -1312,7 +1314,7 @@ bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
     region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, srcMip, srcLayer, 1};
     region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     region.extent = {srcW, srcH, 1};
-    g_fn.cmdCopyImage(cmd, srcImg, srcTransferLayout, dstImg,
+    fn.cmdCopyImage(cmd, srcImg, srcTransferLayout, dstImg,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
   } else {
     VkImageBlit blit{};
@@ -1325,15 +1327,15 @@ bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
     blit.dstOffsets[1] = {static_cast<int32_t>(fe.extent.width),
                           static_cast<int32_t>(fe.extent.height), 1};
     const VkFilter filter =
-        supports_linear_filter(fe.curImage.create_info.format)
+        supports_linear_filter(fe, fe.curImage.create_info.format)
             ? VK_FILTER_LINEAR
             : VK_FILTER_NEAREST;
-    g_fn.cmdBlitImage(cmd, srcImg, srcTransferLayout, dstImg,
+    fn.cmdBlitImage(cmd, srcImg, srcTransferLayout, dstImg,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, filter);
   }
 
   // dst → PRESENT_SRC_KHR
-  image_barrier(cmd, dstImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+  image_barrier(fe, cmd, dstImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_TRANSFER_WRITE_BIT,
                 0, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
@@ -1341,33 +1343,34 @@ bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
   // src → restaura layout e devolve ownership para a fila de origem; garante
   // que COLOR_ATTACHMENT_OUTPUT só rode no próximo frame após terminar a cópia.
   if (needOwn) {
-    image_barrier(cmd, srcImg, srcTransferLayout, srcLayout,
+    image_barrier(fe, cmd, srcImg, srcTransferLayout, srcLayout,
                   VK_ACCESS_TRANSFER_READ_BIT, 0,
                   VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, fe.queueFamily,
                   fe.srcQueueFamily);
   } else {
-    image_barrier(cmd, srcImg, srcTransferLayout, srcLayout, 0, 0,
+    image_barrier(fe, cmd, srcImg, srcTransferLayout, srcLayout, 0, 0,
                   VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
                       VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT |
                       VK_PIPELINE_STAGE_TRANSFER_BIT);
   }
 
-  return g_fn.endCommandBuffer(cmd) == VK_SUCCESS;
+  return fn.endCommandBuffer(cmd) == VK_SUCCESS;
 }
 
 // ---------------------------------------------------------------------------
 // Ciclo de frame
 // ---------------------------------------------------------------------------
-void consume_signal_semaphore() {
-  VkFe& fe = g_fe;
+void consume_signal_semaphore(VkFe& fe) {
+  if (!fe.fn) { fe.signalSem = VK_NULL_HANDLE; return; }
+  VulkanFns& fn = *fe.fn;
   VkSemaphore sem = fe.signalSem;
   fe.signalSem = VK_NULL_HANDLE;
   if (sem == VK_NULL_HANDLE) return;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.device == VK_NULL_HANDLE || fe.queue == VK_NULL_HANDLE ||
-      !g_fn.queueSubmit) {
+      !fn.queueSubmit) {
     return;
   }
   {
@@ -1378,7 +1381,7 @@ void consume_signal_semaphore() {
   si.signalSemaphoreCount = 1;
   si.pSignalSemaphores = &sem;
   std::lock_guard<std::recursive_mutex> qlock(fe.queueMutex);
-  VkResult res = g_fn.queueSubmit(fe.queue, 1, &si, VK_NULL_HANDLE);
+  VkResult res = fn.queueSubmit(fe.queue, 1, &si, VK_NULL_HANDLE);
   if (res == VK_ERROR_DEVICE_LOST) {
     VK_LOGE("VK_ERROR_DEVICE_LOST ao sinalizar signalSem");
     std::lock_guard<std::mutex> slock(fe.stateMutex);
@@ -1495,8 +1498,9 @@ bool acquire_frame() {
   return true;
 }
 
-void present_frame(unsigned frameW, unsigned frameH) {
-  VkFe& fe = g_fe;
+void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
+  if (!fe.fn) { fe.signalSem = VK_NULL_HANDLE; return; }
+  VulkanFns& fn = *fe.fn;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.device == VK_NULL_HANDLE) {
     fe.signalSem = VK_NULL_HANDLE;
@@ -1515,7 +1519,7 @@ void present_frame(unsigned frameW, unsigned frameH) {
     }
   }
   if (!fe.hasAcquired || !fe.frameValid || !fe.hasImage) {
-    consume_signal_semaphore();
+    consume_signal_semaphore(fe);
     fe.hasImage = false;
     fe.pendingSems.clear();
     fe.pendingCmds.clear();
@@ -1525,7 +1529,7 @@ void present_frame(unsigned frameW, unsigned frameH) {
   const uint32_t idx = fe.acquiredIdx;
   const uint32_t slot = fe.acquiredSlot;
   if (idx >= fe.swapImages.size() || slot >= fe.slots.size()) {
-    consume_signal_semaphore();
+    consume_signal_semaphore(fe);
     fe.hasAcquired = false;
     fe.frameValid = false;
     fe.hasImage = false;
@@ -1538,11 +1542,11 @@ void present_frame(unsigned frameW, unsigned frameH) {
   // Garante que o renderSems[idx] de apresentações antigas já completou
   if (fe.imageLastSlot[idx] >= 0 &&
       static_cast<uint32_t>(fe.imageLastSlot[idx]) != slot) {
-    wait_image_in_flight(idx);
+    wait_image_in_flight(fe, idx);
   }
 
-  if (!record_present_cmd(fs.cmd, idx, frameW, frameH)) {
-    consume_signal_semaphore();
+  if (!record_present_cmd(fe, fs.cmd, idx, frameW, frameH)) {
+    consume_signal_semaphore(fe);
     fe.hasImage = false;
     fe.pendingSems.clear();
     fe.pendingCmds.clear();
@@ -1593,7 +1597,7 @@ void present_frame(unsigned frameW, unsigned frameH) {
   {    // queueMutex protege VkQueue contra corrida com threads de render do core
     // (ex.: Worker Vulkan do PPSSPP via lock_queue/unlock_queue).
     std::lock_guard<std::recursive_mutex> lock(fe.queueMutex);
-    VkResult subRes = g_fn.queueSubmit(fe.queue, 1, &si, fs.fence);
+    VkResult subRes = fn.queueSubmit(fe.queue, 1, &si, fs.fence);
     if (subRes != VK_SUCCESS) {
       VK_LOGE("vkQueueSubmit falhou: %d", static_cast<int>(subRes));      fe.hasAcquired = false;
       fe.frameValid = false;
@@ -1608,17 +1612,17 @@ void present_frame(unsigned frameW, unsigned frameH) {
         fatalDeviceLost = true;
       } else {
         // Limpa estado pendente de fs.acquireSem (sinalizado pelo acquire, não consumido)
-        if (g_fn.deviceWaitIdle) g_fn.deviceWaitIdle(fe.device);
+        if (fn.deviceWaitIdle) fn.deviceWaitIdle(fe.device);
         {
           std::lock_guard<std::mutex> flock(fe.fenceMutex);
-          if (fs.acquireSem != VK_NULL_HANDLE && g_fn.destroySemaphore) {
-            g_fn.destroySemaphore(fe.device, fs.acquireSem, nullptr);
+          if (fs.acquireSem != VK_NULL_HANDLE && fn.destroySemaphore) {
+            fn.destroySemaphore(fe.device, fs.acquireSem, nullptr);
             fs.acquireSem = VK_NULL_HANDLE;
           }
           VkSemaphoreCreateInfo semInfo{
               VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-          if (g_fn.createSemaphore &&
-              g_fn.createSemaphore(fe.device, &semInfo, nullptr,
+          if (fn.createSemaphore &&
+              fn.createSemaphore(fe.device, &semInfo, nullptr,
                                    &fs.acquireSem) != VK_SUCCESS) {
             fs.acquireSem = VK_NULL_HANDLE;
           }
@@ -1646,13 +1650,13 @@ void present_frame(unsigned frameW, unsigned frameH) {
       pi.swapchainCount = 1;
       pi.pSwapchains = &fe.swapchain;
       pi.pImageIndices = &idx;
-      pres = g_fn.queuePresent(fe.presentQueue, &pi);
+      pres = fn.queuePresent(fe.presentQueue, &pi);
     }
   }
 
   if (fatalDeviceLost) return;
   if (needConsumeSignal) {
-    consume_signal_semaphore();
+    consume_signal_semaphore(fe);
     return;
   }
 
@@ -2229,8 +2233,8 @@ bool get_render_interface(void** out) {
 void context_reset() {}
 void context_destroy() {}
 bool begin_frame() { return acquire_frame(); }
-void consume_signal_semaphore() { ::consume_signal_semaphore(); }
-void present(unsigned w, unsigned h) { present_frame(w, h); }
+void consume_signal_semaphore() { ::consume_signal_semaphore(g_fe); }
+void present(unsigned w, unsigned h) { present_frame(g_fe, w, h); }
 void shutdown_public() {
   std::lock_guard<std::mutex> lock(g_vkConfigMutex);
   shutdown_internal(false);
