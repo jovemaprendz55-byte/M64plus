@@ -24,58 +24,65 @@ bool capture(const CommandView& command, void* user) {
 }
 
 void test_command_decoder() {
-    // One single-word RDP command followed by a two-word texture rectangle.
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
         0x24000000u, 0x11111111u,
         0x22222222u, 0x33333333u
     };
-    DecodeCapture capture_state;
+    DecodeCapture state;
     size_t consumed = 0;
-    const auto status = decode_command_stream(
-        stream, 6, capture, &capture_state, &consumed);
-    assert(status == DecodeStatus::Complete);
-    assert(capture_state.calls == 2);
-    assert(capture_state.last_opcode == 0x24);
-    assert(capture_state.last_words == 4);
-    assert(consumed == 6);
+    assert(decode_command_stream(stream, 6, capture, &state, &consumed) ==
+           DecodeStatus::Complete);
+    assert(state.calls == 2 && state.last_opcode == 0x24);
+    assert(state.last_words == 4 && consumed == 6);
 
     const uint32_t truncated[] = {0x08000000u, 0u, 0u, 0u};
     consumed = 99;
-    assert(decode_command_stream(truncated, 4, capture, &capture_state,
-                                 &consumed) == DecodeStatus::IncompleteCommand);
+    assert(decode_command_stream(truncated, 4, capture, &state, &consumed) ==
+           DecodeStatus::IncompleteCommand);
     assert(consumed == 0);
-
-    const uint32_t triangle[8] = {0x08000000u};
     assert(command_word_count(0x08) == 8);
-    assert(decode_command_stream(triangle, 8, capture, &capture_state,
-                                 &consumed) == DecodeStatus::Complete);
 
-    assert(decode_command_stream(nullptr, 1, capture, &capture_state,
-                                 nullptr) == DecodeStatus::InvalidInput);
+    assert(decode_command_stream(nullptr, 1, capture, &state, nullptr) ==
+           DecodeStatus::InvalidInput);
 }
 
-void test_dram_dma() {
+void test_split_command_accumulation() {
+    uint32_t storage[16] = {};
+    CommandStreamAccumulator accumulator(storage, 16);
+    DecodeCapture state;
+    const uint32_t first[] = {0x08000000u, 1u, 2u, 3u};
+    const uint32_t second[] = {4u, 5u, 6u, 7u};
+    size_t emitted = 99;
+
+    assert(accumulator.append(first, 4, capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && state.calls == 0);
+    assert(accumulator.pending_words() == 4);
+
+    assert(accumulator.append(second, 4, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && state.calls == 1);
+    assert(state.last_opcode == 0x08 && state.last_words == 8);
+    assert(accumulator.pending_words() == 0);
+}
+
+void test_dma_reader() {
     const uint32_t dram[] = {0, 1, 2, 3, 4, 5, 6, 7};
     uint32_t output[4] = {};
     const DmaMemoryView memory{dram, 8, nullptr, 0};
     const auto result = read_dma_commands(
         0x00000008u, 0x00000010u, false, memory, output, 2);
     assert(result.status == DmaReadStatus::Complete);
-    assert(result.words_written == 2);
-    assert(result.commands_read == 1);
+    assert(result.words_written == 2 && result.commands_read == 1);
     assert(output[0] == 2 && output[1] == 3);
-
-    const auto out_of_range = read_dma_commands(
-        0x00000020u, 0x00000028u, false, memory, output, 2);
-    assert(out_of_range.status == DmaReadStatus::AddressOutOfRange);
+    assert(read_dma_commands(0x20u, 0x28u, false, memory, output, 2).status ==
+           DmaReadStatus::AddressOutOfRange);
 }
 
 void test_xbus_wrap() {
     std::vector<uint32_t> dmem(1024);
-    for (size_t i = 0; i < dmem.size(); ++i)
-        dmem[i] = static_cast<uint32_t>(i);
-
+    for (size_t i = 0; i < dmem.size(); ++i) dmem[i] = static_cast<uint32_t>(i);
     uint32_t output[4] = {};
     const DmaMemoryView memory{nullptr, 0, dmem.data(), dmem.size()};
     const auto result = read_dma_commands(
@@ -92,7 +99,6 @@ void test_dma_rejections() {
     const DmaMemoryView memory{dram, 2, nullptr, 0};
     assert(read_dma_commands(0, 8, false, memory, output, 1).status ==
            DmaReadStatus::OutputTooSmall);
-    // DPC register addresses are aligned by the hardware mask (low 3 bits ignored).
     assert(read_dma_commands(0, 7, false, memory, output, 2).status ==
            DmaReadStatus::Empty);
     assert(read_dma_commands(0, 8, false, memory, nullptr, 2).status ==
@@ -105,7 +111,7 @@ void test_dma_rejections() {
 int main() {
     test_command_decoder();
     test_split_command_accumulation();
-    test_dram_dma();
+    test_dma_reader();
     test_xbus_wrap();
     test_dma_rejections();
     return 0;
