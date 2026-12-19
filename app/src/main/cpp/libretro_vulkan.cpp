@@ -450,6 +450,7 @@ struct FrameSlot {
 };
 
 struct VkFe {
+  VulkanFns* fn = nullptr; // tabela pertencente a esta sessão/perfil
   bool wanted = false;
   bool probed = false;
   bool probeOk = false;
@@ -522,6 +523,8 @@ struct VkFe {
 VkFe g_fe_legacy;
 VkFe g_fe_new;
 VkFe* g_active_fe = &g_fe_legacy;
+g_fe_legacy.fn = &g_fn_legacy;
+g_fe_new.fn = &g_fn_new;
 #define g_fe (*g_active_fe)
 // Identifica a sessão selecionada para diagnóstico e futura seleção de instância.
 // 1 = Vulkan legado; 2 = novo Vulkan experimental. Ainda compartilham o frontend.
@@ -1131,29 +1134,31 @@ bool recreate_swapchain() {
   return choose_swapchain_format() && create_swapchain();
 }
 
-void wait_and_reset_slot_fence_locked(uint32_t slotIdx) {
-  if (slotIdx >= g_fe.slots.size()) return;
-  FrameSlot& s = g_fe.slots[slotIdx];
+void wait_and_reset_slot_fence_locked(VkFe& fe, uint32_t slotIdx) {
+  if (!fe.fn || slotIdx >= fe.slots.size()) return;
+  FrameSlot& s = fe.slots[slotIdx];
   if (!s.fenceSubmitted || s.fence == VK_NULL_HANDLE) return;
-  g_fn.waitForFences(g_fe.device, 1, &s.fence, VK_TRUE, UINT64_MAX);
-  g_fn.resetFences(g_fe.device, 1, &s.fence);
+  VulkanFns& fn = *fe.fn;
+  if (!fn.waitForFences || !fn.resetFences) return;
+  fn.waitForFences(fe.device, 1, &s.fence, VK_TRUE, UINT64_MAX);
+  fn.resetFences(fe.device, 1, &s.fence);
   s.fenceSubmitted = false;
-  for (int& mapped : g_fe.imageLastSlot) {
+  for (int& mapped : fe.imageLastSlot) {
     if (mapped == static_cast<int>(slotIdx)) mapped = -1;
   }
 }
 
-void wait_and_reset_slot_fence(uint32_t slotIdx) {
-  std::lock_guard<std::mutex> lock(g_fe.fenceMutex);
-  wait_and_reset_slot_fence_locked(slotIdx);
+void wait_and_reset_slot_fence(VkFe& fe, uint32_t slotIdx) {
+  std::lock_guard<std::mutex> lock(fe.fenceMutex);
+  wait_and_reset_slot_fence_locked(fe, slotIdx);
 }
 
-void wait_image_in_flight(uint32_t imageIdx) {
-  std::lock_guard<std::mutex> lock(g_fe.fenceMutex);
-  if (imageIdx >= g_fe.imageLastSlot.size()) return;
-  const int prevSlot = g_fe.imageLastSlot[imageIdx];
+void wait_image_in_flight(VkFe& fe, uint32_t imageIdx) {
+  std::lock_guard<std::mutex> lock(fe.fenceMutex);
+  if (imageIdx >= fe.imageLastSlot.size()) return;
+  const int prevSlot = fe.imageLastSlot[imageIdx];
   if (prevSlot >= 0) {
-    wait_and_reset_slot_fence_locked(static_cast<uint32_t>(prevSlot));
+    wait_and_reset_slot_fence_locked(fe, static_cast<uint32_t>(prevSlot));
   }
 }
 
@@ -1201,7 +1206,7 @@ void cb_set_command_buffers(void* handle, uint32_t num_cmd,                     
 void cb_wait_sync_index(void* handle) {
   VkFe& fe = *static_cast<VkFe*>(handle);
   if (!fe.frameValid || fe.syncIndex >= fe.swapImages.size()) return;
-  wait_image_in_flight(fe.syncIndex);
+  wait_image_in_flight(fe, fe.syncIndex);
 }
 
 void cb_lock_queue(void* handle) {
