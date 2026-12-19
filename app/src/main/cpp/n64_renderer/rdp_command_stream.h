@@ -25,6 +25,22 @@ using CommandCallback = bool (*)(const CommandView& command, void* user);
 // Zero means that the opcode is not recognized by this decoder.
 size_t command_word_count(uint8_t opcode);
 
+// Retains incomplete packets across DMA reads. Storage is owned by the caller.
+class CommandStreamAccumulator {
+public:
+    CommandStreamAccumulator(uint32_t* storage, size_t capacity_words);
+    DecodeStatus append(const uint32_t* words, size_t word_count,
+                        CommandCallback callback, void* user,
+                        size_t* emitted_commands = nullptr);
+    size_t pending_words() const { return used_words_; }
+    void reset() { used_words_ = 0; }
+
+private:
+    uint32_t* storage_;
+    size_t capacity_words_;
+    size_t used_words_;
+};
+
 // Walks a buffer containing complete RDP command words.
 // If the last command is truncated, no callback is issued for that command.
 // A callback returning false stops decoding and returns InvalidInput.
