@@ -1,52 +1,50 @@
-# Novo perfil Vulkan — plano de isolamento nativo
+# Novo perfil Vulkan — estado da implementação e plano de isolamento
 
-## Estado validado
+## Estado atual da branch
 - Branch de trabalho: `vulkan-new-profile`.
-- Checkpoint funcional: `vulkan-new-profile-checkpoint-20261219`.
-- Checkpoint criado a partir de `5337e5bbeb822e7002a09813b9cbef4564eb8416`.
-- O seletor e os diretórios do novo perfil estão separados; o jogo inicia e executa.
-- O renderer ainda usa o frontend Vulkan compartilhado.
+- Checkpoint funcional preservado: `vulkan-new-profile-checkpoint-20261219`.
+- O seletor Android diferencia Vulkan legado, Glide64 e Novo Vulkan.
+- Os diretórios de sistema e saves do Novo Vulkan são separados.
+- O identificador do perfil percorre Java → JNI → frontend nativo.
+- O Build #442 compilou a primeira separação estrutural dos estados Vulkan.
+- O commit seguinte (`652db464`) separa também o cache do loader e o estado do patch de driver por perfil; Build #443 está pendente no momento desta atualização.
 
-## Auditoria do frontend atual
-Arquivo: `app/src/main/cpp/libretro_vulkan.cpp`.
+## Separação já implementada em `libretro_vulkan.cpp`
+- Existem dois estados: `g_fe_legacy` e `g_fe_new`.
+- Existem duas tabelas de funções: `g_fn_legacy` e `g_fn_new`.
+- A tabela de cada perfil contém seu próprio handle do loader, cache de driver e estado `bcnPatchAttempted`.
+- Ponteiros ativos (`g_active_fe` e `g_active_fn`) e macros de compatibilidade (`g_fe` e `g_fn`) selecionam o perfil atual.
+- Ao mudar de perfil, `set_profile` chama `shutdown_internal(false)` antes de alternar os ponteiros. A intenção é encerrar a sessão ativa usando sua própria tabela de funções.
+- Apenas um frontend Vulkan fica ativo por vez. Isso não é suporte a duas sessões Vulkan simultâneas.
 
-O frontend tem um único `VkFe g_fe` e uma única tabela de funções `VulkanFns g_fn`. O estado `VkFe` reúne:
-- VkInstance, VkPhysicalDevice, VkDevice e filas de gráficos/apresentação;
-- VkSurfaceKHR, VkSwapchainKHR, imagens e formato;
-- command pool, command buffers, fences e semáforos por frame;
-- índices de sincronização, imagem atual e semáforos/comandos recebidos do core;
-- mutexes de fila, fence e estado;
-- interface libretro Vulkan cujo `handle` aponta para a instância `VkFe`.
+## O que ainda NÃO está isolado
+- A implementação de probe, inicialização, swapchain, frame, apresentação e shutdown continua sendo uma implementação compartilhada que acessa o perfil selecionado por ponteiros globais.
+- A interface libretro grava `handle = &fe`, mas os callbacks e rotinas auxiliares ainda precisam ser auditados para garantir que resolvam a instância recebida em vez de depender do perfil global ativo.
+- Configurações de driver e preset continuam globais e compartilhadas intencionalmente.
+- Os dois perfis ainda usam a mesma lógica de renderização/apresentação; não existe um renderer Vulkan novo independente.
+- Compilação bem-sucedida não comprova alternância segura em runtime. É necessário testar início, parada, troca de perfil e reabertura de ROM.
 
-A tabela global `g_fn` também é compartilhada e contém os ponteiros Vulkan carregados dinamicamente. Portanto, duplicar apenas `VkFe` não é isolamento suficiente.
+## Regras de ownership e sincronização
+1. O core pode criar e ser dono da destruição do `VkDevice`; não destruir duas vezes.
+2. Semáforos e command buffers entregues pelo core devem manter ordem e ownership corretos.
+3. A fence de uma imagem precisa ser concluída antes de reutilizar os recursos associados.
+4. Transições de layout e transferência de ownership entre queue families precisam ser preservadas.
+5. Callbacks libretro devem usar o `handle` da instância correta.
+6. O shutdown só pode liberar recursos da sessão que está sendo encerrada.
+7. Não remover waits, fences ou semáforos, nem trocar present mode, sem medições e prova de sincronização.
 
-## Riscos que precisam ser preservados
-1. O core cria/negocia o VkDevice e pode ser o dono da sua destruição. O frontend não pode destruir duas vezes o device.
-2. O core entrega semáforos e command buffers; sua ordem e ownership precisam ser respeitados.
-3. `wait_image_in_flight` espera a fence associada à imagem antes de reutilizar recursos.
-4. O frontend faz transição de layout e transferência de ownership de queue family quando necessário.
-5. A interface libretro expõe callbacks que usam `handle`; cada perfil deve apontar para seu próprio estado.
-6. `shutdown_internal` precisa limpar apenas os recursos pertencentes à instância selecionada.
+## Próximas etapas
+1. Confirmar Build #443 para o cache de loader por perfil.
+2. Auditar cada callback Vulkan e fazer o dispatch por `handle`, não por ponteiro global ativo.
+3. Passar contexto explicitamente por probe, init, swapchain, frame, present e shutdown; eliminar macros globais quando seguro.
+4. Só então criar implementação de renderização/apresentação realmente distinta para Novo Vulkan, sem alterar Glide64.
+5. Testar Vulkan legado, Novo Vulkan e Glide64 separadamente no dispositivo Android 17.
+6. Medir frame time, espera de fence, apresentação e underruns de áudio antes de qualquer otimização de latência.
 
-## Arquitetura proposta
-- Criar uma instância de frontend por perfil: Vulkan legado e Vulkan novo.
-- Cada instância possui sua própria `VulkanFns`, `VkFe`, configuração, estado de frame e sincronização.
-- Toda função auxiliar que hoje lê `g_fe`/ `g_fn` deve receber uma referência explícita à instância, ou ser método de uma classe frontend.
-- Os callbacks libretro recuperam a instância pelo `handle` recebido, nunca por variável global.
-- A seleção do perfil acontece antes da negociação do contexto e permanece fixa até `nativeStop`.
-- Inicialização com falha deve limpar somente a instância solicitada e permitir fallback controlado sem afetar outro perfil.
-
-## Ordem de implementação
-1. Introduzir um tipo/contexto explícito e injetar estado nos callbacks sem mudar a lógica de renderização.
-2. Separar a tabela `VulkanFns` por instância, incluindo carregamento e liberação do loader.
-3. Passar a instância explicitamente pelas rotinas de probe, init, swapchain, frame, present e shutdown.
-4. Conectar o seletor Android/JNI ao identificador do frontend.
-5. Compilar e testar o Vulkan legado, novo Vulkan e Glide64 separadamente.
-6. Só depois medir fences, tempos de fila, apresentação e underruns de áudio. Não remover waits nem mudar present mode sem medições.
-
-## Critério de aceitação
-- O Vulkan legado continua abrindo os jogos e preserva saves/configuração.
-- O novo Vulkan inicializa e encerra sem tocar no estado legado.
+## Critérios de aceitação
+- Vulkan legado continua funcionando e preserva saves/configuração.
+- Novo Vulkan inicia e encerra sem reutilizar handles ou funções de outro perfil.
+- Alternar perfis e reabrir ROM não provoca travamento, tela preta ou destruição dupla.
 - Glide64 permanece inalterado.
-- Logs identificam claramente o perfil e a instância.
-- Não há destruição dupla, uso de handle inválido, travamento ou regressão de áudio.
+- Logs identificam perfil e instância.
+- Ganhos de desempenho são demonstrados por métricas reproduzíveis, não presumidos pela separação estrutural.
