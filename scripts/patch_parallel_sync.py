@@ -324,35 +324,21 @@ renderer_file.write_text(renderer.replace(old_pages, new_pages, 1))
 print("Applied batched ARM64 dirty-page staging copies")
 
 # Experimental fallback path used when RDRAM is not host-mappable (POCO/Mali).
-# Coalesce contiguous masked/direct 1 KiB pages into fewer CPU copies and
-# fewer VkBufferCopy regions, while preserving per-page resolve/write-mask indices.
-old_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
-\t\tfor (size_t i = 0; i < num_packed_pages; i++)
-\t\t{
-\t\t\tuint32_t base_index = 32 * i;
-\t\t\tuint32_t tmp = incoherent.page_to_masked_copy[i] | incoherent.page_to_direct_copy[i];
-\t\t\tUtil::for_each_bit(tmp, [&](unsigned index) {
-\t\t\t\tunsigned bit = index;
-\t\t\t\tindex += base_index;
-
-\t\t\t\tif ((1u << bit) & incoherent.page_to_masked_copy[i])
-\t\t\t\t\tmasked_page_copies.push_back(index);
-\t\t\t\telse
-\t\t\t\t{
-\t\t\t\t\tVkBufferCopy copy = {};
-\t\t\t\t\tcopy.size = ImplementationConstants::IncoherentPageSize;
-\t\t\t\t\tcopy.dstOffset = copy.srcOffset = index * ImplementationConstants::IncoherentPageSize;
-\t\t\t\t\tbuffer_copies.push_back(copy);
-\t\t\t\t\tto_clear_write_mask.push_back(index);
-\t\t\t\t}
-\t\t\t\tmemcpy(mapped_rdram + ImplementationConstants::IncoherentPageSize * index,
-\t\t\t\t       incoherent.host_rdram + ImplementationConstants::IncoherentPageSize * index,
-\t\t\t\t       ImplementationConstants::IncoherentPageSize);
-\t\t\t});
-\t\t\tincoherent.page_to_masked_copy[i] = 0;
-\t\t\tincoherent.page_to_direct_copy[i] = 0;
-\t\t}"""
-new_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
+# Locate the loop by stable code boundaries instead of whitespace-sensitive full text.
+import re
+renderer_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_renderer.cpp"
+renderer = renderer_file.read_text()
+pattern = re.compile(
+    r"(?P<indent>\\t*)size_t num_packed_pages = incoherent\\.page_to_masked_copy\\.size\\(\\);"
+    r".*?"
+    r"(?P<clear>\\t*device->unmap_host_buffer\\(\\*incoherent\\.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT\\);)",
+    re.S,
+)
+match = pattern.search(renderer)
+if not match:
+    raise SystemExit("Could not locate non-host-mappable RDRAM staging loop by code boundaries")
+indent = match.group("indent")
+new_loop = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
 \t\tfor (size_t i = 0; i < num_packed_pages; i++)
 \t\t{
 \t\t\tuint32_t base_index = 32 * i;
@@ -380,10 +366,11 @@ new_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.s
 \t\t\t});
 \t\t\tincoherent.page_to_masked_copy[i] = 0;
 \t\t\tincoherent.page_to_direct_copy[i] = 0;
-\t\t}"""
-if renderer.count(old_fallback) != 1:
-    raise SystemExit("Could not find unique non-host-mappable fallback block")
-renderer = renderer.replace(old_fallback, new_fallback, 1)
+\t\t}
+\n\t\tdevice->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);"""
+renderer, replacements = pattern.subn(new_loop, renderer, count=1)
+if replacements != 1:
+    raise SystemExit("Could not replace non-host-mappable RDRAM staging loop")
 renderer_file.write_text(renderer)
 print("Applied coalesced non-host-mappable RDRAM staging")
 
