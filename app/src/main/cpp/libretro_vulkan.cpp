@@ -197,8 +197,7 @@ struct VulkanFns {
   PFN_vkGetSwapchainImagesKHR getSwapchainImages = nullptr;
   PFN_vkAcquireNextImageKHR acquireNextImage = nullptr;
   PFN_vkQueuePresentKHR queuePresent = nullptr;
-};
-// Cada perfil mantém sua própria tabela de funções. Os ponteiros device-level
+};// Cada perfil mantém sua própria tabela de funções. Os ponteiros device-level
 // são obtidos de VkDevice específico e não podem ser compartilhados entre perfis.
 VulkanFns g_fn_legacy;
 VulkanFns g_fn_new;
@@ -397,8 +396,7 @@ bool load_loader() {
         redirectDir.empty() ? nullptr : redirectDir.c_str(),
         nullptr);
     if (g_fn.lib) {
-      adrenotools_set_turbo(g_adrenoTurbo);
-      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
+      adrenotools_set_turbo(g_adrenoTurbo);      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
               g_adrenoTurbo ? 1 : 0);
     } else {
       VK_LOGW("adrenotools_open_libvulkan falhou; usando driver do sistema");    }
@@ -597,8 +595,7 @@ bool load_device_fns() {
   LOADD(createFence, "vkCreateFence")
   LOADD(destroyFence, "vkDestroyFence")
   LOADD(waitForFences, "vkWaitForFences")
-  LOADD(resetFences, "vkResetFences")
-  LOADD(createSemaphore, "vkCreateSemaphore")
+  LOADD(resetFences, "vkResetFences")  LOADD(createSemaphore, "vkCreateSemaphore")
   LOADD(destroySemaphore, "vkDestroySemaphore")
   LOADD(createSwapchain, "vkCreateSwapchainKHR")
   LOADD(destroySwapchain, "vkDestroySwapchainKHR")
@@ -797,7 +794,6 @@ bool choose_swapchain_format() {
     return VkSurfaceFormatKHR{VK_FORMAT_UNDEFINED,
                               VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
   };
-
   // UNORM evita dupla conversão gama quando cores entregam BGRA/RGBA UNORM
   // (PPSSPP usa VK_FORMAT_B8G8R8A8_UNORM diretamente).
   const VkFormat preferred[] = {
@@ -997,8 +993,7 @@ bool create_swapchain() {
       g_fn.createSwapchain(g_fe.device, &sci, nullptr, &g_fe.swapchain);
   if (scRes != VK_SUCCESS || g_fe.swapchain == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateSwapchainKHR falhou: %d", static_cast<int>(scRes));
-    return false;
-  }
+    return false;  }
 
   uint32_t imgCount = 0;
   if (g_fn.getSwapchainImages(g_fe.device, g_fe.swapchain, &imgCount,
@@ -1197,8 +1192,7 @@ uint32_t cb_get_sync_index_mask(void* handle) {
   return static_cast<VkFe*>(handle)->syncMask;
 }
 
-void cb_set_command_buffers(void* handle, uint32_t num_cmd,
-                            const VkCommandBuffer* cmd) {
+void cb_set_command_buffers(void* handle, uint32_t num_cmd,                            const VkCommandBuffer* cmd) {
   VkFe& fe = *static_cast<VkFe*>(handle);
   fe.pendingCmds.clear();
   if (cmd && num_cmd > 0) {
@@ -1397,8 +1391,7 @@ void consume_signal_semaphore() {
 }
 
 bool acquire_frame() {
-  VkFe& fe = g_fe;
-  fe.frameValid = false;
+  VkFe& fe = g_fe;  fe.frameValid = false;
   fe.hasImage = false;
   fe.pendingCmds.clear();
   fe.pendingSems.clear();  fe.signalSem = VK_NULL_HANDLE;
@@ -1597,8 +1590,7 @@ void present_frame(unsigned frameW, unsigned frameH) {
   si.signalSemaphoreCount = sigCount;
   si.pSignalSemaphores = signals;
 
-  VkResult pres = VK_SUCCESS;
-  bool needConsumeSignal = false;
+  VkResult pres = VK_SUCCESS;  bool needConsumeSignal = false;
   bool fatalDeviceLost = false;
   {    // queueMutex protege VkQueue contra corrida com threads de render do core
     // (ex.: Worker Vulkan do PPSSPP via lock_queue/unlock_queue).
@@ -1797,7 +1789,6 @@ bool create_default_device(retro_vulkan_context* ctx, VkPhysicalDevice gpu) {
     if (present && presFam == UINT32_MAX) presFam = i;
   }
   if (gfxFam == UINT32_MAX || presFam == UINT32_MAX) return false;
-
   const float prio = 1.0f;
   VkDeviceQueueCreateInfo qcis[2]{};  uint32_t qciCount = 1;
   qcis[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -1997,8 +1988,7 @@ bool init_from_negotiation(
 
   if (!load_instance_fns(fe.instance)) {
     shutdown_internal(true);
-    return false;
-  }
+    return false;  }
   VkAndroidSurfaceCreateInfoKHR sci{
       VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
   sci.window = window;
@@ -2160,9 +2150,15 @@ void set_custom_driver(const char* hook_lib_dir,
   g_customDriverDir = nextDir;
   g_customDriverName = nextName;
   g_adrenoTurbo = adreno_turbo;
-  if (changed && !g_fe.active.load(std::memory_order_acquire)) {
-    g_fe.probed = false;
-    g_fe.probeOk = false;
+  if (changed) {
+    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
+      g_fe_legacy.probed = false;
+      g_fe_legacy.probeOk = false;
+    }
+    if (!g_fe_new.active.load(std::memory_order_acquire)) {
+      g_fe_new.probed = false;
+      g_fe_new.probeOk = false;
+    }
   }
 }
 
@@ -2172,9 +2168,13 @@ void set_freedreno_preset(const char* preset) {
   if (next != g_freedrenoPreset) {
     g_freedrenoPreset = next;
     apply_freedreno_env();
-    if (!g_fe.active.load(std::memory_order_acquire)) {
-      g_fe.probed = false;
-      g_fe.probeOk = false;
+    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
+      g_fe_legacy.probed = false;
+      g_fe_legacy.probeOk = false;
+    }
+    if (!g_fe_new.active.load(std::memory_order_acquire)) {
+      g_fe_new.probed = false;
+      g_fe_new.probeOk = false;
     }
   }
 }
@@ -2197,8 +2197,7 @@ void set_profile(int profileId) {
 
 void set_backend(int mode) {
   std::lock_guard<std::mutex> lock(g_vkConfigMutex);
-  g_fe.wanted = (mode == 2);
-  if (g_fe.wanted) do_probe();
+  g_fe.wanted = (mode == 2);  if (g_fe.wanted) do_probe();
 }
 
 void set_vsync(bool enabled) {
