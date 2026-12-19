@@ -67,7 +67,7 @@ void test_dram_dma() {
     assert(output[0] == 2 && output[1] == 3);
 
     const auto out_of_range = read_dma_commands(
-        0x00000018u, 0x00000020u, false, memory, output, 2);
+        0x00000020u, 0x00000028u, false, memory, output, 2);
     assert(out_of_range.status == DmaReadStatus::AddressOutOfRange);
 }
 
