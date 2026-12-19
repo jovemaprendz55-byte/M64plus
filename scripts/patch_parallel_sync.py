@@ -324,53 +324,48 @@ renderer_file.write_text(renderer.replace(old_pages, new_pages, 1))
 print("Applied batched ARM64 dirty-page staging copies")
 
 # Experimental fallback path used when RDRAM is not host-mappable (POCO/Mali).
-# Locate the loop by stable code boundaries instead of whitespace-sensitive full text.
-import re
+# Use explicit tab markers so matching is independent of line-ending/spacing drift.
 renderer_file = path.parent / "parallel-rdp" / "parallel-rdp" / "rdp_renderer.cpp"
 renderer = renderer_file.read_text()
-pattern = re.compile(
-    r"(?P<indent>\\t*)size_t num_packed_pages = incoherent\\.page_to_masked_copy\\.size\\(\\);"
-    r".*?"
-    r"(?P<clear>\\t*device->unmap_host_buffer\\(\\*incoherent\\.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT\\);)",
-    re.S,
-)
-match = pattern.search(renderer)
-if not match:
-    raise SystemExit("Could not locate non-host-mappable RDRAM staging loop by code boundaries")
-indent = match.group("indent")
-new_loop = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.size();
-\t\tfor (size_t i = 0; i < num_packed_pages; i++)
-\t\t{
-\t\t\tuint32_t base_index = 32 * i;
-\t\t\tuint32_t masked_bits = incoherent.page_to_masked_copy[i];
-\t\t\tuint32_t direct_bits = incoherent.page_to_direct_copy[i];
-\t\t\tUtil::for_each_bit_range(masked_bits, [&](unsigned index, unsigned count) {
-\t\t\t\tindex += base_index;
-\t\t\t\tfor (unsigned page = 0; page < count; page++)
-\t\t\t\t\tmasked_page_copies.push_back(index + page);
-\t\t\t\tsize_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;
-\t\t\t\tmemcpy(mapped_rdram + offset, incoherent.host_rdram + offset,
-\t\t\t\t       size_t(count) * ImplementationConstants::IncoherentPageSize);
-\t\t\t});
-\t\t\tUtil::for_each_bit_range(direct_bits, [&](unsigned index, unsigned count) {
-\t\t\t\tindex += base_index;
-\t\t\t\tVkBufferCopy copy = {};
-\t\t\t\tcopy.size = VkDeviceSize(count) * ImplementationConstants::IncoherentPageSize;
-\t\t\t\tcopy.dstOffset = copy.srcOffset = VkDeviceSize(index) * ImplementationConstants::IncoherentPageSize;
-\t\t\t\tbuffer_copies.push_back(copy);
-\t\t\t\tfor (unsigned page = 0; page < count; page++)
-\t\t\t\t\tto_clear_write_mask.push_back(index + page);
-\t\t\t\tsize_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;
-\t\t\t\tmemcpy(mapped_rdram + offset, incoherent.host_rdram + offset,
-\t\t\t\t       size_t(count) * ImplementationConstants::IncoherentPageSize);
-\t\t\t});
-\t\t\tincoherent.page_to_masked_copy[i] = 0;
-\t\t\tincoherent.page_to_direct_copy[i] = 0;
-\t\t}
-\n\t\tdevice->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);"""
-renderer, replacements = pattern.subn(new_loop, renderer, count=1)
-if replacements != 1:
-    raise SystemExit("Could not replace non-host-mappable RDRAM staging loop")
+t = chr(9)
+start_marker = t + t + "size_t num_packed_pages = incoherent.page_to_masked_copy.size();"
+end_marker = t + t + "device->unmap_host_buffer(*incoherent.staging_rdram, Vulkan::MEMORY_ACCESS_WRITE_BIT);"
+start = renderer.find(start_marker)
+end = renderer.find(end_marker, start + len(start_marker)) if start >= 0 else -1
+if start < 0 or end < 0:
+    raise SystemExit("Could not locate non-host-mappable RDRAM staging loop by exact code markers")
+new_loop_lines = [
+t+t+"size_t num_packed_pages = incoherent.page_to_masked_copy.size();",
+t+t+"for (size_t i = 0; i < num_packed_pages; i++)",
+t+t+"{",
+t+t+t+"uint32_t base_index = 32 * i;",
+t+t+t+"uint32_t masked_bits = incoherent.page_to_masked_copy[i];",
+t+t+t+"uint32_t direct_bits = incoherent.page_to_direct_copy[i];",
+t+t+t+"Util::for_each_bit_range(masked_bits, [&](unsigned index, unsigned count) {",
+t+t+t+t+"index += base_index;",
+t+t+t+t+"for (unsigned page = 0; page < count; page++)",
+t+t+t+t+t+"masked_page_copies.push_back(index + page);",
+t+t+t+t+"size_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;",
+t+t+t+t+"memcpy(mapped_rdram + offset, incoherent.host_rdram + offset, size_t(count) * ImplementationConstants::IncoherentPageSize);",
+t+t+t+"});",
+t+t+t+"Util::for_each_bit_range(direct_bits, [&](unsigned index, unsigned count) {",
+t+t+t+t+"index += base_index;",
+t+t+t+t+"VkBufferCopy copy = {};",
+t+t+t+t+"copy.size = VkDeviceSize(count) * ImplementationConstants::IncoherentPageSize;",
+t+t+t+t+"copy.dstOffset = copy.srcOffset = VkDeviceSize(index) * ImplementationConstants::IncoherentPageSize;",
+t+t+t+t+"buffer_copies.push_back(copy);",
+t+t+t+t+"for (unsigned page = 0; page < count; page++)",
+t+t+t+t+t+"to_clear_write_mask.push_back(index + page);",
+t+t+t+t+"size_t offset = size_t(index) * ImplementationConstants::IncoherentPageSize;",
+t+t+t+t+"memcpy(mapped_rdram + offset, incoherent.host_rdram + offset, size_t(count) * ImplementationConstants::IncoherentPageSize);",
+t+t+t+"});",
+t+t+t+"incoherent.page_to_masked_copy[i] = 0;",
+t+t+t+"incoherent.page_to_direct_copy[i] = 0;",
+t+t+"}",
+end_marker
+]
+new_loop = NL.join(new_loop_lines)
+renderer = renderer[:start] + new_loop + renderer[end + len(end_marker):]
 renderer_file.write_text(renderer)
 print("Applied coalesced non-host-mappable RDRAM staging")
 
