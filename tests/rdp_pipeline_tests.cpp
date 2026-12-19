@@ -156,6 +156,47 @@ void test_xbus_wrap() {
     assert(output[2] == 0 && output[3] == 1);
 }
 
+
+void test_dma_to_accumulator_pipeline() {
+    // The core exposes byte-swapped RDRAM as uint32_t words to graphics
+    // plugins. The DMA reader must preserve that word sequence exactly;
+    // the decoder then joins command fragments across separate DPC ranges.
+    const uint32_t dram[] = {
+        0x08000000u, 0x11111111u,
+        0x22222222u, 0x33333333u,
+        0x44444444u, 0x55555555u,
+        0x66666666u, 0x77777777u
+    };
+    const DmaMemoryView memory{dram, 8, nullptr, 0};
+    uint32_t dma_words[4] = {};
+    uint32_t accumulator_storage[8] = {};
+    CommandStreamAccumulator accumulator(accumulator_storage, 8);
+    DecodeCapture state;
+    size_t emitted = 0;
+
+    const auto first = read_dma_commands(
+        0x00u, 0x10u, false, memory, dma_words, 4);
+    assert(first.status == DmaReadStatus::Complete);
+    assert(first.words_written == 4);
+    assert(dma_words[0] == 0x08000000u);
+    assert(dma_words[1] == 0x11111111u);
+    assert(accumulator.append(dma_words, first.words_written,
+                              capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && accumulator.pending_words() == 4);
+
+    const auto second = read_dma_commands(
+        0x10u, 0x20u, false, memory, dma_words, 4);
+    assert(second.status == DmaReadStatus::Complete);
+    assert(second.words_written == 4);
+    assert(accumulator.append(dma_words, second.words_written,
+                              capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && state.calls == 1);
+    assert(state.last_opcode == 0x08 && state.last_words == 8);
+    assert(accumulator.pending_words() == 0);
+}
+
 void test_dma_rejections() {
     const uint32_t dram[2] = {0, 0};
     uint32_t output[2] = {};
@@ -178,6 +219,7 @@ int main() {
     test_accumulator_capacity();
     test_dma_reader();
     test_xbus_wrap();
+    test_dma_to_accumulator_pipeline();
     test_dma_rejections();
     return 0;
 }
