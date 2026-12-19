@@ -150,8 +150,6 @@ struct retro_hw_render_interface_vulkan_local {
 // ---------------------------------------------------------------------------
 struct VulkanFns {
   void* lib = nullptr;
-  std::string loadedDriverKey;
-  bool bcnPatchAttempted = false;
   PFN_vkGetInstanceProcAddr gipa = nullptr;
   PFN_vkCreateInstance createInstance = nullptr;
   PFN_vkDestroyInstance destroyInstance = nullptr;
@@ -199,11 +197,9 @@ struct VulkanFns {
   PFN_vkGetSwapchainImagesKHR getSwapchainImages = nullptr;
   PFN_vkAcquireNextImageKHR acquireNextImage = nullptr;
   PFN_vkQueuePresentKHR queuePresent = nullptr;
-};// Cada perfil mantém sua própria tabela de funções. Os ponteiros device-level// são obtidos de VkDevice específico e não podem ser compartilhados entre perfis.
-VulkanFns g_fn_legacy;
-VulkanFns g_fn_new;
-VulkanFns* g_active_fn = &g_fn_legacy;
-#define g_fn (*g_active_fn)
+};
+
+VulkanFns g_fn;
 
 void clear_instance_and_device_fns() {
   g_fn.destroyInstance = nullptr;
@@ -252,8 +248,10 @@ std::string g_hookLibDir;
 std::string g_tmpDir;
 std::string g_customDriverDir;
 std::string g_customDriverName;
+std::string g_loadedDriverKey;
 std::string g_freedrenoPreset;
 bool g_adrenoTurbo = false;
+bool g_bcnPatchAttempted = false;
 
 std::string ensure_trailing_slash(const char* raw) {
   if (!raw || !*raw) return {};
@@ -342,8 +340,8 @@ void close_loader_lib() {
     dlclose(g_fn.lib);
   }
   g_fn = VulkanFns{};
-  g_fn.loadedDriverKey.clear();
-  g_fn.bcnPatchAttempted = false;
+  g_loadedDriverKey.clear();
+  g_bcnPatchAttempted = false;
 }
 
 bool load_loader() {
@@ -351,7 +349,7 @@ bool load_loader() {
   const std::string desiredKey =
       g_customDriverDir + "|" + g_customDriverName;
   if (g_fn.lib && g_fn.gipa && g_fn.createInstance &&
-      g_fn.loadedDriverKey == desiredKey) {
+      g_loadedDriverKey == desiredKey) {
 #if defined(LOOPGAMER_HAS_ADRENOTOOLS)
     adrenotools_set_turbo(g_adrenoTurbo);
 #endif
@@ -395,9 +393,12 @@ bool load_loader() {
         redirectDir.empty() ? nullptr : redirectDir.c_str(),
         nullptr);
     if (g_fn.lib) {
-      adrenotools_set_turbo(g_adrenoTurbo);      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
-              g_adrenoTurbo ? 1 : 0);    } else {
-      VK_LOGW("adrenotools_open_libvulkan falhou; usando driver do sistema");    }
+      adrenotools_set_turbo(g_adrenoTurbo);
+      VK_LOGI("Driver Turnip/Adreno carregado via adrenotools (turbo=%d)",
+              g_adrenoTurbo ? 1 : 0);
+    } else {
+      VK_LOGW("adrenotools_open_libvulkan falhou; usando driver do sistema");
+    }
   } else if (g_adrenoTurbo) {
     adrenotools_set_turbo(true);
   }
@@ -435,7 +436,7 @@ bool load_loader() {
     close_loader_lib();
     return false;
   }
-  g_fn.loadedDriverKey = desiredKey;
+  g_loadedDriverKey = desiredKey;
   return true;
 }
 
@@ -450,7 +451,6 @@ struct FrameSlot {
 };
 
 struct VkFe {
-  VulkanFns* fn = nullptr; // tabela pertencente a esta sessão/perfil
   bool wanted = false;
   bool probed = false;
   bool probeOk = false;
@@ -518,23 +518,7 @@ struct VkFe {
   retro_hw_render_interface_vulkan_local iface{};
 };
 
-// Estado Vulkan separado por perfil. Só um perfil fica ativo por vez;
-// isso preserva o contrato do core e evita sessões concorrentes no mesmo Surface.
-VkFe g_fe_legacy;
-VkFe g_fe_new;
-VkFe* g_active_fe = &g_fe_legacy;
-#define g_fe (*g_active_fe)
-
-// Associa cada frontend à sua própria tabela de funções Vulkan.
-struct VkFeFnBinder {
-  VkFeFnBinder() {
-    g_fe_legacy.fn = &g_fn_legacy;
-    g_fe_new.fn = &g_fn_new;
-  }
-} g_fe_fn_binder;
-// Identifica a sessão selecionada para diagnóstico e futura seleção de instância.
-// 1 = Vulkan legado; 2 = novo Vulkan experimental. Ainda compartilham o frontend.
-int g_selectedProfileId = 1;
+VkFe g_fe;
 
 bool device_has_extension(VkPhysicalDevice pd, const char* extName) {
   if (!g_fn.enumDevExt) return false;
@@ -803,12 +787,15 @@ bool choose_swapchain_format() {
     return VkSurfaceFormatKHR{VK_FORMAT_UNDEFINED,
                               VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
   };
+
   // UNORM evita dupla conversão gama quando cores entregam BGRA/RGBA UNORM
   // (PPSSPP usa VK_FORMAT_B8G8R8A8_UNORM diretamente).
   const VkFormat preferred[] = {
-      VK_FORMAT_B8G8R8A8_UNORM,      VK_FORMAT_R8G8B8A8_UNORM,
+      VK_FORMAT_B8G8R8A8_UNORM,
+      VK_FORMAT_R8G8B8A8_UNORM,
       VK_FORMAT_B8G8R8A8_SRGB,
-      VK_FORMAT_R8G8B8A8_SRGB,  };
+      VK_FORMAT_R8G8B8A8_SRGB,
+  };
   VkSurfaceFormatKHR pick{VK_FORMAT_UNDEFINED,
                           VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
   for (VkFormat f : preferred) {
@@ -1001,11 +988,14 @@ bool create_swapchain() {
       g_fn.createSwapchain(g_fe.device, &sci, nullptr, &g_fe.swapchain);
   if (scRes != VK_SUCCESS || g_fe.swapchain == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateSwapchainKHR falhou: %d", static_cast<int>(scRes));
-    return false;  }
+    return false;
+  }
 
   uint32_t imgCount = 0;
   if (g_fn.getSwapchainImages(g_fe.device, g_fe.swapchain, &imgCount,
-                              nullptr) != VK_SUCCESS ||      imgCount == 0) {    return false;
+                              nullptr) != VK_SUCCESS ||
+      imgCount == 0) {
+    return false;
   }
   g_fe.swapImages.resize(imgCount);
   if (g_fn.getSwapchainImages(g_fe.device, g_fe.swapchain, &imgCount,
@@ -1143,31 +1133,29 @@ bool recreate_swapchain() {
   return choose_swapchain_format() && create_swapchain();
 }
 
-void wait_and_reset_slot_fence_locked(VkFe& fe, uint32_t slotIdx) {
-  if (!fe.fn || slotIdx >= fe.slots.size()) return;
-  FrameSlot& s = fe.slots[slotIdx];
+void wait_and_reset_slot_fence_locked(uint32_t slotIdx) {
+  if (slotIdx >= g_fe.slots.size()) return;
+  FrameSlot& s = g_fe.slots[slotIdx];
   if (!s.fenceSubmitted || s.fence == VK_NULL_HANDLE) return;
-  VulkanFns& fn = *fe.fn;
-  if (!fn.waitForFences || !fn.resetFences) return;
-  fn.waitForFences(fe.device, 1, &s.fence, VK_TRUE, UINT64_MAX);
-  fn.resetFences(fe.device, 1, &s.fence);
+  g_fn.waitForFences(g_fe.device, 1, &s.fence, VK_TRUE, UINT64_MAX);
+  g_fn.resetFences(g_fe.device, 1, &s.fence);
   s.fenceSubmitted = false;
-  for (int& mapped : fe.imageLastSlot) {
+  for (int& mapped : g_fe.imageLastSlot) {
     if (mapped == static_cast<int>(slotIdx)) mapped = -1;
   }
 }
 
-void wait_and_reset_slot_fence(VkFe& fe, uint32_t slotIdx) {
-  std::lock_guard<std::mutex> lock(fe.fenceMutex);
-  wait_and_reset_slot_fence_locked(fe, slotIdx);
+void wait_and_reset_slot_fence(uint32_t slotIdx) {
+  std::lock_guard<std::mutex> lock(g_fe.fenceMutex);
+  wait_and_reset_slot_fence_locked(slotIdx);
 }
 
-void wait_image_in_flight(VkFe& fe, uint32_t imageIdx) {
-  std::lock_guard<std::mutex> lock(fe.fenceMutex);
-  if (imageIdx >= fe.imageLastSlot.size()) return;
-  const int prevSlot = fe.imageLastSlot[imageIdx];
+void wait_image_in_flight(uint32_t imageIdx) {
+  std::lock_guard<std::mutex> lock(g_fe.fenceMutex);
+  if (imageIdx >= g_fe.imageLastSlot.size()) return;
+  const int prevSlot = g_fe.imageLastSlot[imageIdx];
   if (prevSlot >= 0) {
-    wait_and_reset_slot_fence_locked(fe, static_cast<uint32_t>(prevSlot));
+    wait_and_reset_slot_fence_locked(static_cast<uint32_t>(prevSlot));
   }
 }
 
@@ -1201,12 +1189,15 @@ uint32_t cb_get_sync_index_mask(void* handle) {
   return static_cast<VkFe*>(handle)->syncMask;
 }
 
-void cb_set_command_buffers(void* handle, uint32_t num_cmd,                            const VkCommandBuffer* cmd) {
+void cb_set_command_buffers(void* handle, uint32_t num_cmd,
+                            const VkCommandBuffer* cmd) {
   VkFe& fe = *static_cast<VkFe*>(handle);
   fe.pendingCmds.clear();
   if (cmd && num_cmd > 0) {
-    fe.pendingCmds.reserve(num_cmd);    for (uint32_t i = 0; i < num_cmd; ++i) {
-      if (cmd[i] != VK_NULL_HANDLE) {        fe.pendingCmds.push_back(cmd[i]);
+    fe.pendingCmds.reserve(num_cmd);
+    for (uint32_t i = 0; i < num_cmd; ++i) {
+      if (cmd[i] != VK_NULL_HANDLE) {
+        fe.pendingCmds.push_back(cmd[i]);
       }
     }
   }
@@ -1215,7 +1206,7 @@ void cb_set_command_buffers(void* handle, uint32_t num_cmd,                     
 void cb_wait_sync_index(void* handle) {
   VkFe& fe = *static_cast<VkFe*>(handle);
   if (!fe.frameValid || fe.syncIndex >= fe.swapImages.size()) return;
-  wait_image_in_flight(fe, fe.syncIndex);
+  wait_image_in_flight(fe.syncIndex);
 }
 
 void cb_lock_queue(void* handle) {
@@ -1233,7 +1224,7 @@ void cb_set_signal_semaphore(void* handle, VkSemaphore semaphore) {
 // ---------------------------------------------------------------------------
 // Gravação do command buffer (Copy 1:1 rápido ou Blit escalado)
 // ---------------------------------------------------------------------------
-void image_barrier(VkFe& fe, VkCommandBuffer cbuf, VkImage img, VkImageLayout oldL,
+void image_barrier(VkCommandBuffer cbuf, VkImage img, VkImageLayout oldL,
                    VkImageLayout newL, VkAccessFlags srcA, VkAccessFlags dstA,
                    VkPipelineStageFlags srcS, VkPipelineStageFlags dstS,
                    uint32_t srcQ = VK_QUEUE_FAMILY_IGNORED,
@@ -1247,35 +1238,33 @@ void image_barrier(VkFe& fe, VkCommandBuffer cbuf, VkImage img, VkImageLayout ol
   b.dstQueueFamilyIndex = dstQ;
   b.image = img;
   b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-  if (fe.fn && fe.fn->cmdPipelineBarrier) fe.fn->cmdPipelineBarrier(cbuf, srcS, dstS, 0, 0, nullptr, 0, nullptr, 1, &b);
+  g_fn.cmdPipelineBarrier(cbuf, srcS, dstS, 0, 0, nullptr, 0, nullptr, 1, &b);
 }
 
-bool supports_linear_filter(VkFe& fe, VkFormat srcFmt) {
+bool supports_linear_filter(VkFormat srcFmt) {
   if (srcFmt == VK_FORMAT_UNDEFINED) return false;
-  if (srcFmt == fe.cachedSrcFmt) return fe.cachedSrcLinearOk;
-  if (!fe.fn || !fe.fn->formatProps) return false;
+  if (srcFmt == g_fe.cachedSrcFmt) return g_fe.cachedSrcLinearOk;
   VkFormatProperties fp{};
-  fe.fn->formatProps(fe.gpu, srcFmt, &fp);
+  g_fn.formatProps(g_fe.gpu, srcFmt, &fp);
   const bool ok =
       (fp.optimalTilingFeatures &
        VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) != 0 &&
       (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) != 0;
-  fe.cachedSrcFmt = srcFmt;
-  fe.cachedSrcLinearOk = ok;
+  g_fe.cachedSrcFmt = srcFmt;
+  g_fe.cachedSrcLinearOk = ok;
   return ok;
 }
 
-bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
+bool record_present_cmd(VkCommandBuffer cmd, uint32_t idx, unsigned frameW,
                         unsigned frameH) {
-  if (!fe.fn) return false;
-  VulkanFns& fn = *fe.fn;
+  VkFe& fe = g_fe;
   VkImage dstImg = fe.swapImages[idx];
   VkImage srcImg = fe.curImage.create_info.image;
   if (srcImg == VK_NULL_HANDLE || dstImg == VK_NULL_HANDLE) return false;
 
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-  if (fn.beginCommandBuffer(cmd, &bi) != VK_SUCCESS) return false;
+  if (g_fn.beginCommandBuffer(cmd, &bi) != VK_SUCCESS) return false;
 
   const VkImageLayout srcLayout = fe.curImage.image_layout;
   const uint32_t srcMip = fe.curImage.create_info.subresourceRange.baseMipLevel;
@@ -1285,7 +1274,7 @@ bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned fr
   const uint32_t srcH = frameH > 0 ? frameH : fe.extent.height;
 
   // dst: espera acquireSem em TRANSFER_BIT antes de gravar
-  image_barrier(fe, cmd, dstImg, VK_IMAGE_LAYOUT_UNDEFINED,
+  image_barrier(cmd, dstImg, VK_IMAGE_LAYOUT_UNDEFINED,
                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
                 VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -1302,13 +1291,13 @@ bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned fr
 
   if (needOwn) {
     // Em acquire barrier de ownership transfer, srcAccessMask deve ser 0
-    image_barrier(fe, cmd, srcImg, srcLayout, srcTransferLayout, 0,
+    image_barrier(cmd, srcImg, srcLayout, srcTransferLayout, 0,
                   VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_TRANSFER_BIT, fe.srcQueueFamily,
                   fe.queueFamily);
   } else {
     // Sempre sincroniza escritas anteriores (shader/renderpass/transfer) do core
-    image_barrier(fe, cmd, srcImg, srcLayout, srcTransferLayout,
+    image_barrier(cmd, srcImg, srcLayout, srcTransferLayout,
                   VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                   VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                   VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -1323,7 +1312,7 @@ bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned fr
     region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, srcMip, srcLayer, 1};
     region.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     region.extent = {srcW, srcH, 1};
-    fn.cmdCopyImage(cmd, srcImg, srcTransferLayout, dstImg,
+    g_fn.cmdCopyImage(cmd, srcImg, srcTransferLayout, dstImg,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
   } else {
     VkImageBlit blit{};
@@ -1336,15 +1325,15 @@ bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned fr
     blit.dstOffsets[1] = {static_cast<int32_t>(fe.extent.width),
                           static_cast<int32_t>(fe.extent.height), 1};
     const VkFilter filter =
-        supports_linear_filter(fe, fe.curImage.create_info.format)
+        supports_linear_filter(fe.curImage.create_info.format)
             ? VK_FILTER_LINEAR
             : VK_FILTER_NEAREST;
-    fn.cmdBlitImage(cmd, srcImg, srcTransferLayout, dstImg,
+    g_fn.cmdBlitImage(cmd, srcImg, srcTransferLayout, dstImg,
                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, filter);
   }
 
   // dst → PRESENT_SRC_KHR
-  image_barrier(fe, cmd, dstImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+  image_barrier(cmd, dstImg, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_TRANSFER_WRITE_BIT,
                 0, VK_PIPELINE_STAGE_TRANSFER_BIT,
                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
@@ -1352,34 +1341,33 @@ bool record_present_cmd(VkFe& fe, VkCommandBuffer cmd, uint32_t idx, unsigned fr
   // src → restaura layout e devolve ownership para a fila de origem; garante
   // que COLOR_ATTACHMENT_OUTPUT só rode no próximo frame após terminar a cópia.
   if (needOwn) {
-    image_barrier(fe, cmd, srcImg, srcTransferLayout, srcLayout,
+    image_barrier(cmd, srcImg, srcTransferLayout, srcLayout,
                   VK_ACCESS_TRANSFER_READ_BIT, 0,
                   VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, fe.queueFamily,
                   fe.srcQueueFamily);
   } else {
-    image_barrier(fe, cmd, srcImg, srcTransferLayout, srcLayout, 0, 0,
+    image_barrier(cmd, srcImg, srcTransferLayout, srcLayout, 0, 0,
                   VK_PIPELINE_STAGE_TRANSFER_BIT,
                   VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
                       VK_PIPELINE_STAGE_ALL_GRAPHICS_BIT |
                       VK_PIPELINE_STAGE_TRANSFER_BIT);
   }
 
-  return fn.endCommandBuffer(cmd) == VK_SUCCESS;
+  return g_fn.endCommandBuffer(cmd) == VK_SUCCESS;
 }
 
 // ---------------------------------------------------------------------------
 // Ciclo de frame
 // ---------------------------------------------------------------------------
-void consume_signal_semaphore(VkFe& fe) {
-  if (!fe.fn) { fe.signalSem = VK_NULL_HANDLE; return; }
-  VulkanFns& fn = *fe.fn;
+void consume_signal_semaphore() {
+  VkFe& fe = g_fe;
   VkSemaphore sem = fe.signalSem;
   fe.signalSem = VK_NULL_HANDLE;
   if (sem == VK_NULL_HANDLE) return;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.device == VK_NULL_HANDLE || fe.queue == VK_NULL_HANDLE ||
-      !fn.queueSubmit) {
+      !g_fn.queueSubmit) {
     return;
   }
   {
@@ -1390,7 +1378,7 @@ void consume_signal_semaphore(VkFe& fe) {
   si.signalSemaphoreCount = 1;
   si.pSignalSemaphores = &sem;
   std::lock_guard<std::recursive_mutex> qlock(fe.queueMutex);
-  VkResult res = fn.queueSubmit(fe.queue, 1, &si, VK_NULL_HANDLE);
+  VkResult res = g_fn.queueSubmit(fe.queue, 1, &si, VK_NULL_HANDLE);
   if (res == VK_ERROR_DEVICE_LOST) {
     VK_LOGE("VK_ERROR_DEVICE_LOST ao sinalizar signalSem");
     std::lock_guard<std::mutex> slock(fe.stateMutex);
@@ -1402,13 +1390,16 @@ void consume_signal_semaphore(VkFe& fe) {
 }
 
 bool acquire_frame() {
-  VkFe& fe = g_fe;  fe.frameValid = false;
+  VkFe& fe = g_fe;
+  fe.frameValid = false;
   fe.hasImage = false;
   fe.pendingCmds.clear();
-  fe.pendingSems.clear();  fe.signalSem = VK_NULL_HANDLE;
+  fe.pendingSems.clear();
+  fe.signalSem = VK_NULL_HANDLE;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.swapchain == VK_NULL_HANDLE || fe.slots.empty()) {
-    return false;  }
+    return false;
+  }
 
   // Detecta mudança de tamanho do SurfaceTexture (setDefaultBufferSize pós-load)
   if (fe.window) {
@@ -1450,7 +1441,7 @@ bool acquire_frame() {
   }
 
   uint32_t slot = fe.curSlot % static_cast<uint32_t>(fe.slots.size());
-  wait_and_reset_slot_fence(fe, slot);
+  wait_and_reset_slot_fence(slot);
 
   uint32_t idx = 0;
   VkResult res = g_fn.acquireNextImage(fe.device, fe.swapchain, 1000000000ull,
@@ -1471,7 +1462,7 @@ bool acquire_frame() {
       fe.suboptimalTried = wasSuboptimal;
     }
     slot = 0;
-    wait_and_reset_slot_fence(fe, slot);
+    wait_and_reset_slot_fence(slot);
     res = g_fn.acquireNextImage(fe.device, fe.swapchain, 1000000000ull,
                                 fe.slots[slot].acquireSem, VK_NULL_HANDLE, &idx);
   }
@@ -1507,9 +1498,8 @@ bool acquire_frame() {
   return true;
 }
 
-void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
-  if (!fe.fn) { fe.signalSem = VK_NULL_HANDLE; return; }
-  VulkanFns& fn = *fe.fn;
+void present_frame(unsigned frameW, unsigned frameH) {
+  VkFe& fe = g_fe;
   if (!fe.active.load(std::memory_order_acquire) ||
       fe.device == VK_NULL_HANDLE) {
     fe.signalSem = VK_NULL_HANDLE;
@@ -1528,7 +1518,7 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
     }
   }
   if (!fe.hasAcquired || !fe.frameValid || !fe.hasImage) {
-    consume_signal_semaphore(fe);
+    consume_signal_semaphore();
     fe.hasImage = false;
     fe.pendingSems.clear();
     fe.pendingCmds.clear();
@@ -1538,7 +1528,7 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
   const uint32_t idx = fe.acquiredIdx;
   const uint32_t slot = fe.acquiredSlot;
   if (idx >= fe.swapImages.size() || slot >= fe.slots.size()) {
-    consume_signal_semaphore(fe);
+    consume_signal_semaphore();
     fe.hasAcquired = false;
     fe.frameValid = false;
     fe.hasImage = false;
@@ -1551,11 +1541,11 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
   // Garante que o renderSems[idx] de apresentações antigas já completou
   if (fe.imageLastSlot[idx] >= 0 &&
       static_cast<uint32_t>(fe.imageLastSlot[idx]) != slot) {
-    wait_image_in_flight(fe, idx);
+    wait_image_in_flight(idx);
   }
 
-  if (!record_present_cmd(fe, fs.cmd, idx, frameW, frameH)) {
-    consume_signal_semaphore(fe);
+  if (!record_present_cmd(fs.cmd, idx, frameW, frameH)) {
+    consume_signal_semaphore();
     fe.hasImage = false;
     fe.pendingSems.clear();
     fe.pendingCmds.clear();
@@ -1601,14 +1591,17 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
   si.signalSemaphoreCount = sigCount;
   si.pSignalSemaphores = signals;
 
-  VkResult pres = VK_SUCCESS;  bool needConsumeSignal = false;
+  VkResult pres = VK_SUCCESS;
+  bool needConsumeSignal = false;
   bool fatalDeviceLost = false;
-  {    // queueMutex protege VkQueue contra corrida com threads de render do core
+  {
+    // queueMutex protege VkQueue contra corrida com threads de render do core
     // (ex.: Worker Vulkan do PPSSPP via lock_queue/unlock_queue).
     std::lock_guard<std::recursive_mutex> lock(fe.queueMutex);
-    VkResult subRes = fn.queueSubmit(fe.queue, 1, &si, fs.fence);
+    VkResult subRes = g_fn.queueSubmit(fe.queue, 1, &si, fs.fence);
     if (subRes != VK_SUCCESS) {
-      VK_LOGE("vkQueueSubmit falhou: %d", static_cast<int>(subRes));      fe.hasAcquired = false;
+      VK_LOGE("vkQueueSubmit falhou: %d", static_cast<int>(subRes));
+      fe.hasAcquired = false;
       fe.frameValid = false;
       fe.hasImage = false;
       fe.pendingSems.clear();
@@ -1621,17 +1614,17 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
         fatalDeviceLost = true;
       } else {
         // Limpa estado pendente de fs.acquireSem (sinalizado pelo acquire, não consumido)
-        if (fn.deviceWaitIdle) fn.deviceWaitIdle(fe.device);
+        if (g_fn.deviceWaitIdle) g_fn.deviceWaitIdle(fe.device);
         {
           std::lock_guard<std::mutex> flock(fe.fenceMutex);
-          if (fs.acquireSem != VK_NULL_HANDLE && fn.destroySemaphore) {
-            fn.destroySemaphore(fe.device, fs.acquireSem, nullptr);
+          if (fs.acquireSem != VK_NULL_HANDLE && g_fn.destroySemaphore) {
+            g_fn.destroySemaphore(fe.device, fs.acquireSem, nullptr);
             fs.acquireSem = VK_NULL_HANDLE;
           }
           VkSemaphoreCreateInfo semInfo{
               VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
-          if (fn.createSemaphore &&
-              fn.createSemaphore(fe.device, &semInfo, nullptr,
+          if (g_fn.createSemaphore &&
+              g_fn.createSemaphore(fe.device, &semInfo, nullptr,
                                    &fs.acquireSem) != VK_SUCCESS) {
             fs.acquireSem = VK_NULL_HANDLE;
           }
@@ -1659,13 +1652,13 @@ void present_frame(VkFe& fe, unsigned frameW, unsigned frameH) {
       pi.swapchainCount = 1;
       pi.pSwapchains = &fe.swapchain;
       pi.pImageIndices = &idx;
-      pres = fn.queuePresent(fe.presentQueue, &pi);
+      pres = g_fn.queuePresent(fe.presentQueue, &pi);
     }
   }
 
   if (fatalDeviceLost) return;
   if (needConsumeSignal) {
-    consume_signal_semaphore(fe);
+    consume_signal_semaphore();
     return;
   }
 
@@ -1741,8 +1734,7 @@ std::vector<const char*> merge_extensions(const char* const* base,
 VkInstance create_instance_wrapper_cb(void* opaque,
                                       const VkInstanceCreateInfo* createInfo) {
   auto* fe = static_cast<VkFe*>(opaque);
-  if (!fe || !fe->fn || !createInfo || !fe->fn->createInstance)
-    return VK_NULL_HANDLE;
+  if (!createInfo || !g_fn.createInstance) return VK_NULL_HANDLE;
   auto exts = merge_extensions(createInfo->ppEnabledExtensionNames,
                                createInfo->enabledExtensionCount,
                                fe->reqInstExts);
@@ -1756,7 +1748,7 @@ VkInstance create_instance_wrapper_cb(void* opaque,
     }
   }
   VkInstance inst = VK_NULL_HANDLE;
-  if (fe->fn->createInstance(&ci, nullptr, &inst) != VK_SUCCESS)
+  if (g_fn.createInstance(&ci, nullptr, &inst) != VK_SUCCESS)
     return VK_NULL_HANDLE;
   return inst;
 }
@@ -1764,8 +1756,7 @@ VkInstance create_instance_wrapper_cb(void* opaque,
 VkDevice create_device_wrapper_cb(VkPhysicalDevice gpu, void* opaque,
                                   const VkDeviceCreateInfo* createInfo) {
   auto* fe = static_cast<VkFe*>(opaque);
-  if (!fe || !fe->fn || !createInfo || !fe->fn->createDevice)
-    return VK_NULL_HANDLE;
+  if (!createInfo || !g_fn.createDevice) return VK_NULL_HANDLE;
   auto exts = merge_extensions(createInfo->ppEnabledExtensionNames,
                                createInfo->enabledExtensionCount,
                                fe->reqDevExts);
@@ -1773,7 +1764,7 @@ VkDevice create_device_wrapper_cb(VkPhysicalDevice gpu, void* opaque,
   ci.enabledExtensionCount = static_cast<uint32_t>(exts.size());
   ci.ppEnabledExtensionNames = exts.data();
   VkDevice dev = VK_NULL_HANDLE;
-  if (fe->fn->createDevice(gpu, &ci, nullptr, &dev) != VK_SUCCESS)
+  if (g_fn.createDevice(gpu, &ci, nullptr, &dev) != VK_SUCCESS)
     return VK_NULL_HANDLE;
   return dev;
 }
@@ -1801,15 +1792,18 @@ bool create_default_device(retro_vulkan_context* ctx, VkPhysicalDevice gpu) {
     if (present && presFam == UINT32_MAX) presFam = i;
   }
   if (gfxFam == UINT32_MAX || presFam == UINT32_MAX) return false;
+
   const float prio = 1.0f;
-  VkDeviceQueueCreateInfo qcis[2]{};  uint32_t qciCount = 1;
+  VkDeviceQueueCreateInfo qcis[2]{};
+  uint32_t qciCount = 1;
   qcis[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
   qcis[0].queueFamilyIndex = gfxFam;
   qcis[0].queueCount = 1;
   qcis[0].pQueuePriorities = &prio;
   if (presFam != gfxFam) {
     qcis[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    qcis[1].queueFamilyIndex = presFam;    qcis[1].queueCount = 1;
+    qcis[1].queueFamilyIndex = presFam;
+    qcis[1].queueCount = 1;
     qcis[1].pQueuePriorities = &prio;
     qciCount = 2;
   }
@@ -1999,7 +1993,9 @@ bool init_from_negotiation(
 
   if (!load_instance_fns(fe.instance)) {
     shutdown_internal(true);
-    return false;  }
+    return false;
+  }
+
   VkAndroidSurfaceCreateInfoKHR sci{
       VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
   sci.window = window;
@@ -2008,7 +2004,8 @@ bool init_from_negotiation(
   if (surfRes != VK_SUCCESS || fe.surface == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateAndroidSurfaceKHR falhou: %d", static_cast<int>(surfRes));
     shutdown_internal(true);
-    return false;  }
+    return false;
+  }
 
   if (!pick_physical_device(&fe.gpu)) {
     VK_LOGE("Nenhuma GPU Vulkan compatível encontrada");
@@ -2097,9 +2094,9 @@ bool init_from_negotiation(
 #if defined(LOOPGAMER_HAS_ADRENOTOOLS)
   const auto bcnType =
       adrenotools_get_bcn_type(drvMajor, drvMinor, props.vendorID);
-  if (!g_customDriverName.empty() && !g_fn.bcnPatchAttempted &&
+  if (!g_customDriverName.empty() && !g_bcnPatchAttempted &&
       bcnType == ADRENOTOOLS_BCN_PATCH && g_fn.formatProps) {
-    g_fn.bcnPatchAttempted = true;
+    g_bcnPatchAttempted = true;
     const bool patched =
         adrenotools_patch_bcn(reinterpret_cast<void*>(g_fn.formatProps));
     VK_LOGI("BCeNabler patch Adreno %u.%u: %s", drvMajor, drvMinor,
@@ -2140,7 +2137,7 @@ bool init_from_negotiation(
 // ---------------------------------------------------------------------------
 // API pública (chamada pelo libretro_jni.cpp)
 // ---------------------------------------------------------------------------
-namespace vkfe {
+namespace vkfe_legacy {
 
 void set_custom_driver(const char* hook_lib_dir,
                        const char* tmp_dir,
@@ -2160,15 +2157,9 @@ void set_custom_driver(const char* hook_lib_dir,
   g_customDriverDir = nextDir;
   g_customDriverName = nextName;
   g_adrenoTurbo = adreno_turbo;
-  if (changed) {
-    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
-      g_fe_legacy.probed = false;
-      g_fe_legacy.probeOk = false;
-    }
-    if (!g_fe_new.active.load(std::memory_order_acquire)) {
-      g_fe_new.probed = false;
-      g_fe_new.probeOk = false;
-    }
+  if (changed && !g_fe.active.load(std::memory_order_acquire)) {
+    g_fe.probed = false;
+    g_fe.probeOk = false;
   }
 }
 
@@ -2178,42 +2169,25 @@ void set_freedreno_preset(const char* preset) {
   if (next != g_freedrenoPreset) {
     g_freedrenoPreset = next;
     apply_freedreno_env();
-    if (!g_fe_legacy.active.load(std::memory_order_acquire)) {
-      g_fe_legacy.probed = false;
-      g_fe_legacy.probeOk = false;
-    }
-    if (!g_fe_new.active.load(std::memory_order_acquire)) {
-      g_fe_new.probed = false;
-      g_fe_new.probeOk = false;
+    if (!g_fe.active.load(std::memory_order_acquire)) {
+      g_fe.probed = false;
+      g_fe.probeOk = false;
     }
   }
-}
-
-void set_profile(int profileId) {
-  std::lock_guard<std::mutex> lock(g_vkConfigMutex);
-  const int nextProfileId = (profileId == 2) ? 2 : 1;
-  if (nextProfileId != g_selectedProfileId) {
-    // Encerra a sessão atual usando sua própria tabela de funções antes de
-    // alternar os contextos. Nunca deixa VkDevice/queues vivos no perfil antigo.
-    shutdown_internal(false);
-    g_selectedProfileId = nextProfileId;
-    g_active_fe = (nextProfileId == 2) ? &g_fe_new : &g_fe_legacy;
-    g_active_fn = (nextProfileId == 2) ? &g_fn_new : &g_fn_legacy;
-  }
-  VK_LOGI("Perfil Vulkan selecionado: %s (id=%d; estado e tabela Vulkan isolados)",
-          g_selectedProfileId == 2 ? "novo experimental" : "legado",
-          g_selectedProfileId);
 }
 
 void set_backend(int mode) {
   std::lock_guard<std::mutex> lock(g_vkConfigMutex);
-  g_fe.wanted = (mode == 2);  if (g_fe.wanted) do_probe();}
+  g_fe.wanted = (mode == 2);
+  if (g_fe.wanted) do_probe();
+}
 
 void set_vsync(bool enabled) {
   const bool prev = g_fe.vsync.exchange(enabled, std::memory_order_relaxed);
   if (g_fe.active.load(std::memory_order_acquire) && prev != enabled) {
     std::lock_guard<std::mutex> slock(g_fe.stateMutex);
-    g_fe.needsRecreate = true;    g_fe.suboptimalTried = false;
+    g_fe.needsRecreate = true;
+    g_fe.suboptimalTried = false;
   }
 }
 
@@ -2244,8 +2218,8 @@ bool get_render_interface(void** out) {
 void context_reset() {}
 void context_destroy() {}
 bool begin_frame() { return acquire_frame(); }
-void consume_signal_semaphore() { ::consume_signal_semaphore(g_fe); }
-void present(unsigned w, unsigned h) { present_frame(g_fe, w, h); }
+void consume_signal_semaphore() { ::consume_signal_semaphore(); }
+void present(unsigned w, unsigned h) { present_frame(w, h); }
 void shutdown_public() {
   std::lock_guard<std::mutex> lock(g_vkConfigMutex);
   shutdown_internal(false);
