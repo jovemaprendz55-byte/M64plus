@@ -1732,7 +1732,8 @@ std::vector<const char*> merge_extensions(const char* const* base,
 VkInstance create_instance_wrapper_cb(void* opaque,
                                       const VkInstanceCreateInfo* createInfo) {
   auto* fe = static_cast<VkFe*>(opaque);
-  if (!createInfo || !g_fn.createInstance) return VK_NULL_HANDLE;
+  if (!fe || !fe->fn || !createInfo || !fe->fn->createInstance)
+    return VK_NULL_HANDLE;
   auto exts = merge_extensions(createInfo->ppEnabledExtensionNames,
                                createInfo->enabledExtensionCount,
                                fe->reqInstExts);
@@ -1746,7 +1747,7 @@ VkInstance create_instance_wrapper_cb(void* opaque,
     }
   }
   VkInstance inst = VK_NULL_HANDLE;
-  if (g_fn.createInstance(&ci, nullptr, &inst) != VK_SUCCESS)
+  if (fe->fn->createInstance(&ci, nullptr, &inst) != VK_SUCCESS)
     return VK_NULL_HANDLE;
   return inst;
 }
@@ -1754,7 +1755,8 @@ VkInstance create_instance_wrapper_cb(void* opaque,
 VkDevice create_device_wrapper_cb(VkPhysicalDevice gpu, void* opaque,
                                   const VkDeviceCreateInfo* createInfo) {
   auto* fe = static_cast<VkFe*>(opaque);
-  if (!createInfo || !g_fn.createDevice) return VK_NULL_HANDLE;
+  if (!fe || !fe->fn || !createInfo || !fe->fn->createDevice)
+    return VK_NULL_HANDLE;
   auto exts = merge_extensions(createInfo->ppEnabledExtensionNames,
                                createInfo->enabledExtensionCount,
                                fe->reqDevExts);
@@ -1762,7 +1764,7 @@ VkDevice create_device_wrapper_cb(VkPhysicalDevice gpu, void* opaque,
   ci.enabledExtensionCount = static_cast<uint32_t>(exts.size());
   ci.ppEnabledExtensionNames = exts.data();
   VkDevice dev = VK_NULL_HANDLE;
-  if (g_fn.createDevice(gpu, &ci, nullptr, &dev) != VK_SUCCESS)
+  if (fe->fn->createDevice(gpu, &ci, nullptr, &dev) != VK_SUCCESS)
     return VK_NULL_HANDLE;
   return dev;
 }
