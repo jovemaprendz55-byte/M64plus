@@ -519,6 +519,9 @@ struct VkFe {
 };
 
 VkFe g_fe;
+// Identifica a sessão selecionada para diagnóstico e futura seleção de instância.
+// 1 = Vulkan legado; 2 = novo Vulkan experimental. Ainda compartilham o frontend.
+int g_selectedProfileId = 1;
 
 bool device_has_extension(VkPhysicalDevice pd, const char* extName) {
   if (!g_fn.enumDevExt) return false;
@@ -2174,6 +2177,14 @@ void set_freedreno_preset(const char* preset) {
       g_fe.probeOk = false;
     }
   }
+}
+
+void set_profile(int profileId) {
+  std::lock_guard<std::mutex> lock(g_vkConfigMutex);
+  g_selectedProfileId = (profileId == 2) ? 2 : 1;
+  VK_LOGI("Perfil Vulkan selecionado: %s (id=%d; frontend compartilhado nesta etapa)",
+          g_selectedProfileId == 2 ? "novo experimental" : "legado",
+          g_selectedProfileId);
 }
 
 void set_backend(int mode) {
