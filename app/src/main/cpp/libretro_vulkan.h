@@ -3,8 +3,8 @@
 #include <android/native_window.h>
 
 namespace vkfe {
-void set_profile(int profileId); // 1 = Vulkan legado, 2 = novo Vulkan experimental
-void set_backend(int mode); // 0 = disabled, 2 = Vulkan
+void set_profile(int profileId); // 1 = Vulkan legado, 2 = Novo Vulkan independente
+void set_backend(int mode);
 bool vulkan_requested();
 bool is_active();
 bool on_negotiation_iface(const void* iface, ANativeWindow* window);
