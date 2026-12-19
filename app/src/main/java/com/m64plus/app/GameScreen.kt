@@ -271,10 +271,14 @@ FORCE_SLES = False
 
                         val corePath = File(context.applicationInfo.nativeLibraryDir,
                             "libmupen64plus_next_libretro.so").absolutePath
-                        val profileStorageName = if (selectedProfile == "vulkan_new") "vulkan-new-profile" else "vulkan-profile"
-                        val profileStorage = File(context.filesDir, profileStorageName).apply { mkdirs() }
-                        val systemDir = File(profileStorage, "n64-system").apply { mkdirs() }.absolutePath
-                        val saveDir = File(profileStorage, "n64-saves").apply { mkdirs() }.absolutePath
+                        val (systemDir, saveDir) = if (selectedProfile == "vulkan_new") {
+                            val profileStorage = File(context.filesDir, "vulkan-new-profile").apply { mkdirs() }
+                            File(profileStorage, "n64-system").apply { mkdirs() }.absolutePath to
+                                File(profileStorage, "n64-saves").apply { mkdirs() }.absolutePath
+                        } else {
+                            File(context.filesDir, "n64-system").apply { mkdirs() }.absolutePath to
+                                File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
+                        }
                         val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error(bridge.nativeGetLastError().ifBlank { "Falha desconhecida ao iniciar Vulkan." })
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
