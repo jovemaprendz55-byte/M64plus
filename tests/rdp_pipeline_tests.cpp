@@ -42,7 +42,6 @@ void test_command_decoder() {
            DecodeStatus::IncompleteCommand);
     assert(consumed == 0);
     assert(command_word_count(0x08) == 8);
-
     assert(decode_command_stream(nullptr, 1, capture, &state, nullptr) ==
            DecodeStatus::InvalidInput);
 }
@@ -51,20 +50,59 @@ void test_split_command_accumulation() {
     uint32_t storage[16] = {};
     CommandStreamAccumulator accumulator(storage, 16);
     DecodeCapture state;
-    const uint32_t first[] = {0x08000000u, 1u, 2u, 3u};
-    const uint32_t second[] = {4u, 5u, 6u, 7u};
+    const uint32_t first[] = {0x08000000u, 1u};
+    const uint32_t second[] = {2u, 3u};
+    const uint32_t third[] = {4u, 5u, 6u, 7u};
     size_t emitted = 99;
 
-    assert(accumulator.append(first, 4, capture, &state, &emitted) ==
+    assert(accumulator.append(first, 2, capture, &state, &emitted) ==
            DecodeStatus::IncompleteCommand);
-    assert(emitted == 0 && state.calls == 0);
-    assert(accumulator.pending_words() == 4);
+    assert(emitted == 0 && state.calls == 0 && accumulator.pending_words() == 2);
 
-    assert(accumulator.append(second, 4, capture, &state, &emitted) ==
+    assert(accumulator.append(second, 2, capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && state.calls == 0 && accumulator.pending_words() == 4);
+
+    assert(accumulator.append(third, 4, capture, &state, &emitted) ==
            DecodeStatus::Complete);
     assert(emitted == 1 && state.calls == 1);
     assert(state.last_opcode == 0x08 && state.last_words == 8);
     assert(accumulator.pending_words() == 0);
+}
+
+void test_multiple_commands_and_callback_stop() {
+    uint32_t storage[8] = {};
+    CommandStreamAccumulator accumulator(storage, 8);
+    DecodeCapture state;
+    const uint32_t commands[] = {
+        0x00000000u, 0x11111111u,
+        0x00000000u, 0x22222222u
+    };
+    size_t emitted = 0;
+
+    state.keep_going = false;
+    assert(accumulator.append(commands, 4, capture, &state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(emitted == 0 && state.calls == 1);
+    assert(accumulator.pending_words() == 4);
+
+    state.keep_going = true;
+    state.calls = 0;
+    assert(accumulator.append(nullptr, 0, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 2 && state.calls == 2);
+    assert(accumulator.pending_words() == 0);
+}
+
+void test_accumulator_capacity() {
+    uint32_t storage[4] = {};
+    CommandStreamAccumulator accumulator(storage, 4);
+    DecodeCapture state;
+    const uint32_t too_many[5] = {};
+    size_t emitted = 77;
+    assert(accumulator.append(too_many, 5, capture, &state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(emitted == 0 && accumulator.pending_words() == 0);
 }
 
 void test_dma_reader() {
@@ -111,6 +149,8 @@ void test_dma_rejections() {
 int main() {
     test_command_decoder();
     test_split_command_accumulation();
+    test_multiple_commands_and_callback_stop();
+    test_accumulator_capacity();
     test_dma_reader();
     test_xbus_wrap();
     test_dma_rejections();
