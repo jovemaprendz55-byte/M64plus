@@ -334,6 +334,7 @@ old_fallback = """\t\tsize_t num_packed_pages = incoherent.page_to_masked_copy.s
 \t\t\tUtil::for_each_bit(tmp, [&](unsigned index) {
 \t\t\t\tunsigned bit = index;
 \t\t\t\tindex += base_index;
+
 \t\t\t\tif ((1u << bit) & incoherent.page_to_masked_copy[i])
 \t\t\t\t\tmasked_page_copies.push_back(index);
 \t\t\t\telse
