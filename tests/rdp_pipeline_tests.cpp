@@ -92,7 +92,10 @@ void test_dma_rejections() {
     const DmaMemoryView memory{dram, 2, nullptr, 0};
     assert(read_dma_commands(0, 8, false, memory, output, 1).status ==
            DmaReadStatus::OutputTooSmall);
+    // DPC register addresses are aligned by the hardware mask (low 3 bits ignored).
     assert(read_dma_commands(0, 7, false, memory, output, 2).status ==
+           DmaReadStatus::Empty);
+    assert(read_dma_commands(0, 8, false, memory, nullptr, 2).status ==
            DmaReadStatus::InvalidInput);
     assert(read_dma_commands(0, 8, true, memory, output, 2).status ==
            DmaReadStatus::InvalidInput);
