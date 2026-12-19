@@ -92,6 +92,31 @@ void test_multiple_commands_and_callback_stop() {
            DecodeStatus::Complete);
     assert(emitted == 2 && state.calls == 2);
     assert(accumulator.pending_words() == 0);
+
+    // Stop on the second command: the first accepted command must be consumed,
+    // while the refused command and all following words remain pending.
+    uint32_t second_storage[8] = {};
+    CommandStreamAccumulator second_accumulator(second_storage, 8);
+    struct StopOnSecond {
+        size_t calls = 0;
+    } stop_state;
+    const auto stop_on_second = [](const CommandView&, void* opaque) -> bool {
+        auto& state = *static_cast<StopOnSecond*>(opaque);
+        ++state.calls;
+        return state.calls == 1;
+    };
+    assert(second_accumulator.append(commands, 4, stop_on_second,
+                                     &stop_state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(stop_state.calls == 2 && emitted == 1);
+    assert(second_accumulator.pending_words() == 2);
+    assert(second_storage[0] == 0x00000000u);
+    assert(second_storage[1] == 0x22222222u);
+
+    stop_state.calls = 0;
+    assert(second_accumulator.append(nullptr, 0, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && second_accumulator.pending_words() == 0);
 }
 
 void test_accumulator_capacity() {
