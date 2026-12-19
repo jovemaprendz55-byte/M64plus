@@ -1,4 +1,5 @@
 #include "rdp_command_stream.h"
+\n#include <cstring>
 
 namespace n64vk::rdp {
 namespace {
