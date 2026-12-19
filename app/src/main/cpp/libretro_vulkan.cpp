@@ -1441,7 +1441,7 @@ bool acquire_frame() {
   }
 
   uint32_t slot = fe.curSlot % static_cast<uint32_t>(fe.slots.size());
-  wait_and_reset_slot_fence(slot);
+  wait_and_reset_slot_fence(fe, slot);
 
   uint32_t idx = 0;
   VkResult res = g_fn.acquireNextImage(fe.device, fe.swapchain, 1000000000ull,
@@ -1462,7 +1462,7 @@ bool acquire_frame() {
       fe.suboptimalTried = wasSuboptimal;
     }
     slot = 0;
-    wait_and_reset_slot_fence(slot);
+    wait_and_reset_slot_fence(fe, slot);
     res = g_fn.acquireNextImage(fe.device, fe.swapchain, 1000000000ull,
                                 fe.slots[slot].acquireSem, VK_NULL_HANDLE, &idx);
   }
