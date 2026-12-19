@@ -842,6 +842,27 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+                .clickable { chooseProfile("vulkan_new") }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = selectedProfile == "vulkan_new",
+                onClick = { chooseProfile("vulkan_new") },
+                colors = RadioButtonDefaults.colors(selectedColor = Blue, unselectedColor = Muted)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Novo Vulkan • experimental", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Perfil novo com armazenamento separado. Renderizador independente em desenvolvimento.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            if (selectedProfile == "vulkan_new") {
+                Text("SELECIONADO", color = Color(0xFF83D6A5), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
                 .clickable { chooseProfile("glide64") }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -862,7 +883,7 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
         Text(
-            "O perfil escolhido fica salvo e será aplicado na próxima vez que você abrir um jogo. Você pode voltar a esta tela para trocar entre Vulkan e Glide64-Accurate.",
+            "O perfil escolhido fica salvo e será aplicado na próxima vez que você abrir um jogo. Você pode alternar entre Vulkan atual, Novo Vulkan experimental e Glide64-Accurate.",
             color = Muted, fontSize = 11.sp, lineHeight = 17.sp
         )
         Spacer(Modifier.height(20.dp))
