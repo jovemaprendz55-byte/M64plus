@@ -9,6 +9,8 @@ target_link_libraries(vulkan_probe PRIVATE ${log-lib} dl)
 add_library(m64plus_libretro SHARED
     libretro_host.cpp
     libretro_vulkan.cpp
+    libretro_vulkan_router.cpp
+    libretro_vulkan_new.cpp
 )
 target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # O APK de depuração também usa código nativo otimizado no frontend Vulkan.
