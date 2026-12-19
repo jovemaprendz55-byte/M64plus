@@ -523,9 +523,15 @@ struct VkFe {
 VkFe g_fe_legacy;
 VkFe g_fe_new;
 VkFe* g_active_fe = &g_fe_legacy;
-g_fe_legacy.fn = &g_fn_legacy;
-g_fe_new.fn = &g_fn_new;
 #define g_fe (*g_active_fe)
+
+// Associa cada frontend à sua própria tabela de funções Vulkan.
+struct VkFeFnBinder {
+  VkFeFnBinder() {
+    g_fe_legacy.fn = &g_fn_legacy;
+    g_fe_new.fn = &g_fn_new;
+  }
+} g_fe_fn_binder;
 // Identifica a sessão selecionada para diagnóstico e futura seleção de instância.
 // 1 = Vulkan legado; 2 = novo Vulkan experimental. Ainda compartilham o frontend.
 int g_selectedProfileId = 1;
@@ -596,13 +602,16 @@ bool load_device_fns() {
   LOADD(createFence, "vkCreateFence")
   LOADD(destroyFence, "vkDestroyFence")
   LOADD(waitForFences, "vkWaitForFences")
-  LOADD(resetFences, "vkResetFences")  LOADD(createSemaphore, "vkCreateSemaphore")
+  LOADD(resetFences, "vkResetFences")
+  LOADD(createSemaphore, "vkCreateSemaphore")
   LOADD(destroySemaphore, "vkDestroySemaphore")
-  LOADD(createSwapchain, "vkCreateSwapchainKHR")  LOADD(destroySwapchain, "vkDestroySwapchainKHR")
+  LOADD(createSwapchain, "vkCreateSwapchainKHR")
+  LOADD(destroySwapchain, "vkDestroySwapchainKHR")
   LOADD(getSwapchainImages, "vkGetSwapchainImagesKHR")
   LOADD(acquireNextImage, "vkAcquireNextImageKHR")
   LOADD(queuePresent, "vkQueuePresentKHR")
-#undef LOADD  return true;
+#undef LOADD
+  return true;
 }
 
 // ---------------------------------------------------------------------------
