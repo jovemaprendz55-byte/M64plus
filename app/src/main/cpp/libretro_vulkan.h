@@ -3,6 +3,7 @@
 #include <android/native_window.h>
 
 namespace vkfe {
+void set_profile(int profileId); // 1 = Vulkan legado, 2 = novo Vulkan experimental
 void set_backend(int mode); // 0 = disabled, 2 = Vulkan
 bool vulkan_requested();
 bool is_active();
