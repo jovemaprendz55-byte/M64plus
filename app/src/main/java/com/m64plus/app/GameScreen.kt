@@ -279,7 +279,8 @@ FORCE_SLES = False
                             File(context.filesDir, "n64-system").apply { mkdirs() }.absolutePath to
                                 File(context.filesDir, "n64-saves").apply { mkdirs() }.absolutePath
                         }
-                        val started = bridge.nativeStart(holder.surface, corePath, romFile!!.absolutePath, systemDir, saveDir)
+                        val nativeProfileId = if (selectedProfile == "vulkan_new") 2 else 1
+                        val started = bridge.nativeStart(holder.surface, nativeProfileId, corePath, romFile!!.absolutePath, systemDir, saveDir)
                         if (!started) error(bridge.nativeGetLastError().ifBlank { "Falha desconhecida ao iniciar Vulkan." })
                         val sampleRate = bridge.nativeGetAudioSampleRate().coerceIn(22050, 96000)
                         val minBuffer = AudioTrack.getMinBufferSize(
