@@ -15,6 +15,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Test independent RDP command pipeline
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -O2 \
+            -I app/src/main/cpp \
+            tests/rdp_pipeline_tests.cpp \
+            app/src/main/cpp/n64_renderer/rdp_command_stream.cpp \
+            app/src/main/cpp/n64_renderer/rdp_dma_reader.cpp \
+            -o "$RUNNER_TEMP/rdp_pipeline_tests"
+          "$RUNNER_TEMP/rdp_pipeline_tests"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
