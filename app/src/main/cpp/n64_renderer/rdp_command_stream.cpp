@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 namespace {
 
 constexpr uint8_t kWords64ByOpcode[64] = {
@@ -104,4 +104,4 @@ DecodeStatus CommandStreamAccumulator::append(
     return status;
 }
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
