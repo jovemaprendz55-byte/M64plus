@@ -1,6 +1,7 @@
 #include "n64_renderer/rdp_command_stream.h"
 #include "n64_renderer/rdp_dma_reader.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
+#include "n64_renderer/rdp_state.h"
 
 #include <cassert>
 #include <cstdint>
@@ -22,6 +23,47 @@ bool capture(const CommandView& command, void* user) {
     state.last_words = command.word_count;
     state.last_opcode = command.opcode;
     return state.keep_going;
+}
+
+
+void test_rdp_state_decoder() {
+    RdpState state;
+    const uint32_t color_image[] = {
+        0xFF10013Fu, 0x00123456u
+    };
+    const CommandView ci{0x3f, color_image, 2};
+    assert(apply_state_command(ci, &state) == StateCommandResult::Applied);
+    assert(state.color_image.format == 0);
+    assert(state.color_image.size == 2);
+    assert(state.color_image.width == 320);
+    assert(state.color_image.address == 0x00123456u);
+
+    const uint32_t scissor[] = {0x2D000000u | (4u << 12) | 8u,
+                                (320u * 4u << 12) | (240u * 4u)};
+    const CommandView sc{0x2d, scissor, 2};
+    assert(apply_state_command(sc, &state) == StateCommandResult::Applied);
+    assert(state.scissor.xh == 4 && state.scissor.yh == 8);
+    assert(state.scissor.xl == 1280 && state.scissor.yl == 960);
+
+    const uint32_t tile[] = {
+        0x35000000u | (3u << 19) | (8u << 9) | 12u,
+        (2u << 24) | (1u << 20) | (1u << 19) | (4u << 14) |
+        (2u << 10) | (1u << 9) | (1u << 8) | (3u << 4) | 1u
+    };
+    const CommandView st{0x35, tile, 2};
+    assert(apply_state_command(st, &state) == StateCommandResult::Applied);
+    assert(state.tiles[2].size == 3 && state.tiles[2].line_words == 8);
+    assert(state.tiles[2].tmem_words == 12 && state.tiles[2].palette == 1);
+    assert(state.tiles[2].clamp_t && state.tiles[2].mirror_t);
+    assert(state.tiles[2].mask_t == 4 && state.tiles[2].shift_t == 2);
+    assert(state.tiles[2].clamp_s && state.tiles[2].mirror_s);
+    assert(state.tiles[2].mask_s == 3 && state.tiles[2].shift_s == 1);
+
+    const uint32_t fill[] = {0x37000000u, 0xF81F07C1u};
+    const CommandView fc{0x37, fill, 2};
+    assert(apply_state_command(fc, &state) == StateCommandResult::Applied);
+    assert(state.fill_color == 0xF81F07C1u);
+    assert(state.commands_applied == 4);
 }
 
 void test_command_decoder() {
@@ -249,6 +291,7 @@ void test_dma_rejections() {
 } // namespace
 
 int main() {
+    test_rdp_state_decoder();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
