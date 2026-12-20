@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <vulkan/vulkan.h>
+#include <vulkan/vulkan_android.h>
 
 namespace {
 constexpr const char* kTag = "m64plus-vulkan-new";
@@ -16,17 +17,26 @@ struct VulkanBootstrap {
   PFN_vkGetInstanceProcAddr get_proc = nullptr;
   PFN_vkGetDeviceProcAddr get_device_proc = nullptr;
   PFN_vkDestroyInstance destroy_instance = nullptr;
+  PFN_vkEnumerateInstanceExtensionProperties enumerate_instance_extensions = nullptr;
+  PFN_vkCreateAndroidSurfaceKHR create_android_surface = nullptr;
+  PFN_vkDestroySurfaceKHR destroy_surface = nullptr;
+  PFN_vkGetPhysicalDeviceSurfaceSupportKHR get_surface_support = nullptr;
+  PFN_vkEnumerateDeviceExtensionProperties enumerate_device_extensions = nullptr;
   PFN_vkDestroyDevice destroy_device = nullptr;
   PFN_vkEnumeratePhysicalDevices enumerate_physical_devices = nullptr;
   PFN_vkGetPhysicalDeviceProperties get_physical_device_properties = nullptr;
   PFN_vkGetPhysicalDeviceQueueFamilyProperties get_queue_family_properties = nullptr;
   PFN_vkCreateDevice create_device = nullptr;
+  PFN_vkDeviceWaitIdle device_wait_idle = nullptr;
+  VkSurfaceKHR surface = VK_NULL_HANDLE;
+  ANativeWindow* window = nullptr;
   PFN_vkGetDeviceQueue get_device_queue = nullptr;
   VkInstance instance = VK_NULL_HANDLE;
   VkPhysicalDevice physical_device = VK_NULL_HANDLE;
   VkDevice device = VK_NULL_HANDLE;
   VkQueue graphics_queue = VK_NULL_HANDLE;
   uint32_t graphics_queue_family = UINT32_MAX;
+  bool surface_ready = false;
   std::string device_name;
   uint32_t api_version = VK_API_VERSION_1_0;
   bool instance_ready = false;
@@ -248,7 +258,7 @@ bool initialize_device_locked() {
     return false;
   }
 
-  const float priority = 1.0f;
+  uint32_t device_ext_count = 0;\n  VkResult device_ext_result = g_vk.enumerate_device_extensions(\n      g_vk.physical_device, nullptr, &device_ext_count, nullptr);\n  if (device_ext_result != VK_SUCCESS || device_ext_count == 0) {\n    log_error("Nao foi possivel enumerar extensoes da GPU.", device_ext_result);\n    return false;\n  }\n  std::vector<VkExtensionProperties> device_extensions(device_ext_count);\n  device_ext_result = g_vk.enumerate_device_extensions(\n      g_vk.physical_device, nullptr, &device_ext_count, device_extensions.data());\n  bool has_swapchain = false;\n  if (device_ext_result == VK_SUCCESS) {\n    for (const auto& ext : device_extensions)\n      if (std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) has_swapchain = true;\n  }\n  if (!has_swapchain) {\n    log_error("GPU nao oferece VK_KHR_swapchain.");\n    return false;\n  }\n\n  const float priority = 1.0f;
   VkDeviceQueueCreateInfo queue_info{};
   queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
   queue_info.queueFamilyIndex = selected_family;
@@ -260,7 +270,7 @@ bool initialize_device_locked() {
   device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   device_info.queueCreateInfoCount = 1;
   device_info.pQueueCreateInfos = &queue_info;
-  device_info.pEnabledFeatures = &features;
+  device_info.pEnabledFeatures = &features;\n  const char* device_extension_names[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};\n  device_info.enabledExtensionCount = 1;\n  device_info.ppEnabledExtensionNames = device_extension_names;
 
   const VkResult result = g_vk.create_device(
       g_vk.physical_device, &device_info, nullptr, &g_vk.device);
@@ -312,7 +322,7 @@ void set_backend(int mode) {
     shutdown_bootstrap_locked();
     return;
   }
-  initialize_device_locked();
+  // Device creation is deferred until the Android native window is supplied\n  // through the libretro Vulkan negotiation callback.\n  initialize_instance_locked();
 }
 
 bool vulkan_requested() {
@@ -322,7 +332,7 @@ bool vulkan_requested() {
 
 bool is_active() { return false; }
 
-bool on_negotiation_iface(const void*, ANativeWindow*) { return false; }
+bool on_negotiation_iface(const void*, ANativeWindow* window) {\n  std::lock_guard<std::mutex> lock(g_mutex);\n  if (!g_requested.load(std::memory_order_acquire)) return false;\n  return initialize_device_locked(window);\n}
 
 bool get_render_interface(void** out) {
   if (out) *out = nullptr;
