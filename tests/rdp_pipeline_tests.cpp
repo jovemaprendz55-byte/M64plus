@@ -26,6 +26,55 @@ bool capture(const CommandView& command, void* user) {
 }
 
 
+
+void test_rdp_state_registers() {
+    RdpState state;
+    const uint32_t texture_image[] = {
+        0x3d2000ffu, 0x00200000u
+    };
+    const CommandView texture{0x3d, texture_image, 2};
+    assert(apply_state_command(texture, &state) == StateCommandResult::Applied);
+    assert(state.texture_image.size == 2);
+    assert(state.texture_image.width == 256);
+    assert(state.texture_image.address == 0x00200000u);
+
+    const uint32_t depth_image[] = {0x3e000000u, 0x00300000u};
+    const CommandView depth{0x3e, depth_image, 2};
+    assert(apply_state_command(depth, &state) == StateCommandResult::Applied);
+    assert(state.depth_address == 0x00300000u);
+
+    const uint32_t tile_size[] = {
+        0x32000000u | (2u << 12) | 3u,
+        (5u << 24) | (40u << 12) | 60u
+    };
+    const CommandView size{0x32, tile_size, 2};
+    assert(apply_state_command(size, &state) == StateCommandResult::Applied);
+    assert(state.tile_bounds[5].sl == 2 && state.tile_bounds[5].tl == 3);
+    assert(state.tile_bounds[5].sh == 40 && state.tile_bounds[5].th == 60);
+
+    const uint32_t modes[] = {0x2fabcdefu, 0x12345678u};
+    const CommandView other{0x2f, modes, 2};
+    assert(apply_state_command(other, &state) == StateCommandResult::Applied);
+    assert(state.other_modes_high == 0x00abcdefu);
+    assert(state.other_modes_low == 0x12345678u);
+
+    const uint32_t combine[] = {0x3c654321u, 0x89abcdefu};
+    const CommandView comb{0x3c, combine, 2};
+    assert(apply_state_command(comb, &state) == StateCommandResult::Applied);
+    assert(state.combine_high == 0x00654321u);
+    assert(state.combine_low == 0x89abcdefu);
+
+    const uint32_t rectangle[] = {
+        0x36000000u | (12u << 12) | 16u,
+        (200u << 12) | 220u
+    };
+    const CommandView rect{0x36, rectangle, 2};
+    assert(apply_state_command(rect, &state) == StateCommandResult::Applied);
+    assert(state.last_rectangle.xh == 12 && state.last_rectangle.yh == 16);
+    assert(state.last_rectangle.xl == 200 && state.last_rectangle.yl == 220);
+    assert(state.commands_applied == 5);
+}
+
 void test_rdp_state_decoder() {
     RdpState state;
     const uint32_t color_image[] = {
@@ -292,6 +341,7 @@ void test_dma_rejections() {
 
 int main() {
     test_rdp_state_decoder();
+    test_rdp_state_registers();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
