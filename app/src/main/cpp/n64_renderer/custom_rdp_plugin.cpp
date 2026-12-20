@@ -1,5 +1,6 @@
 #include "mupen64plus-next_common.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
+#include "n64_renderer/rdp_state.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -9,6 +10,7 @@ constexpr size_t kDmaCapacityWords = 8192;
 constexpr size_t kPendingCapacityWords = 8192;
 uint32_t dma_scratch[kDmaCapacityWords];
 uint32_t pending_words[kPendingCapacityWords];
+n64vk::rdp::RdpState rdp_state{};
 n64vk::rdp::DmaCommandPipeline pipeline(
     dma_scratch, kDmaCapacityWords, pending_words, kPendingCapacityWords);
 GFX_INFO gfx_info{};
