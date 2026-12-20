@@ -40,6 +40,12 @@ struct VulkanBootstrap {
   VkSurfaceKHR surface = VK_NULL_HANDLE;
   ANativeWindow* window = nullptr;
   PFN_vkGetDeviceQueue get_device_queue = nullptr;
+  PFN_vkCreateSwapchainKHR create_swapchain = nullptr;
+  PFN_vkDestroySwapchainKHR destroy_swapchain = nullptr;
+  PFN_vkGetSwapchainImagesKHR get_swapchain_images = nullptr;
+  VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+  std::vector<VkImage> swapchain_images;
+  bool swapchain_ready = false;
   VkInstance instance = VK_NULL_HANDLE;
   VkPhysicalDevice physical_device = VK_NULL_HANDLE;
   VkDevice device = VK_NULL_HANDLE;
@@ -74,6 +80,13 @@ T load_instance_function(PFN_vkGetInstanceProcAddr get_proc,
 void shutdown_bootstrap_locked() {
   if (g_vk.device != VK_NULL_HANDLE && g_vk.device_wait_idle)
     g_vk.device_wait_idle(g_vk.device);
+  if (g_vk.swapchain != VK_NULL_HANDLE && g_vk.destroy_swapchain &&
+      g_vk.device != VK_NULL_HANDLE) {
+    g_vk.destroy_swapchain(g_vk.device, g_vk.swapchain, nullptr);
+  }
+  g_vk.swapchain = VK_NULL_HANDLE;
+  g_vk.swapchain_images.clear();
+  g_vk.swapchain_ready = false;
   if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_device) {
     g_vk.destroy_device(g_vk.device, nullptr);
   }
@@ -85,6 +98,9 @@ void shutdown_bootstrap_locked() {
   g_vk.get_device_queue = nullptr;
   g_vk.get_device_proc = nullptr;
   g_vk.device_wait_idle = nullptr;
+  g_vk.create_swapchain = nullptr;
+  g_vk.destroy_swapchain = nullptr;
+  g_vk.get_swapchain_images = nullptr;
   g_vk.surface_capabilities = {};
   g_vk.surface_format = {};
   g_vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
@@ -325,7 +341,11 @@ bool initialize_device_locked(ANativeWindow* window) {
     return false;
   }
   if (g_vk.device_ready && g_vk.window == window) return true;
-  if (g_vk.device_ready) shutdown_bootstrap_locked();
+  // A previous partial initialization must be torn down before retrying;
+  // otherwise a second VkDevice could overwrite and leak the first one.
+  if (g_vk.device != VK_NULL_HANDLE ||
+      (g_vk.window != nullptr && g_vk.window != window))
+    shutdown_bootstrap_locked();
   if (!initialize_instance_locked()) return false;
 
   if (g_vk.window != window) {
@@ -497,7 +517,15 @@ bool initialize_device_locked(ANativeWindow* window) {
       g_vk.get_device_proc(g_vk.device, "vkGetDeviceQueue"));
   g_vk.device_wait_idle = reinterpret_cast<PFN_vkDeviceWaitIdle>(
       g_vk.get_device_proc(g_vk.device, "vkDeviceWaitIdle"));
-  if (!g_vk.destroy_device || !g_vk.get_device_queue || !g_vk.device_wait_idle) {
+  g_vk.create_swapchain = reinterpret_cast<PFN_vkCreateSwapchainKHR>(
+      g_vk.get_device_proc(g_vk.device, "vkCreateSwapchainKHR"));
+  g_vk.destroy_swapchain = reinterpret_cast<PFN_vkDestroySwapchainKHR>(
+      g_vk.get_device_proc(g_vk.device, "vkDestroySwapchainKHR"));
+  g_vk.get_swapchain_images = reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(
+      g_vk.get_device_proc(g_vk.device, "vkGetSwapchainImagesKHR"));
+  if (!g_vk.destroy_device || !g_vk.get_device_queue || !g_vk.device_wait_idle ||
+      !g_vk.create_swapchain || !g_vk.destroy_swapchain ||
+      !g_vk.get_swapchain_images) {
     log_error("Funcoes do VkDevice nao puderam ser carregadas.");
     if (g_vk.destroy_device) g_vk.destroy_device(g_vk.device, nullptr);
     g_vk.device = VK_NULL_HANDLE;
@@ -595,11 +623,81 @@ bool initialize_device_locked(ANativeWindow* window) {
       g_vk.swapchain_image_count > g_vk.surface_capabilities.maxImageCount)
     g_vk.swapchain_image_count = g_vk.surface_capabilities.maxImageCount;
 
+  if ((g_vk.surface_capabilities.supportedUsageFlags &
+       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
+    log_error("A superficie Android nao aceita imagens como color attachment.");
+    return false;
+  }
+
+  VkCompositeAlphaFlagBitsKHR composite_alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+  const VkCompositeAlphaFlagBitsKHR alpha_modes[] = {
+      VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+      VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR,
+      VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR,
+      VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR};
+  bool alpha_supported = false;
+  for (const auto alpha : alpha_modes) {
+    if ((g_vk.surface_capabilities.supportedCompositeAlpha & alpha) != 0) {
+      composite_alpha = alpha;
+      alpha_supported = true;
+      break;
+    }
+  }
+  if (!alpha_supported) {
+    log_error("A superficie nao oferece modo composite alpha compativel.");
+    return false;
+  }
+
+  VkSwapchainCreateInfoKHR swapchain_info{};
+  swapchain_info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+  swapchain_info.surface = g_vk.surface;
+  swapchain_info.minImageCount = g_vk.swapchain_image_count;
+  swapchain_info.imageFormat = g_vk.surface_format.format;
+  swapchain_info.imageColorSpace = g_vk.surface_format.colorSpace;
+  swapchain_info.imageExtent = g_vk.swapchain_extent;
+  swapchain_info.imageArrayLayers = 1;
+  swapchain_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+  swapchain_info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  swapchain_info.queueFamilyIndexCount = 0;
+  swapchain_info.pQueueFamilyIndices = nullptr;
+  swapchain_info.preTransform = g_vk.surface_capabilities.currentTransform;
+  swapchain_info.compositeAlpha = composite_alpha;
+  swapchain_info.presentMode = g_vk.present_mode;
+  swapchain_info.clipped = VK_TRUE;
+  swapchain_info.oldSwapchain = VK_NULL_HANDLE;
+
+  const VkResult swapchain_result = g_vk.create_swapchain(
+      g_vk.device, &swapchain_info, nullptr, &g_vk.swapchain);
+  if (swapchain_result != VK_SUCCESS || g_vk.swapchain == VK_NULL_HANDLE) {
+    log_error("Falha ao criar a swapchain Vulkan Android.", swapchain_result);
+    g_vk.swapchain = VK_NULL_HANDLE;
+    return false;
+  }
+
+  uint32_t actual_image_count = 0;
+  VkResult images_result = g_vk.get_swapchain_images(
+      g_vk.device, g_vk.swapchain, &actual_image_count, nullptr);
+  if (images_result != VK_SUCCESS || actual_image_count == 0) {
+    log_error("Falha ao consultar imagens da swapchain.", images_result);
+    return false;
+  }
+  g_vk.swapchain_images.resize(actual_image_count);
+  images_result = g_vk.get_swapchain_images(
+      g_vk.device, g_vk.swapchain, &actual_image_count,
+      g_vk.swapchain_images.data());
+  if (images_result != VK_SUCCESS || actual_image_count == 0) {
+    log_error("Falha ao obter imagens da swapchain.", images_result);
+    g_vk.swapchain_images.clear();
+    return false;
+  }
+  g_vk.swapchain_images.resize(actual_image_count);
+  g_vk.swapchain_image_count = actual_image_count;
+  g_vk.swapchain_ready = true;
   g_vk.graphics_queue_family = selected_family;
   g_vk.device_ready = true;
   __android_log_print(ANDROID_LOG_INFO, kTag,
-      "VkDevice pronto: GPU=%s fila=%u formato=%d colorSpace=%d extent=%ux%u "
-      "presentMode=%d imagens=%u. Swapchain ainda pendente.",
+      "Swapchain criada: GPU=%s fila=%u formato=%d colorSpace=%d "
+      "extent=%ux%u presentMode=%d imagens=%u.",
       g_vk.device_name.c_str(), selected_family,
       static_cast<int>(g_vk.surface_format.format),
       static_cast<int>(g_vk.surface_format.colorSpace),
