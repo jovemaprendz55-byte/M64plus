@@ -1,5 +1,6 @@
 #include "n64_renderer/rdp_command_stream.h"
 #include "n64_renderer/rdp_dma_reader.h"
+#include "n64_renderer/rdp_dma_pipeline.h"
 
 #include <cassert>
 #include <cstdint>
@@ -197,6 +198,37 @@ void test_dma_to_accumulator_pipeline() {
     assert(accumulator.pending_words() == 0);
 }
 
+
+void test_dma_command_pipeline() {
+    const uint32_t dram[] = {
+        0x08000000u, 0x11111111u, 0x22222222u, 0x33333333u,
+        0x44444444u, 0x55555555u, 0x66666666u, 0x77777777u
+    };
+    uint32_t dma_scratch[4] = {};
+    uint32_t pending_storage[8] = {};
+    const DmaMemoryView memory{dram, 8, nullptr, 0};
+    DmaCommandPipeline pipeline(dma_scratch, 4, pending_storage, 8);
+    DecodeCapture state;
+
+    const auto first = pipeline.process(0x00u, 0x10u, false, memory, capture, &state);
+    assert(first.status == DmaPipelineStatus::Processed);
+    assert(first.dma_status == DmaReadStatus::Complete);
+    assert(first.decode_status == DecodeStatus::IncompleteCommand);
+    assert(first.words_read == 4 && first.commands_emitted == 0);
+    assert(pipeline.pending_words() == 4 && state.calls == 0);
+
+    const auto second = pipeline.process(0x10u, 0x20u, false, memory, capture, &state);
+    assert(second.status == DmaPipelineStatus::Processed);
+    assert(second.decode_status == DecodeStatus::Complete);
+    assert(second.words_read == 4 && second.commands_emitted == 1);
+    assert(state.calls == 1 && state.last_opcode == 0x08);
+    assert(state.last_words == 8 && pipeline.pending_words() == 0);
+
+    const auto empty = pipeline.process(0x20u, 0x20u, false, memory, capture, &state);
+    assert(empty.status == DmaPipelineStatus::Empty);
+    assert(empty.dma_status == DmaReadStatus::Empty);
+}
+
 void test_dma_rejections() {
     const uint32_t dram[2] = {0, 0};
     uint32_t output[2] = {};
@@ -220,6 +252,7 @@ int main() {
     test_dma_reader();
     test_xbus_wrap();
     test_dma_to_accumulator_pipeline();
+    test_dma_command_pipeline();
     test_dma_rejections();
     return 0;
 }
