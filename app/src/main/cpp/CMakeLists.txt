@@ -13,6 +13,7 @@ add_library(m64plus_libretro SHARED
     libretro_vulkan_new.cpp
     n64_renderer/rdp_command_stream.cpp
     n64_renderer/rdp_dma_reader.cpp
+    n64_renderer/rdp_dma_pipeline.cpp
 )
 target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # O APK de depuração também usa código nativo otimizado no frontend Vulkan.
