@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 
 enum class DmaReadStatus : uint8_t {
     Complete,
@@ -37,4 +37,4 @@ DmaReadResult read_dma_commands(
     uint32_t* output_words,
     size_t output_capacity_words);
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
