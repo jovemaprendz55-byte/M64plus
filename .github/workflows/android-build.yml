@@ -17,7 +17,7 @@ jobs:
 
       - name: Test independent RDP command pipeline
         run: |
-          c++ -std=c++17 -Wall -Wextra -Werror -O2 \
+          c++ -std=c++11 -Wall -Wextra -Werror -O2 \
             -I app/src/main/cpp \
             tests/rdp_pipeline_tests.cpp \
             app/src/main/cpp/n64_renderer/rdp_command_stream.cpp \
