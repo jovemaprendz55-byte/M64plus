@@ -324,40 +324,100 @@ bool initialize_device_locked(ANativeWindow* window) {
     g_vk.surface_ready = true;
   }
 
-  uint32_t family_count = 0;
-  g_vk.get_queue_family_properties(g_vk.physical_device, &family_count, nullptr);
-  if (family_count == 0) {
-    log_error("A GPU nao anunciou familias de filas Vulkan.");
+  uint32_t physical_count = 0;
+  VkResult enumerate_result = g_vk.enumerate_physical_devices(
+      g_vk.instance, &physical_count, nullptr);
+  if (enumerate_result != VK_SUCCESS || physical_count == 0) {
+    log_error("Nenhuma GPU Vulkan disponivel para a superficie Android.", enumerate_result);
+    return false;
+  }
+  std::vector<VkPhysicalDevice> physical_devices(physical_count);
+  enumerate_result = g_vk.enumerate_physical_devices(
+      g_vk.instance, &physical_count, physical_devices.data());
+  if (enumerate_result != VK_SUCCESS || physical_count == 0) {
+    log_error("Falha ao enumerar GPUs para apresentacao Android.", enumerate_result);
     return false;
   }
 
-  std::vector<VkQueueFamilyProperties> families(family_count);
-  g_vk.get_queue_family_properties(g_vk.physical_device, &family_count,
-                                   families.data());
-
+  VkPhysicalDevice selected_device = VK_NULL_HANDLE;
   uint32_t selected_family = UINT32_MAX;
   int selected_score = -1;
-  for (uint32_t i = 0; i < family_count; ++i) {
-    const VkQueueFlags flags = families[i].queueFlags;
-    if (families[i].queueCount == 0 || (flags & VK_QUEUE_GRAPHICS_BIT) == 0)
-      continue;
-    VkBool32 can_present = VK_FALSE;
-    const VkResult present_result = g_vk.get_surface_support(
-        g_vk.physical_device, i, g_vk.surface, &can_present);
-    if (present_result != VK_SUCCESS || can_present != VK_TRUE) continue;
-    int score = 1;
-    if ((flags & VK_QUEUE_COMPUTE_BIT) != 0) score += 2;
-    if ((flags & VK_QUEUE_TRANSFER_BIT) != 0) score += 1;
-    if (score > selected_score) {
-      selected_score = score;
-      selected_family = i;
+  VkPhysicalDeviceProperties selected_properties{};
+  for (uint32_t device_index = 0; device_index < physical_count; ++device_index) {
+    VkPhysicalDevice candidate = physical_devices[device_index];
+    VkPhysicalDeviceProperties properties{};
+    g_vk.get_physical_device_properties(candidate, &properties);
+
+    uint32_t family_count = 0;
+    g_vk.get_queue_family_properties(candidate, &family_count, nullptr);
+    if (family_count == 0) continue;
+    std::vector<VkQueueFamilyProperties> families(family_count);
+    g_vk.get_queue_family_properties(candidate, &family_count, families.data());
+
+    uint32_t candidate_family = UINT32_MAX;
+    int queue_score = -1;
+    for (uint32_t family = 0; family < family_count; ++family) {
+      if (families[family].queueCount == 0 ||
+          (families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT) == 0)
+        continue;
+      VkBool32 can_present = VK_FALSE;
+      const VkResult present_result = g_vk.get_surface_support(
+          candidate, family, g_vk.surface, &can_present);
+      if (present_result != VK_SUCCESS || can_present != VK_TRUE) continue;
+      int score = 1;
+      if ((families[family].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0) score += 2;
+      if ((families[family].queueFlags & VK_QUEUE_TRANSFER_BIT) != 0) score += 1;
+      if (score > queue_score) {
+        queue_score = score;
+        candidate_family = family;
+      }
+    }
+    if (candidate_family == UINT32_MAX) continue;
+
+    uint32_t extension_count = 0;
+    VkResult ext_result = g_vk.enumerate_device_extensions(
+        candidate, nullptr, &extension_count, nullptr);
+    if (ext_result != VK_SUCCESS || extension_count == 0) continue;
+    std::vector<VkExtensionProperties> extensions(extension_count);
+    ext_result = g_vk.enumerate_device_extensions(
+        candidate, nullptr, &extension_count, extensions.data());
+    if (ext_result != VK_SUCCESS) continue;
+    bool candidate_has_swapchain = false;
+    for (const auto& ext : extensions) {
+      if (std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
+        candidate_has_swapchain = true;
+        break;
+      }
+    }
+    if (!candidate_has_swapchain) continue;
+
+    int device_score = 0;
+    switch (properties.deviceType) {
+      case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: device_score = 400; break;
+      case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: device_score = 300; break;
+      case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: device_score = 200; break;
+      case VK_PHYSICAL_DEVICE_TYPE_CPU: device_score = 100; break;
+      default: device_score = 0; break;
+    }
+    const int total_score = device_score + queue_score;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "GPU compativel com Android surface: %s | fila=%u | score=%d",
+        properties.deviceName, candidate_family, total_score);
+    if (total_score > selected_score) {
+      selected_score = total_score;
+      selected_device = candidate;
+      selected_family = candidate_family;
+      selected_properties = properties;
     }
   }
 
-  if (selected_family == UINT32_MAX) {
-    log_error("A GPU nao possui fila com suporte a graficos.");
+  if (selected_device == VK_NULL_HANDLE || selected_family == UINT32_MAX) {
+    log_error("Nenhuma GPU possui fila grafica, apresentacao Android e VK_KHR_swapchain.");
     return false;
   }
+  g_vk.physical_device = selected_device;
+  g_vk.device_name = selected_properties.deviceName;
+  g_vk.api_version = selected_properties.apiVersion;
 
   uint32_t device_ext_count = 0;
   VkResult device_ext_result = g_vk.enumerate_device_extensions(
