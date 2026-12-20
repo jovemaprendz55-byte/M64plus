@@ -30,7 +30,7 @@ bool capture(const CommandView& command, void* user) {
 void test_rdp_state_registers() {
     RdpState state;
     const uint32_t texture_image[] = {
-        0x3d2000ffu, 0x00200000u
+        0x3d1000ffu, 0x00200000u
     };
     const CommandView texture{0x3d, texture_image, 2};
     assert(apply_state_command(texture, &state) == StateCommandResult::Applied);
