@@ -55,7 +55,7 @@ jobs:
           cp app/src/main/cpp/n64_renderer/custom_rdp_plugin.cpp "$CORE_DIR/custom/n64vk/"
           cp app/src/main/cpp/n64_renderer/rdp_command_stream.h app/src/main/cpp/n64_renderer/rdp_dma_reader.h app/src/main/cpp/n64_renderer/rdp_dma_pipeline.h "$CORE_DIR/custom/n64vk/n64_renderer/"
           cp app/src/main/cpp/n64_renderer/rdp_command_stream.cpp app/src/main/cpp/n64_renderer/rdp_dma_reader.cpp app/src/main/cpp/n64_renderer/rdp_dma_pipeline.cpp "$CORE_DIR/custom/n64vk/n64_renderer/"
-          printf '\nSOURCES_CXX += $(CORE_DIR)/custom/n64vk/custom_rdp_plugin.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_command_stream.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_dma_reader.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_dma_pipeline.cpp\nCOREFLAGS += -I$(CORE_DIR)/custom/n64vk\n' >> "$CORE_DIR/Makefile.common"
+          printf '\nSOURCES_CXX += $(CORE_DIR)/custom/n64vk/custom_rdp_plugin.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_command_stream.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_dma_reader.cpp $(CORE_DIR)/custom/n64vk/n64_renderer/rdp_dma_pipeline.cpp\nCOREFLAGS += -I$(CORE_DIR)/custom -I$(CORE_DIR)/custom/n64vk\n' >> "$CORE_DIR/Makefile.common"
           # Compile the existing Mupen64Plus timing profiler for this diagnostic APK.
           printf '\nSOURCES_C += $(CORE_DIR)/src/main/profile.c\n' >> "$CORE_DIR/Makefile.common"
           "$ANDROID_HOME/ndk/30.0.14904198/ndk-build" -C "$CORE_DIR/libretro/jni" APP_ABI=arm64-v8a APP_PLATFORM=android-26 APP_OPTIM=release 'APP_CFLAGS=-O3 -DPROFILE' 'APP_CPPFLAGS=-O3' NDK_DEBUG=0 GLES3=1 -j1
