@@ -1,0 +1,95 @@
+#include "rdp_state.h"
+
+namespace n64vk { namespace rdp {
+namespace {
+inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
+    return (value >> shift) & mask;
+}
+}
+
+StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
+    if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
+        return StateCommandResult::InvalidCommand;
+
+    const uint32_t hi = command.words[0];
+    const uint32_t lo = command.words[1];
+    switch (command.opcode) {
+    case 0x2d: // Set Scissor
+        state->scissor.xh = static_cast<uint16_t>(field(hi, 12, 0xfff));
+        state->scissor.yh = static_cast<uint16_t>(field(hi, 0, 0xfff));
+        state->scissor.field_enable = (lo & (1u << 25)) != 0;
+        state->scissor.odd_line = (lo & (1u << 24)) != 0;
+        state->scissor.xl = static_cast<uint16_t>(field(lo, 12, 0xfff));
+        state->scissor.yl = static_cast<uint16_t>(field(lo, 0, 0xfff));
+        break;
+    case 0x2f: // Set Other Modes: preserve the complete hardware registers.
+        state->other_modes_high = hi & 0x00ffffffu;
+        state->other_modes_low = lo;
+        break;
+    case 0x32: { // Set Tile Size
+        const uint8_t tile = static_cast<uint8_t>(field(lo, 24, 7));
+        TileBounds& b = state->tile_bounds[tile];
+        b.tile = tile;
+        b.sl = static_cast<uint16_t>(field(hi, 12, 0xfff));
+        b.tl = static_cast<uint16_t>(field(hi, 0, 0xfff));
+        b.sh = static_cast<uint16_t>(field(lo, 12, 0xfff));
+        b.th = static_cast<uint16_t>(field(lo, 0, 0xfff));
+        break;
+    }
+    case 0x35: { // Set Tile
+        const uint8_t tile = static_cast<uint8_t>(field(lo, 24, 7));
+        TileState& t = state->tiles[tile];
+        t.format = static_cast<uint8_t>(field(hi, 21, 7));
+        t.size = static_cast<uint8_t>(field(hi, 19, 3));
+        t.line_words = static_cast<uint16_t>(field(hi, 9, 0x1ff));
+        t.tmem_words = static_cast<uint16_t>(field(hi, 0, 0x1ff));
+        t.tile = tile;
+        t.palette = static_cast<uint8_t>(field(lo, 20, 15));
+        t.clamp_t = (lo & (1u << 19)) != 0;
+        t.mirror_t = (lo & (1u << 18)) != 0;
+        t.mask_t = static_cast<uint8_t>(field(lo, 14, 15));
+        t.shift_t = static_cast<uint8_t>(field(lo, 10, 15));
+        t.clamp_s = (lo & (1u << 9)) != 0;
+        t.mirror_s = (lo & (1u << 8)) != 0;
+        t.mask_s = static_cast<uint8_t>(field(lo, 4, 15));
+        t.shift_s = static_cast<uint8_t>(field(lo, 0, 15));
+        break;
+    }
+    case 0x36: // Fill Rectangle
+    case 0x24: // Texture Rectangle
+    case 0x25: // Texture Rectangle Flip
+        state->last_rectangle.xh = static_cast<uint16_t>(field(hi, 12, 0xfff));
+        state->last_rectangle.yh = static_cast<uint16_t>(field(hi, 0, 0xfff));
+        state->last_rectangle.xl = static_cast<uint16_t>(field(lo, 12, 0xfff));
+        state->last_rectangle.yl = static_cast<uint16_t>(field(lo, 0, 0xfff));
+        break;
+    case 0x37: state->fill_color = lo; break;
+    case 0x38: state->fog_color = lo; break;
+    case 0x39: state->blend_color = lo; break;
+    case 0x3a: state->primitive_color = lo; break;
+    case 0x3b: state->environment_color = lo; break;
+    case 0x3c:
+        state->combine_high = hi & 0x00ffffffu;
+        state->combine_low = lo;
+        break;
+    case 0x3d: // Set Texture Image
+        state->texture_image.format = static_cast<uint8_t>(field(hi, 21, 7));
+        state->texture_image.size = static_cast<uint8_t>(field(hi, 19, 3));
+        state->texture_image.width = static_cast<uint16_t>(field(hi, 9, 0x3ff) + 1u);
+        state->texture_image.address = lo & 0x03ffffffu;
+        break;
+    case 0x3e: state->depth_address = lo & 0x03ffffffu; break;
+    case 0x3f: // Set Color Image
+        state->color_image.format = static_cast<uint8_t>(field(hi, 21, 7));
+        state->color_image.size = static_cast<uint8_t>(field(hi, 19, 3));
+        state->color_image.width = static_cast<uint16_t>(field(hi, 9, 0x3ff) + 1u);
+        state->color_image.address = lo & 0x03ffffffu;
+        break;
+    default:
+        return StateCommandResult::Unsupported;
+    }
+    ++state->commands_applied;
+    return StateCommandResult::Applied;
+}
+
+} } // namespace n64vk::rdp
