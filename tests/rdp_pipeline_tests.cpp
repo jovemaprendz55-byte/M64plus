@@ -42,7 +42,11 @@ void test_command_decoder() {
     assert(decode_command_stream(truncated, 4, capture, &state, &consumed) ==
            DecodeStatus::IncompleteCommand);
     assert(consumed == 0);
-    assert(command_word_count(0x08) == 8);\n    assert(command_word_count(0x24) == 4);\n    assert(command_word_count(0x25) == 4);\n    assert(command_word_count(0x28) == 2);\n    assert(command_word_count(0x29) == 2);
+    assert(command_word_count(0x08) == 8);
+    assert(command_word_count(0x24) == 4);
+    assert(command_word_count(0x25) == 4);
+    assert(command_word_count(0x28) == 2);
+    assert(command_word_count(0x29) == 2);
     assert(decode_command_stream(nullptr, 1, capture, &state, nullptr) ==
            DecodeStatus::InvalidInput);
 }
