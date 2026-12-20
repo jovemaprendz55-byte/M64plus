@@ -150,6 +150,9 @@ bool initialize_instance_locked() {
   g_vk.get_queue_family_properties =
       load_instance_function<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
           g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceQueueFamilyProperties");
+  g_vk.enumerate_device_extensions =
+      load_instance_function<PFN_vkEnumerateDeviceExtensionProperties>(
+          g_vk.get_proc, g_vk.instance, "vkEnumerateDeviceExtensionProperties");
   g_vk.create_device =
       load_instance_function<PFN_vkCreateDevice>(
           g_vk.get_proc, g_vk.instance, "vkCreateDevice");
@@ -159,7 +162,7 @@ bool initialize_instance_locked() {
 
   if (!g_vk.destroy_instance || !g_vk.enumerate_physical_devices ||
       !g_vk.get_physical_device_properties || !g_vk.get_queue_family_properties ||
-      !g_vk.create_device || !g_vk.get_device_proc) {
+      !g_vk.enumerate_device_extensions || !g_vk.create_device || !g_vk.get_device_proc) {
     log_error("Funcoes Vulkan para descobrir GPU e criar device ausentes.");
     shutdown_bootstrap_locked();
     return false;
@@ -259,7 +262,27 @@ bool initialize_device_locked() {
     return false;
   }
 
-  uint32_t device_ext_count = 0;\n  VkResult device_ext_result = g_vk.enumerate_device_extensions(\n      g_vk.physical_device, nullptr, &device_ext_count, nullptr);\n  if (device_ext_result != VK_SUCCESS || device_ext_count == 0) {\n    log_error("Nao foi possivel enumerar extensoes da GPU.", device_ext_result);\n    return false;\n  }\n  std::vector<VkExtensionProperties> device_extensions(device_ext_count);\n  device_ext_result = g_vk.enumerate_device_extensions(\n      g_vk.physical_device, nullptr, &device_ext_count, device_extensions.data());\n  bool has_swapchain = false;\n  if (device_ext_result == VK_SUCCESS) {\n    for (const auto& ext : device_extensions)\n      if (std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) has_swapchain = true;\n  }\n  if (!has_swapchain) {\n    log_error("GPU nao oferece VK_KHR_swapchain.");\n    return false;\n  }\n\n  const float priority = 1.0f;
+  uint32_t device_ext_count = 0;
+  VkResult device_ext_result = g_vk.enumerate_device_extensions(
+      g_vk.physical_device, nullptr, &device_ext_count, nullptr);
+  if (device_ext_result != VK_SUCCESS || device_ext_count == 0) {
+    log_error("Nao foi possivel enumerar extensoes da GPU.", device_ext_result);
+    return false;
+  }
+  std::vector<VkExtensionProperties> device_extensions(device_ext_count);
+  device_ext_result = g_vk.enumerate_device_extensions(
+      g_vk.physical_device, nullptr, &device_ext_count, device_extensions.data());
+  bool has_swapchain = false;
+  if (device_ext_result == VK_SUCCESS) {
+    for (const auto& ext : device_extensions)
+      if (std::strcmp(ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) has_swapchain = true;
+  }
+  if (!has_swapchain) {
+    log_error("GPU nao oferece VK_KHR_swapchain.");
+    return false;
+  }
+
+  const float priority = 1.0f;
   VkDeviceQueueCreateInfo queue_info{};
   queue_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
   queue_info.queueFamilyIndex = selected_family;
@@ -271,7 +294,10 @@ bool initialize_device_locked() {
   device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   device_info.queueCreateInfoCount = 1;
   device_info.pQueueCreateInfos = &queue_info;
-  device_info.pEnabledFeatures = &features;\n  const char* device_extension_names[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};\n  device_info.enabledExtensionCount = 1;\n  device_info.ppEnabledExtensionNames = device_extension_names;
+  device_info.pEnabledFeatures = &features;
+  const char* device_extension_names[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
+  device_info.enabledExtensionCount = 1;
+  device_info.ppEnabledExtensionNames = device_extension_names;
 
   const VkResult result = g_vk.create_device(
       g_vk.physical_device, &device_info, nullptr, &g_vk.device);
@@ -323,7 +349,9 @@ void set_backend(int mode) {
     shutdown_bootstrap_locked();
     return;
   }
-  // Device creation is deferred until the Android native window is supplied\n  // through the libretro Vulkan negotiation callback.\n  initialize_instance_locked();
+  // Device creation is deferred until the Android native window is supplied
+  // through the libretro Vulkan negotiation callback.
+  initialize_instance_locked();
 }
 
 bool vulkan_requested() {
@@ -333,7 +361,12 @@ bool vulkan_requested() {
 
 bool is_active() { return false; }
 
-bool on_negotiation_iface(const void*, ANativeWindow* window) {\n  std::lock_guard<std::mutex> lock(g_mutex);\n  if (!g_requested.load(std::memory_order_acquire)) return false;\n  return initialize_device_locked(window);\n}
+bool on_negotiation_iface(const void*, ANativeWindow* window) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  if (!g_requested.load(std::memory_order_acquire)) return false;
+  (void)window;
+  return initialize_device_locked();
+}
 
 bool get_render_interface(void** out) {
   if (out) *out = nullptr;
