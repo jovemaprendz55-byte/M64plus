@@ -465,10 +465,23 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_input_state(input_state);
     vkfe::set_profile(profileId);
     vkfe::set_backend(2);
+    // The new renderer validates its Android VkSurface and graphics/present
+    // queue before the core is allowed to negotiate a hardware context.
+    // This is bootstrap validation only: it does not expose a render interface.
+    bool new_surface_bootstrap_ok = true;
+    if (profileId == 2) {
+        new_surface_bootstrap_ok = vkfe::on_negotiation_iface(nullptr, g_window);
+        LOGI("Novo Vulkan: validacao de superficie Android e fila de apresentacao=%s",
+             new_surface_bootstrap_ok ? "OK" : "FALHOU");
+    }
     g_vulkan_ready = vkfe::vulkan_requested();
     if (!g_vulkan_ready) {
-        g_last_error = "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
-        LOGE("Vulkan/ParaLLEl-RDP não está disponível");
+        g_last_error = profileId == 2
+            ? (new_surface_bootstrap_ok
+                ? "Novo Vulkan: superficie Android e device validados; renderer ainda em desenvolvimento."
+                : "Novo Vulkan: falha ao criar superficie Android ou fila de apresentacao.")
+            : "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
+        LOGE("Vulkan ainda nao esta pronto para iniciar o jogo");
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
