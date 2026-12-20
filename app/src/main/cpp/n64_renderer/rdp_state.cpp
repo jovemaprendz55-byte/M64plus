@@ -75,7 +75,7 @@ StateCommandResult apply_state_command(const CommandView& command, RdpState* sta
     case 0x3d: // Set Texture Image
         state->texture_image.format = static_cast<uint8_t>(field(hi, 21, 7));
         state->texture_image.size = static_cast<uint8_t>(field(hi, 19, 3));
-        state->texture_image.width = static_cast<uint16_t>(field(hi, 9, 0x3ff) + 1u);
+        state->texture_image.width = static_cast<uint16_t>(field(hi, 0, 0x3ff) + 1u);
         state->texture_image.address = lo & 0x03ffffffu;
         break;
     case 0x3e: state->depth_address = lo & 0x03ffffffu; break;
