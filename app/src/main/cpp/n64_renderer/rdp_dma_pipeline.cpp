@@ -1,6 +1,6 @@
 #include "rdp_dma_pipeline.h"
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 
 DmaCommandPipeline::DmaCommandPipeline(
     uint32_t* dma_scratch, size_t dma_capacity_words,
@@ -46,4 +46,4 @@ DmaPipelineResult DmaCommandPipeline::process(
     return result;
 }
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
