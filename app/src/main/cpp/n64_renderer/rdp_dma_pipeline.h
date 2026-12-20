@@ -3,7 +3,7 @@
 #include "rdp_command_stream.h"
 #include "rdp_dma_reader.h"
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 
 enum class DmaPipelineStatus : uint8_t {
     Processed,
@@ -42,4 +42,4 @@ private:
     CommandStreamAccumulator accumulator_;
 };
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
