@@ -47,11 +47,29 @@ struct VulkanBootstrap {
   PFN_vkDestroyImageView destroy_image_view = nullptr;
   PFN_vkCreateSemaphore create_semaphore = nullptr;
   PFN_vkDestroySemaphore destroy_semaphore = nullptr;
+  PFN_vkCreateCommandPool create_command_pool = nullptr;
+  PFN_vkDestroyCommandPool destroy_command_pool = nullptr;
+  PFN_vkAllocateCommandBuffers allocate_command_buffers = nullptr;
+  PFN_vkResetCommandBuffer reset_command_buffer = nullptr;
+  PFN_vkBeginCommandBuffer begin_command_buffer = nullptr;
+  PFN_vkEndCommandBuffer end_command_buffer = nullptr;
+  PFN_vkCmdPipelineBarrier cmd_pipeline_barrier = nullptr;
+  PFN_vkCreateFence create_fence = nullptr;
+  PFN_vkDestroyFence destroy_fence = nullptr;
+  PFN_vkWaitForFences wait_for_fences = nullptr;
+  PFN_vkResetFences reset_fences = nullptr;
+  PFN_vkAcquireNextImageKHR acquire_next_image = nullptr;
+  PFN_vkQueueSubmit queue_submit = nullptr;
+  PFN_vkQueuePresentKHR queue_present = nullptr;
+  VkCommandPool command_pool = VK_NULL_HANDLE;
+  VkCommandBuffer frame_command_buffer = VK_NULL_HANDLE;
+  VkFence frame_fence = VK_NULL_HANDLE;
+  bool frame_submitted = false;
   VkSwapchainKHR swapchain = VK_NULL_HANDLE;
   std::vector<VkImage> swapchain_images;
   std::vector<VkImageView> swapchain_image_views;
   VkSemaphore image_available = VK_NULL_HANDLE;
-  VkSemaphore render_finished = VK_NULL_HANDLE;
+  std::vector<VkSemaphore> render_finished;
   bool swapchain_ready = false;
   VkInstance instance = VK_NULL_HANDLE;
   VkPhysicalDevice physical_device = VK_NULL_HANDLE;
@@ -96,11 +114,20 @@ void shutdown_bootstrap_locked() {
   if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_semaphore) {
     if (g_vk.image_available != VK_NULL_HANDLE)
       g_vk.destroy_semaphore(g_vk.device, g_vk.image_available, nullptr);
-    if (g_vk.render_finished != VK_NULL_HANDLE)
-      g_vk.destroy_semaphore(g_vk.device, g_vk.render_finished, nullptr);
+    for (VkSemaphore semaphore : g_vk.render_finished)
+      if (semaphore != VK_NULL_HANDLE)
+        g_vk.destroy_semaphore(g_vk.device, semaphore, nullptr);
   }
   g_vk.image_available = VK_NULL_HANDLE;
-  g_vk.render_finished = VK_NULL_HANDLE;
+  g_vk.render_finished.clear();
+  if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_fence && g_vk.frame_fence != VK_NULL_HANDLE)
+    g_vk.destroy_fence(g_vk.device, g_vk.frame_fence, nullptr);
+  g_vk.frame_fence = VK_NULL_HANDLE;
+  g_vk.frame_submitted = false;
+  if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_command_pool && g_vk.command_pool != VK_NULL_HANDLE)
+    g_vk.destroy_command_pool(g_vk.device, g_vk.command_pool, nullptr);
+  g_vk.command_pool = VK_NULL_HANDLE;
+  g_vk.frame_command_buffer = VK_NULL_HANDLE;
   if (g_vk.swapchain != VK_NULL_HANDLE && g_vk.destroy_swapchain &&
       g_vk.device != VK_NULL_HANDLE) {
     g_vk.destroy_swapchain(g_vk.device, g_vk.swapchain, nullptr);
@@ -126,6 +153,20 @@ void shutdown_bootstrap_locked() {
   g_vk.destroy_image_view = nullptr;
   g_vk.create_semaphore = nullptr;
   g_vk.destroy_semaphore = nullptr;
+  g_vk.create_command_pool = nullptr;
+  g_vk.destroy_command_pool = nullptr;
+  g_vk.allocate_command_buffers = nullptr;
+  g_vk.reset_command_buffer = nullptr;
+  g_vk.begin_command_buffer = nullptr;
+  g_vk.end_command_buffer = nullptr;
+  g_vk.cmd_pipeline_barrier = nullptr;
+  g_vk.create_fence = nullptr;
+  g_vk.destroy_fence = nullptr;
+  g_vk.wait_for_fences = nullptr;
+  g_vk.reset_fences = nullptr;
+  g_vk.acquire_next_image = nullptr;
+  g_vk.queue_submit = nullptr;
+  g_vk.queue_present = nullptr;
   g_vk.surface_capabilities = {};
   g_vk.surface_format = {};
   g_vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
@@ -556,11 +597,29 @@ bool initialize_device_locked(ANativeWindow* window) {
       g_vk.get_device_proc(g_vk.device, "vkCreateSemaphore"));
   g_vk.destroy_semaphore = reinterpret_cast<PFN_vkDestroySemaphore>(
       g_vk.get_device_proc(g_vk.device, "vkDestroySemaphore"));
+  g_vk.create_command_pool = reinterpret_cast<PFN_vkCreateCommandPool>(g_vk.get_device_proc(g_vk.device, "vkCreateCommandPool"));
+  g_vk.destroy_command_pool = reinterpret_cast<PFN_vkDestroyCommandPool>(g_vk.get_device_proc(g_vk.device, "vkDestroyCommandPool"));
+  g_vk.allocate_command_buffers = reinterpret_cast<PFN_vkAllocateCommandBuffers>(g_vk.get_device_proc(g_vk.device, "vkAllocateCommandBuffers"));
+  g_vk.reset_command_buffer = reinterpret_cast<PFN_vkResetCommandBuffer>(g_vk.get_device_proc(g_vk.device, "vkResetCommandBuffer"));
+  g_vk.begin_command_buffer = reinterpret_cast<PFN_vkBeginCommandBuffer>(g_vk.get_device_proc(g_vk.device, "vkBeginCommandBuffer"));
+  g_vk.end_command_buffer = reinterpret_cast<PFN_vkEndCommandBuffer>(g_vk.get_device_proc(g_vk.device, "vkEndCommandBuffer"));
+  g_vk.cmd_pipeline_barrier = reinterpret_cast<PFN_vkCmdPipelineBarrier>(g_vk.get_device_proc(g_vk.device, "vkCmdPipelineBarrier"));
+  g_vk.create_fence = reinterpret_cast<PFN_vkCreateFence>(g_vk.get_device_proc(g_vk.device, "vkCreateFence"));
+  g_vk.destroy_fence = reinterpret_cast<PFN_vkDestroyFence>(g_vk.get_device_proc(g_vk.device, "vkDestroyFence"));
+  g_vk.wait_for_fences = reinterpret_cast<PFN_vkWaitForFences>(g_vk.get_device_proc(g_vk.device, "vkWaitForFences"));
+  g_vk.reset_fences = reinterpret_cast<PFN_vkResetFences>(g_vk.get_device_proc(g_vk.device, "vkResetFences"));
+  g_vk.acquire_next_image = reinterpret_cast<PFN_vkAcquireNextImageKHR>(g_vk.get_device_proc(g_vk.device, "vkAcquireNextImageKHR"));
+  g_vk.queue_submit = reinterpret_cast<PFN_vkQueueSubmit>(g_vk.get_device_proc(g_vk.device, "vkQueueSubmit"));
+  g_vk.queue_present = reinterpret_cast<PFN_vkQueuePresentKHR>(g_vk.get_device_proc(g_vk.device, "vkQueuePresentKHR"));
   if (!g_vk.destroy_device || !g_vk.get_device_queue || !g_vk.device_wait_idle ||
       !g_vk.create_swapchain || !g_vk.destroy_swapchain ||
       !g_vk.get_swapchain_images || !g_vk.create_image_view ||
       !g_vk.destroy_image_view || !g_vk.create_semaphore ||
-      !g_vk.destroy_semaphore) {
+      !g_vk.destroy_semaphore || !g_vk.create_command_pool || !g_vk.destroy_command_pool ||
+      !g_vk.allocate_command_buffers || !g_vk.reset_command_buffer ||
+      !g_vk.begin_command_buffer || !g_vk.end_command_buffer || !g_vk.cmd_pipeline_barrier ||
+      !g_vk.create_fence || !g_vk.destroy_fence || !g_vk.wait_for_fences ||
+      !g_vk.reset_fences || !g_vk.acquire_next_image || !g_vk.queue_submit || !g_vk.queue_present) {
     log_error("Funcoes do VkDevice nao puderam ser carregadas.");
     if (g_vk.destroy_device) g_vk.destroy_device(g_vk.device, nullptr);
     g_vk.device = VK_NULL_HANDLE;
@@ -765,6 +824,29 @@ bool initialize_device_locked(ANativeWindow* window) {
     return false;
   }
 
+  VkCommandPoolCreateInfo pool_info{};
+  pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+  pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+  pool_info.queueFamilyIndex = selected_family;
+  VkResult command_result = g_vk.create_command_pool(g_vk.device, &pool_info, nullptr, &g_vk.command_pool);
+  if (command_result != VK_SUCCESS) { log_error("Falha ao criar command pool Vulkan.", command_result); return false; }
+  VkCommandBufferAllocateInfo command_info{};
+  command_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  command_info.commandPool = g_vk.command_pool;
+  command_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  command_info.commandBufferCount = 1;
+  command_result = g_vk.allocate_command_buffers(g_vk.device, &command_info, &g_vk.frame_command_buffer);
+  if (command_result != VK_SUCCESS) { log_error("Falha ao alocar command buffer Vulkan.", command_result); return false; }
+  VkFenceCreateInfo fence_info{};
+  fence_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+  fence_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+  command_result = g_vk.create_fence(g_vk.device, &fence_info, nullptr, &g_vk.frame_fence);
+  if (command_result != VK_SUCCESS) { log_error("Falha ao criar fence de sincronizacao.", command_result); return false; }
+  g_vk.render_finished.resize(actual_image_count, VK_NULL_HANDLE);
+  for (uint32_t i = 0; i < actual_image_count; ++i) {
+    semaphore_result = g_vk.create_semaphore(g_vk.device, &semaphore_info, nullptr, &g_vk.render_finished[i]);
+    if (semaphore_result != VK_SUCCESS) { log_error("Falha ao criar semaforo individual da imagem.", semaphore_result); return false; }
+  }
   g_vk.swapchain_image_count = actual_image_count;
   g_vk.swapchain_ready = true;
   g_vk.graphics_queue_family = selected_family;
@@ -823,7 +905,71 @@ void context_reset() {}
 void context_destroy() {}
 bool begin_frame() { return false; }
 void consume_signal_semaphore() {}
-void present(unsigned, unsigned) {}
+void present(unsigned, unsigned) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  if (!g_vk.device_ready || !g_vk.swapchain_ready || !g_vk.frame_command_buffer ||
+      !g_vk.frame_fence || !g_vk.graphics_queue) return;
+  if (g_vk.frame_submitted) {
+    VkResult r = g_vk.wait_for_fences(g_vk.device, 1, &g_vk.frame_fence, VK_TRUE, UINT64_MAX);
+    if (r != VK_SUCCESS) { log_error("Falha ao aguardar fence do quadro anterior.", r); return; }
+    g_vk.frame_submitted = false;
+  }
+  uint32_t image_index = 0;
+  VkResult r = g_vk.acquire_next_image(g_vk.device, g_vk.swapchain, UINT64_MAX,
+      g_vk.image_available, VK_NULL_HANDLE, &image_index);
+  if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) { log_error("Falha ao adquirir imagem da swapchain.", r); return; }
+  if (image_index >= g_vk.swapchain_images.size() || image_index >= g_vk.render_finished.size()) {
+    log_error("Indice de imagem adquirido fora dos limites."); return;
+  }
+  r = g_vk.reset_command_buffer(g_vk.frame_command_buffer, 0);
+  if (r != VK_SUCCESS) { log_error("Falha ao reiniciar command buffer.", r); return; }
+  VkCommandBufferBeginInfo begin{};
+  begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+  begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+  r = g_vk.begin_command_buffer(g_vk.frame_command_buffer, &begin);
+  if (r != VK_SUCCESS) { log_error("Falha ao iniciar command buffer.", r); return; }
+  VkImageMemoryBarrier barrier{};
+  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  barrier.image = g_vk.swapchain_images[image_index];
+  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  barrier.subresourceRange.levelCount = 1;
+  barrier.subresourceRange.layerCount = 1;
+  g_vk.cmd_pipeline_barrier(g_vk.frame_command_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+      VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+  r = g_vk.end_command_buffer(g_vk.frame_command_buffer);
+  if (r != VK_SUCCESS) { log_error("Falha ao finalizar command buffer.", r); return; }
+  r = g_vk.reset_fences(g_vk.device, 1, &g_vk.frame_fence);
+  if (r != VK_SUCCESS) { log_error("Falha ao reiniciar fence.", r); return; }
+  const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+  VkSubmitInfo submit{};
+  submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submit.waitSemaphoreCount = 1;
+  submit.pWaitSemaphores = &g_vk.image_available;
+  submit.pWaitDstStageMask = &wait_stage;
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &g_vk.frame_command_buffer;
+  submit.signalSemaphoreCount = 1;
+  submit.pSignalSemaphores = &g_vk.render_finished[image_index];
+  r = g_vk.queue_submit(g_vk.graphics_queue, 1, &submit, g_vk.frame_fence);
+  if (r != VK_SUCCESS) { log_error("Falha ao enviar comandos a fila grafica.", r); shutdown_bootstrap_locked(); return; }
+  g_vk.frame_submitted = true;
+  VkPresentInfoKHR info{};
+  info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+  info.waitSemaphoreCount = 1;
+  info.pWaitSemaphores = &g_vk.render_finished[image_index];
+  info.swapchainCount = 1;
+  info.pSwapchains = &g_vk.swapchain;
+  info.pImageIndices = &image_index;
+  r = g_vk.queue_present(g_vk.graphics_queue, &info);
+  if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) {
+    log_error("Falha ao apresentar imagem Vulkan.", r);
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) g_vk.swapchain_ready = false;
+  }
+}
 
 void shutdown_public() {
   std::lock_guard<std::mutex> lock(g_mutex);
