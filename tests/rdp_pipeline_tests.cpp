@@ -37,9 +37,9 @@ void test_command_decoder() {
     assert(state.calls == 2 && state.last_opcode == 0x24);
     assert(state.last_words == 4 && consumed == 6);
 
-    const uint32_t truncated[] = {0x24000000u, 0u, 0u, 0u};
+    const uint32_t truncated[] = {0x24000000u, 0u, 0u};
     consumed = 99;
-    assert(decode_command_stream(truncated, 4, capture, &state, &consumed) ==
+    assert(decode_command_stream(truncated, 3, capture, &state, &consumed) ==
            DecodeStatus::IncompleteCommand);
     assert(consumed == 0);
     assert(command_word_count(0x08) == 8);
