@@ -460,10 +460,15 @@ bool vulkan_requested() {
 
 bool is_active() { return false; }
 
-bool on_negotiation_iface(const void*, ANativeWindow* window) {
+bool initialize_surface(ANativeWindow* window) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_requested.load(std::memory_order_acquire)) return false;
   return initialize_device_locked(window);
+}
+
+bool on_negotiation_iface(const void*, ANativeWindow*) {
+  // The independent renderer does not use the legacy libretro Vulkan interface.
+  return false;
 }
 
 bool get_render_interface(void** out) {
