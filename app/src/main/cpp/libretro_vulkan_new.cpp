@@ -43,8 +43,15 @@ struct VulkanBootstrap {
   PFN_vkCreateSwapchainKHR create_swapchain = nullptr;
   PFN_vkDestroySwapchainKHR destroy_swapchain = nullptr;
   PFN_vkGetSwapchainImagesKHR get_swapchain_images = nullptr;
+  PFN_vkCreateImageView create_image_view = nullptr;
+  PFN_vkDestroyImageView destroy_image_view = nullptr;
+  PFN_vkCreateSemaphore create_semaphore = nullptr;
+  PFN_vkDestroySemaphore destroy_semaphore = nullptr;
   VkSwapchainKHR swapchain = VK_NULL_HANDLE;
   std::vector<VkImage> swapchain_images;
+  std::vector<VkImageView> swapchain_image_views;
+  VkSemaphore image_available = VK_NULL_HANDLE;
+  VkSemaphore render_finished = VK_NULL_HANDLE;
   bool swapchain_ready = false;
   VkInstance instance = VK_NULL_HANDLE;
   VkPhysicalDevice physical_device = VK_NULL_HANDLE;
@@ -80,6 +87,20 @@ T load_instance_function(PFN_vkGetInstanceProcAddr get_proc,
 void shutdown_bootstrap_locked() {
   if (g_vk.device != VK_NULL_HANDLE && g_vk.device_wait_idle)
     g_vk.device_wait_idle(g_vk.device);
+  if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_image_view) {
+    for (VkImageView view : g_vk.swapchain_image_views)
+      if (view != VK_NULL_HANDLE)
+        g_vk.destroy_image_view(g_vk.device, view, nullptr);
+  }
+  g_vk.swapchain_image_views.clear();
+  if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_semaphore) {
+    if (g_vk.image_available != VK_NULL_HANDLE)
+      g_vk.destroy_semaphore(g_vk.device, g_vk.image_available, nullptr);
+    if (g_vk.render_finished != VK_NULL_HANDLE)
+      g_vk.destroy_semaphore(g_vk.device, g_vk.render_finished, nullptr);
+  }
+  g_vk.image_available = VK_NULL_HANDLE;
+  g_vk.render_finished = VK_NULL_HANDLE;
   if (g_vk.swapchain != VK_NULL_HANDLE && g_vk.destroy_swapchain &&
       g_vk.device != VK_NULL_HANDLE) {
     g_vk.destroy_swapchain(g_vk.device, g_vk.swapchain, nullptr);
@@ -101,6 +122,10 @@ void shutdown_bootstrap_locked() {
   g_vk.create_swapchain = nullptr;
   g_vk.destroy_swapchain = nullptr;
   g_vk.get_swapchain_images = nullptr;
+  g_vk.create_image_view = nullptr;
+  g_vk.destroy_image_view = nullptr;
+  g_vk.create_semaphore = nullptr;
+  g_vk.destroy_semaphore = nullptr;
   g_vk.surface_capabilities = {};
   g_vk.surface_format = {};
   g_vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
@@ -523,9 +548,19 @@ bool initialize_device_locked(ANativeWindow* window) {
       g_vk.get_device_proc(g_vk.device, "vkDestroySwapchainKHR"));
   g_vk.get_swapchain_images = reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(
       g_vk.get_device_proc(g_vk.device, "vkGetSwapchainImagesKHR"));
+  g_vk.create_image_view = reinterpret_cast<PFN_vkCreateImageView>(
+      g_vk.get_device_proc(g_vk.device, "vkCreateImageView"));
+  g_vk.destroy_image_view = reinterpret_cast<PFN_vkDestroyImageView>(
+      g_vk.get_device_proc(g_vk.device, "vkDestroyImageView"));
+  g_vk.create_semaphore = reinterpret_cast<PFN_vkCreateSemaphore>(
+      g_vk.get_device_proc(g_vk.device, "vkCreateSemaphore"));
+  g_vk.destroy_semaphore = reinterpret_cast<PFN_vkDestroySemaphore>(
+      g_vk.get_device_proc(g_vk.device, "vkDestroySemaphore"));
   if (!g_vk.destroy_device || !g_vk.get_device_queue || !g_vk.device_wait_idle ||
       !g_vk.create_swapchain || !g_vk.destroy_swapchain ||
-      !g_vk.get_swapchain_images) {
+      !g_vk.get_swapchain_images || !g_vk.create_image_view ||
+      !g_vk.destroy_image_view || !g_vk.create_semaphore ||
+      !g_vk.destroy_semaphore) {
     log_error("Funcoes do VkDevice nao puderam ser carregadas.");
     if (g_vk.destroy_device) g_vk.destroy_device(g_vk.device, nullptr);
     g_vk.device = VK_NULL_HANDLE;
@@ -691,6 +726,45 @@ bool initialize_device_locked(ANativeWindow* window) {
     return false;
   }
   g_vk.swapchain_images.resize(actual_image_count);
+  g_vk.swapchain_image_views.resize(actual_image_count, VK_NULL_HANDLE);
+  for (uint32_t i = 0; i < actual_image_count; ++i) {
+    VkImageViewCreateInfo view_info{};
+    view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    view_info.image = g_vk.swapchain_images[i];
+    view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view_info.format = g_vk.surface_format.format;
+    view_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    view_info.subresourceRange.baseMipLevel = 0;
+    view_info.subresourceRange.levelCount = 1;
+    view_info.subresourceRange.baseArrayLayer = 0;
+    view_info.subresourceRange.layerCount = 1;
+    const VkResult view_result = g_vk.create_image_view(
+        g_vk.device, &view_info, nullptr, &g_vk.swapchain_image_views[i]);
+    if (view_result != VK_SUCCESS) {
+      log_error("Falha ao criar image view da swapchain.", view_result);
+      return false;
+    }
+  }
+
+  VkSemaphoreCreateInfo semaphore_info{};
+  semaphore_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+  VkResult semaphore_result = g_vk.create_semaphore(
+      g_vk.device, &semaphore_info, nullptr, &g_vk.image_available);
+  if (semaphore_result != VK_SUCCESS) {
+    log_error("Falha ao criar semaforo de aquisicao.", semaphore_result);
+    return false;
+  }
+  semaphore_result = g_vk.create_semaphore(
+      g_vk.device, &semaphore_info, nullptr, &g_vk.render_finished);
+  if (semaphore_result != VK_SUCCESS) {
+    log_error("Falha ao criar semaforo de apresentacao.", semaphore_result);
+    return false;
+  }
+
   g_vk.swapchain_image_count = actual_image_count;
   g_vk.swapchain_ready = true;
   g_vk.graphics_queue_family = selected_family;
