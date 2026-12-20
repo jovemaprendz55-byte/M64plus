@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <atomic>
 #include <dlfcn.h>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
