@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 
 // A decoded view into the caller-owned RDP command buffer.
 // The view is valid only for the duration of the callback.
@@ -51,4 +51,4 @@ DecodeStatus decode_command_stream(
     void* user,
     size_t* consumed_words = nullptr);
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
