@@ -1,6 +1,6 @@
 #include "rdp_dma_reader.h"
 
-namespace n64vk::rdp {
+namespace n64vk { namespace rdp {
 namespace {
 constexpr uint32_t kDpcAddressMask = 0x00fffff8u;
 constexpr size_t kDmemBytes = 4096u;
@@ -79,4 +79,4 @@ DmaReadResult read_dma_commands(
     return result;
 }
 
-} // namespace n64vk::rdp
+} } // namespace n64vk::rdp
