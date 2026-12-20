@@ -470,7 +470,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     // This is bootstrap validation only: it does not expose a render interface.
     bool new_surface_bootstrap_ok = true;
     if (profileId == 2) {
-        new_surface_bootstrap_ok = vkfe::on_negotiation_iface(nullptr, g_window);
+        new_surface_bootstrap_ok = vkfe::initialize_surface(g_window);
         LOGI("Novo Vulkan: validacao de superficie Android e fila de apresentacao=%s",
              new_surface_bootstrap_ok ? "OK" : "FALHOU");
     }
