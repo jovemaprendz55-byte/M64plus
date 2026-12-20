@@ -64,6 +64,8 @@ T load_instance_function(PFN_vkGetInstanceProcAddr get_proc,
 }
 
 void shutdown_bootstrap_locked() {
+  if (g_vk.device != VK_NULL_HANDLE && g_vk.device_wait_idle)
+    g_vk.device_wait_idle(g_vk.device);
   if (g_vk.device != VK_NULL_HANDLE && g_vk.destroy_device) {
     g_vk.destroy_device(g_vk.device, nullptr);
   }
@@ -74,6 +76,18 @@ void shutdown_bootstrap_locked() {
   g_vk.destroy_device = nullptr;
   g_vk.get_device_queue = nullptr;
   g_vk.get_device_proc = nullptr;
+  g_vk.device_wait_idle = nullptr;
+
+  if (g_vk.surface != VK_NULL_HANDLE && g_vk.destroy_surface &&
+      g_vk.instance != VK_NULL_HANDLE) {
+    g_vk.destroy_surface(g_vk.instance, g_vk.surface, nullptr);
+  }
+  g_vk.surface = VK_NULL_HANDLE;
+  g_vk.surface_ready = false;
+  if (g_vk.window) {
+    ANativeWindow_release(g_vk.window);
+    g_vk.window = nullptr;
+  }
 
   if (g_vk.instance != VK_NULL_HANDLE && g_vk.destroy_instance) {
     g_vk.destroy_instance(g_vk.instance, nullptr);
@@ -86,6 +100,11 @@ void shutdown_bootstrap_locked() {
   g_vk.enumerate_physical_devices = nullptr;
   g_vk.get_physical_device_properties = nullptr;
   g_vk.get_queue_family_properties = nullptr;
+  g_vk.enumerate_instance_extensions = nullptr;
+  g_vk.create_android_surface = nullptr;
+  g_vk.destroy_surface = nullptr;
+  g_vk.get_surface_support = nullptr;
+  g_vk.enumerate_device_extensions = nullptr;
   g_vk.create_device = nullptr;
   if (g_vk.loader) dlclose(g_vk.loader);
   g_vk.loader = nullptr;
@@ -110,9 +129,12 @@ bool initialize_instance_locked() {
     return false;
   }
 
+  g_vk.enumerate_instance_extensions =
+      load_instance_function<PFN_vkEnumerateInstanceExtensionProperties>(
+          g_vk.get_proc, VK_NULL_HANDLE, "vkEnumerateInstanceExtensionProperties");
   const auto create_instance = load_instance_function<PFN_vkCreateInstance>(
       g_vk.get_proc, VK_NULL_HANDLE, "vkCreateInstance");
-  if (!create_instance) {
+  if (!create_instance || !g_vk.enumerate_instance_extensions) {
     log_error("vkCreateInstance nao esta disponivel.");
     shutdown_bootstrap_locked();
     return false;
@@ -126,9 +148,41 @@ bool initialize_instance_locked() {
   app.engineVersion = 1;
   app.apiVersion = VK_API_VERSION_1_0;
 
+  uint32_t instance_extension_count = 0;
+  VkResult extension_result = g_vk.enumerate_instance_extensions(
+      nullptr, &instance_extension_count, nullptr);
+  if (extension_result != VK_SUCCESS || instance_extension_count == 0) {
+    log_error("Nao foi possivel enumerar extensoes Vulkan da instancia.", extension_result);
+    shutdown_bootstrap_locked();
+    return false;
+  }
+  std::vector<VkExtensionProperties> instance_extensions(instance_extension_count);
+  extension_result = g_vk.enumerate_instance_extensions(
+      nullptr, &instance_extension_count, instance_extensions.data());
+  bool has_surface = false;
+  bool has_android_surface = false;
+  if (extension_result == VK_SUCCESS) {
+    for (const auto& ext : instance_extensions) {
+      if (std::strcmp(ext.extensionName, VK_KHR_SURFACE_EXTENSION_NAME) == 0)
+        has_surface = true;
+      if (std::strcmp(ext.extensionName, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME) == 0)
+        has_android_surface = true;
+    }
+  }
+  if (!has_surface || !has_android_surface) {
+    log_error("Extensoes VK_KHR_surface/VK_KHR_android_surface indisponiveis.",
+              extension_result);
+    shutdown_bootstrap_locked();
+    return false;
+  }
+
+  const char* enabled_instance_extensions[] = {
+      VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
   VkInstanceCreateInfo create_info{};
   create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   create_info.pApplicationInfo = &app;
+  create_info.enabledExtensionCount = 2;
+  create_info.ppEnabledExtensionNames = enabled_instance_extensions;
 
   const VkResult create_result =
       create_instance(&create_info, nullptr, &g_vk.instance);
@@ -141,6 +195,15 @@ bool initialize_instance_locked() {
   g_vk.destroy_instance =
       load_instance_function<PFN_vkDestroyInstance>(
           g_vk.get_proc, g_vk.instance, "vkDestroyInstance");
+  g_vk.create_android_surface =
+      load_instance_function<PFN_vkCreateAndroidSurfaceKHR>(
+          g_vk.get_proc, g_vk.instance, "vkCreateAndroidSurfaceKHR");
+  g_vk.destroy_surface =
+      load_instance_function<PFN_vkDestroySurfaceKHR>(
+          g_vk.get_proc, g_vk.instance, "vkDestroySurfaceKHR");
+  g_vk.get_surface_support =
+      load_instance_function<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(
+          g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceSurfaceSupportKHR");
   g_vk.enumerate_physical_devices =
       load_instance_function<PFN_vkEnumeratePhysicalDevices>(
           g_vk.get_proc, g_vk.instance, "vkEnumeratePhysicalDevices");
@@ -160,10 +223,12 @@ bool initialize_instance_locked() {
       load_instance_function<PFN_vkGetDeviceProcAddr>(
           g_vk.get_proc, g_vk.instance, "vkGetDeviceProcAddr");
 
-  if (!g_vk.destroy_instance || !g_vk.enumerate_physical_devices ||
-      !g_vk.get_physical_device_properties || !g_vk.get_queue_family_properties ||
-      !g_vk.enumerate_device_extensions || !g_vk.create_device || !g_vk.get_device_proc) {
-    log_error("Funcoes Vulkan para descobrir GPU e criar device ausentes.");
+  if (!g_vk.destroy_instance || !g_vk.create_android_surface ||
+      !g_vk.destroy_surface || !g_vk.get_surface_support ||
+      !g_vk.enumerate_physical_devices || !g_vk.get_physical_device_properties ||
+      !g_vk.get_queue_family_properties || !g_vk.enumerate_device_extensions ||
+      !g_vk.create_device || !g_vk.get_device_proc) {
+    log_error("Funcoes Vulkan para superficie, GPU e device ausentes.");
     shutdown_bootstrap_locked();
     return false;
   }
@@ -227,9 +292,37 @@ bool initialize_instance_locked() {
   return true;
 }
 
-bool initialize_device_locked() {
-  if (g_vk.device_ready) return true;
+bool initialize_device_locked(ANativeWindow* window) {
+  if (!window) {
+    log_error("Janela Android nula ao inicializar Vulkan.");
+    return false;
+  }
+  if (g_vk.device_ready && g_vk.window == window) return true;
+  if (g_vk.device_ready) shutdown_bootstrap_locked();
   if (!initialize_instance_locked()) return false;
+
+  if (g_vk.window != window) {
+    if (g_vk.surface != VK_NULL_HANDLE && g_vk.destroy_surface)
+      g_vk.destroy_surface(g_vk.instance, g_vk.surface, nullptr);
+    g_vk.surface = VK_NULL_HANDLE;
+    g_vk.surface_ready = false;
+    if (g_vk.window) ANativeWindow_release(g_vk.window);
+    g_vk.window = window;
+    ANativeWindow_acquire(g_vk.window);
+  }
+  if (g_vk.surface == VK_NULL_HANDLE) {
+    VkAndroidSurfaceCreateInfoKHR surface_info{};
+    surface_info.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR;
+    surface_info.window = g_vk.window;
+    const VkResult surface_result = g_vk.create_android_surface(
+        g_vk.instance, &surface_info, nullptr, &g_vk.surface);
+    if (surface_result != VK_SUCCESS || g_vk.surface == VK_NULL_HANDLE) {
+      log_error("Falha ao criar VkSurfaceKHR para a janela Android.", surface_result);
+      g_vk.surface = VK_NULL_HANDLE;
+      return false;
+    }
+    g_vk.surface_ready = true;
+  }
 
   uint32_t family_count = 0;
   g_vk.get_queue_family_properties(g_vk.physical_device, &family_count, nullptr);
@@ -248,6 +341,10 @@ bool initialize_device_locked() {
     const VkQueueFlags flags = families[i].queueFlags;
     if (families[i].queueCount == 0 || (flags & VK_QUEUE_GRAPHICS_BIT) == 0)
       continue;
+    VkBool32 can_present = VK_FALSE;
+    const VkResult present_result = g_vk.get_surface_support(
+        g_vk.physical_device, i, g_vk.surface, &can_present);
+    if (present_result != VK_SUCCESS || can_present != VK_TRUE) continue;
     int score = 1;
     if ((flags & VK_QUEUE_COMPUTE_BIT) != 0) score += 2;
     if ((flags & VK_QUEUE_TRANSFER_BIT) != 0) score += 1;
@@ -311,7 +408,9 @@ bool initialize_device_locked() {
       g_vk.get_device_proc(g_vk.device, "vkDestroyDevice"));
   g_vk.get_device_queue = reinterpret_cast<PFN_vkGetDeviceQueue>(
       g_vk.get_device_proc(g_vk.device, "vkGetDeviceQueue"));
-  if (!g_vk.destroy_device || !g_vk.get_device_queue) {
+  g_vk.device_wait_idle = reinterpret_cast<PFN_vkDeviceWaitIdle>(
+      g_vk.get_device_proc(g_vk.device, "vkDeviceWaitIdle"));
+  if (!g_vk.destroy_device || !g_vk.get_device_queue || !g_vk.device_wait_idle) {
     log_error("Funcoes do VkDevice nao puderam ser carregadas.");
     if (g_vk.destroy_device) g_vk.destroy_device(g_vk.device, nullptr);
     g_vk.device = VK_NULL_HANDLE;
@@ -332,8 +431,8 @@ bool initialize_device_locked() {
   g_vk.graphics_queue_family = selected_family;
   g_vk.device_ready = true;
   __android_log_print(ANDROID_LOG_INFO, kTag,
-      "VkDevice independente criado: GPU=%s, familia_grafica=%u, "
-      "fila_grafica=ativa. Surface, swapchain e renderizacao ainda pendentes.",
+      "VkDevice independente criado: GPU=%s, familia=%u, fila grafica com "
+      "apresentacao Android ativa. Swapchain e renderizacao ainda pendentes.",
       g_vk.device_name.c_str(), selected_family);
   return true;
 }
@@ -364,8 +463,7 @@ bool is_active() { return false; }
 bool on_negotiation_iface(const void*, ANativeWindow* window) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_requested.load(std::memory_order_acquire)) return false;
-  (void)window;
-  return initialize_device_locked();
+  return initialize_device_locked(window);
 }
 
 bool get_render_interface(void** out) {
