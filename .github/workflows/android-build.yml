@@ -21,7 +21,8 @@ jobs:
             -I app/src/main/cpp \
             tests/rdp_pipeline_tests.cpp \
             app/src/main/cpp/n64_renderer/rdp_command_stream.cpp \
-            app/src/main/cpp/n64_renderer/rdp_dma_reader.cpp \
+            app/src/main/cpp/n64_renderer/rdp_dma_reader.cpp
+            app/src/main/cpp/n64_renderer/rdp_dma_pipeline.cpp \
             -o "$RUNNER_TEMP/rdp_pipeline_tests"
           "$RUNNER_TEMP/rdp_pipeline_tests"
 
