@@ -34,6 +34,10 @@ bool is_active() {
   return is_new_profile() ? vkfe_new::is_active() : vkfe_legacy::is_active();
 }
 
+bool initialize_surface(ANativeWindow* window) {
+  return is_new_profile() && vkfe_new::initialize_surface(window);
+}
+
 bool on_negotiation_iface(const void* iface, ANativeWindow* window) {
   return is_new_profile()
       ? vkfe_new::on_negotiation_iface(iface, window)
