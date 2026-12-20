@@ -22,6 +22,9 @@ struct VulkanBootstrap {
   PFN_vkCreateAndroidSurfaceKHR create_android_surface = nullptr;
   PFN_vkDestroySurfaceKHR destroy_surface = nullptr;
   PFN_vkGetPhysicalDeviceSurfaceSupportKHR get_surface_support = nullptr;
+  PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR get_surface_capabilities = nullptr;
+  PFN_vkGetPhysicalDeviceSurfaceFormatsKHR get_surface_formats = nullptr;
+  PFN_vkGetPhysicalDeviceSurfacePresentModesKHR get_surface_present_modes = nullptr;
   PFN_vkEnumerateDeviceExtensionProperties enumerate_device_extensions = nullptr;
   PFN_vkDestroyDevice destroy_device = nullptr;
   PFN_vkEnumeratePhysicalDevices enumerate_physical_devices = nullptr;
@@ -29,6 +32,11 @@ struct VulkanBootstrap {
   PFN_vkGetPhysicalDeviceQueueFamilyProperties get_queue_family_properties = nullptr;
   PFN_vkCreateDevice create_device = nullptr;
   PFN_vkDeviceWaitIdle device_wait_idle = nullptr;
+  VkSurfaceCapabilitiesKHR surface_capabilities{};
+  VkSurfaceFormatKHR surface_format{};
+  VkPresentModeKHR present_mode = VK_PRESENT_MODE_FIFO_KHR;
+  VkExtent2D swapchain_extent{};
+  uint32_t swapchain_image_count = 0;
   VkSurfaceKHR surface = VK_NULL_HANDLE;
   ANativeWindow* window = nullptr;
   PFN_vkGetDeviceQueue get_device_queue = nullptr;
@@ -77,6 +85,11 @@ void shutdown_bootstrap_locked() {
   g_vk.get_device_queue = nullptr;
   g_vk.get_device_proc = nullptr;
   g_vk.device_wait_idle = nullptr;
+  g_vk.surface_capabilities = {};
+  g_vk.surface_format = {};
+  g_vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
+  g_vk.swapchain_extent = {};
+  g_vk.swapchain_image_count = 0;
 
   if (g_vk.surface != VK_NULL_HANDLE && g_vk.destroy_surface &&
       g_vk.instance != VK_NULL_HANDLE) {
@@ -104,6 +117,9 @@ void shutdown_bootstrap_locked() {
   g_vk.create_android_surface = nullptr;
   g_vk.destroy_surface = nullptr;
   g_vk.get_surface_support = nullptr;
+  g_vk.get_surface_capabilities = nullptr;
+  g_vk.get_surface_formats = nullptr;
+  g_vk.get_surface_present_modes = nullptr;
   g_vk.enumerate_device_extensions = nullptr;
   g_vk.create_device = nullptr;
   if (g_vk.loader) dlclose(g_vk.loader);
@@ -204,6 +220,15 @@ bool initialize_instance_locked() {
   g_vk.get_surface_support =
       load_instance_function<PFN_vkGetPhysicalDeviceSurfaceSupportKHR>(
           g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceSurfaceSupportKHR");
+  g_vk.get_surface_capabilities =
+      load_instance_function<PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR>(
+          g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
+  g_vk.get_surface_formats =
+      load_instance_function<PFN_vkGetPhysicalDeviceSurfaceFormatsKHR>(
+          g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceSurfaceFormatsKHR");
+  g_vk.get_surface_present_modes =
+      load_instance_function<PFN_vkGetPhysicalDeviceSurfacePresentModesKHR>(
+          g_vk.get_proc, g_vk.instance, "vkGetPhysicalDeviceSurfacePresentModesKHR");
   g_vk.enumerate_physical_devices =
       load_instance_function<PFN_vkEnumeratePhysicalDevices>(
           g_vk.get_proc, g_vk.instance, "vkEnumeratePhysicalDevices");
@@ -225,6 +250,8 @@ bool initialize_instance_locked() {
 
   if (!g_vk.destroy_instance || !g_vk.create_android_surface ||
       !g_vk.destroy_surface || !g_vk.get_surface_support ||
+      !g_vk.get_surface_capabilities || !g_vk.get_surface_formats ||
+      !g_vk.get_surface_present_modes ||
       !g_vk.enumerate_physical_devices || !g_vk.get_physical_device_properties ||
       !g_vk.get_queue_family_properties || !g_vk.enumerate_device_extensions ||
       !g_vk.create_device || !g_vk.get_device_proc) {
@@ -488,12 +515,96 @@ bool initialize_device_locked(ANativeWindow* window) {
     return false;
   }
 
+  VkResult surface_result = g_vk.get_surface_capabilities(
+      g_vk.physical_device, g_vk.surface, &g_vk.surface_capabilities);
+  if (surface_result != VK_SUCCESS) {
+    log_error("Falha ao consultar capacidades da superficie.", surface_result);
+    return false;
+  }
+
+  uint32_t format_count = 0;
+  surface_result = g_vk.get_surface_formats(
+      g_vk.physical_device, g_vk.surface, &format_count, nullptr);
+  if (surface_result != VK_SUCCESS || format_count == 0) {
+    log_error("Superficie Android sem formatos Vulkan compativeis.", surface_result);
+    return false;
+  }
+  std::vector<VkSurfaceFormatKHR> formats(format_count);
+  surface_result = g_vk.get_surface_formats(
+      g_vk.physical_device, g_vk.surface, &format_count, formats.data());
+  if (surface_result != VK_SUCCESS || format_count == 0) {
+    log_error("Falha ao obter formatos da superficie.", surface_result);
+    return false;
+  }
+  g_vk.surface_format = formats[0];
+  for (const auto& format : formats) {
+    if (format.format == VK_FORMAT_B8G8R8A8_UNORM &&
+        format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+      g_vk.surface_format = format;
+      break;
+    }
+    if (format.format == VK_FORMAT_R8G8B8A8_UNORM &&
+        format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+      g_vk.surface_format = format;
+  }
+
+  uint32_t mode_count = 0;
+  surface_result = g_vk.get_surface_present_modes(
+      g_vk.physical_device, g_vk.surface, &mode_count, nullptr);
+  if (surface_result != VK_SUCCESS || mode_count == 0) {
+    log_error("Superficie Android sem modos de apresentacao.", surface_result);
+    return false;
+  }
+  std::vector<VkPresentModeKHR> modes(mode_count);
+  surface_result = g_vk.get_surface_present_modes(
+      g_vk.physical_device, g_vk.surface, &mode_count, modes.data());
+  if (surface_result != VK_SUCCESS || mode_count == 0) {
+    log_error("Falha ao obter modos de apresentacao.", surface_result);
+    return false;
+  }
+  g_vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
+  for (const auto mode : modes) {
+    if (mode == VK_PRESENT_MODE_MAILBOX_KHR) {
+      g_vk.present_mode = mode;
+      break;
+    }
+  }
+
+  const VkExtent2D current = g_vk.surface_capabilities.currentExtent;
+  if (current.width != UINT32_MAX) {
+    g_vk.swapchain_extent = current;
+  } else {
+    const uint32_t width = static_cast<uint32_t>(ANativeWindow_getWidth(g_vk.window));
+    const uint32_t height = static_cast<uint32_t>(ANativeWindow_getHeight(g_vk.window));
+    g_vk.swapchain_extent.width = width < g_vk.surface_capabilities.minImageExtent.width
+        ? g_vk.surface_capabilities.minImageExtent.width
+        : (width > g_vk.surface_capabilities.maxImageExtent.width
+            ? g_vk.surface_capabilities.maxImageExtent.width : width);
+    g_vk.swapchain_extent.height = height < g_vk.surface_capabilities.minImageExtent.height
+        ? g_vk.surface_capabilities.minImageExtent.height
+        : (height > g_vk.surface_capabilities.maxImageExtent.height
+            ? g_vk.surface_capabilities.maxImageExtent.height : height);
+  }
+  if (g_vk.swapchain_extent.width == 0 || g_vk.swapchain_extent.height == 0) {
+    log_error("Dimensoes da superficie Android invalidas para swapchain.");
+    return false;
+  }
+
+  g_vk.swapchain_image_count = g_vk.surface_capabilities.minImageCount + 1;
+  if (g_vk.surface_capabilities.maxImageCount > 0 &&
+      g_vk.swapchain_image_count > g_vk.surface_capabilities.maxImageCount)
+    g_vk.swapchain_image_count = g_vk.surface_capabilities.maxImageCount;
+
   g_vk.graphics_queue_family = selected_family;
   g_vk.device_ready = true;
   __android_log_print(ANDROID_LOG_INFO, kTag,
-      "VkDevice independente criado: GPU=%s, familia=%u, fila grafica com "
-      "apresentacao Android ativa. Swapchain e renderizacao ainda pendentes.",
-      g_vk.device_name.c_str(), selected_family);
+      "VkDevice pronto: GPU=%s fila=%u formato=%d colorSpace=%d extent=%ux%u "
+      "presentMode=%d imagens=%u. Swapchain ainda pendente.",
+      g_vk.device_name.c_str(), selected_family,
+      static_cast<int>(g_vk.surface_format.format),
+      static_cast<int>(g_vk.surface_format.colorSpace),
+      g_vk.swapchain_extent.width, g_vk.swapchain_extent.height,
+      static_cast<int>(g_vk.present_mode), g_vk.swapchain_image_count);
   return true;
 }
 } // namespace
