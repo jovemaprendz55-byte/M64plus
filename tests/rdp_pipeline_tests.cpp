@@ -231,6 +231,39 @@ void test_triangle_edge_evaluation() {
     assert(!evaluate_triangle_edges_at_y(edges, 4, nullptr));
 }
 
+void test_triangle_scissor_clipping() {
+    ScissorState scissor{};
+    scissor.xh = 2u * 4u;
+    scissor.xl = 5u * 4u;
+    scissor.yh = 1u * 4u;
+    scissor.yl = 3u * 4u;
+
+    TriangleSpan input{};
+    input.left_x = 0x00014000;
+    input.right_x = 0x00064000;
+    input.lower_half = true;
+    TriangleSpan output{};
+
+    assert(clip_triangle_span_to_scissor(input, 8, scissor, &output));
+    assert(output.left_x == 0x00020000);
+    assert(output.right_x == 0x00050000);
+    assert(output.lower_half);
+
+    // The scissor bottom edge is exclusive.
+    assert(!clip_triangle_span_to_scissor(input, 12, scissor, &output));
+    assert(!clip_triangle_span_to_scissor(input, 3, scissor, &output));
+
+    input.left_x = 0x00060000;
+    input.right_x = 0x00070000;
+    assert(!clip_triangle_span_to_scissor(input, 8, scissor, &output));
+
+    input.left_x = 0x00030000;
+    input.right_x = 0x00040000;
+    scissor.xl = scissor.xh;
+    assert(!clip_triangle_span_to_scissor(input, 8, scissor, &output));
+    assert(!clip_triangle_span_to_scissor(input, 8, scissor, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -461,6 +494,7 @@ int main() {
     test_triangle_packet_sections();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
+    test_triangle_scissor_clipping();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
