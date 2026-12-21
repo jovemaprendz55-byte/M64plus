@@ -96,7 +96,7 @@ void test_rdp_state_decoder() {
 
     const uint32_t tile[] = {
         0x35000000u | (3u << 19) | (8u << 9) | 12u,
-        (2u << 24) | (1u << 20) | (1u << 19) | (4u << 14) |
+        (2u << 24) | (1u << 20) | (1u << 19) | (1u << 18) | (4u << 14) |
         (2u << 10) | (1u << 9) | (1u << 8) | (3u << 4) | 1u
     };
     const CommandView st{0x35, tile, 2};
