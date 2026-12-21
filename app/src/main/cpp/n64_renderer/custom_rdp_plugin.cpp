@@ -25,7 +25,11 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
     // the dedicated decoder before the DMA pipeline can consume them.
     if (command.opcode >= 0x08u && command.opcode <= 0x0fu) {
         n64vk::rdp::TriangleCommandView triangle{};
-        if (!n64vk::rdp::decode_triangle_command(command, &triangle)) return false;
+        n64vk::rdp::TriangleEdgeSetup edge{};
+        if (!n64vk::rdp::decode_triangle_command(command, &triangle) ||
+            !n64vk::rdp::decode_triangle_edge_setup(triangle, &edge)) return false;
+        // Edge setup is now decoded into signed fixed-point coordinates and
+        // slopes. Rasterization and attribute interpolation are later stages.
         ++total_triangles;
         ++total_commands;
         return true;
