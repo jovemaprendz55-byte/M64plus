@@ -200,10 +200,28 @@ void test_triangle_edge_evaluation() {
     assert(span.left_x == 0x0001c000);
     assert(span.right_x == 0x0003c000);
 
+    // A right-major triangle must place the major edge on the right.
     edges.left_major = false;
+    edges.xh = 0x00040000;
+    edges.dxhdy = 0x00004000;
+    edges.xm = 0x00020000;
+    edges.dxmdy = 0x00008000;
+    edges.xl = 0x00010000;
+    edges.dxldy = static_cast<int32_t>(0xffffc000u);
     assert(evaluate_triangle_edges_at_y(edges, 4, &span));
-    assert(span.left_x == 0x00038000);
-    assert(span.right_x == 0x00014000);
+    assert(span.left_x == 0x00028000);
+    assert(span.right_x == 0x00044000);
+    assert(span.left_x <= span.right_x);
+
+    // Negative fractional slopes use floor division, not truncation to zero.
+    edges.left_major = true;
+    assert(evaluate_triangle_edges_at_y(edges, 1, &span));
+    assert(span.left_x == 0x0003f000);
+
+    // Reject a result that cannot be represented by signed 16.16 X.
+    edges.xh = 0x7fffffff;
+    edges.dxhdy = 0x7fffffff;
+    assert(!evaluate_triangle_edges_at_y(edges, 4, &span));
 
     assert(!evaluate_triangle_edges_at_y(edges, -1, &span));
     assert(!evaluate_triangle_edges_at_y(edges, 16, &span));
