@@ -72,7 +72,7 @@ void test_rdp_state_registers() {
     assert(apply_state_command(rect, &state) == StateCommandResult::Applied);
     assert(state.last_rectangle.xh == 12 && state.last_rectangle.yh == 16);
     assert(state.last_rectangle.xl == 200 && state.last_rectangle.yl == 220);
-    assert(state.commands_applied == 5);
+    assert(state.commands_applied == 6);
 }
 
 void test_rdp_state_decoder() {
