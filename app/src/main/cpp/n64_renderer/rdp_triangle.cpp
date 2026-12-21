@@ -84,6 +84,30 @@ bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdg
     return true;
 }
 
+
+bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
+                                   const ScissorState& scissor, TriangleSpan* output) {
+    if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
+        input.left_x >= input.right_x ||
+        sample_y < static_cast<int32_t>(scissor.yh) ||
+        sample_y >= static_cast<int32_t>(scissor.yl))
+        return false;
+
+    const int64_t clip_left = static_cast<int64_t>(scissor.xh) << 14;
+    const int64_t clip_right = static_cast<int64_t>(scissor.xl) << 14;
+    const int64_t left = input.left_x > clip_left ? input.left_x : clip_left;
+    const int64_t right = input.right_x < clip_right ? input.right_x : clip_right;
+    if (left >= right || left < INT32_MIN || right > INT32_MAX)
+        return false;
+
+    TriangleSpan clipped{};
+    clipped.left_x = static_cast<int32_t>(left);
+    clipped.right_x = static_cast<int32_t>(right);
+    clipped.lower_half = input.lower_half;
+    *output = clipped;
+    return true;
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
