@@ -66,6 +66,11 @@ bool quantize_triangle_span_to_pixels(const TriangleSpan& input,
 bool clip_triangle_pixel_span_to_width(const TrianglePixelSpan& input, uint16_t width,
                                        TrianglePixelSpan* output);
 
+// Runs the current conservative span preparation stages in order.
+bool prepare_triangle_pixel_span(const TriangleSpan& input, int16_t sample_y,
+                                 const ScissorState& scissor, uint16_t framebuffer_width,
+                                 TrianglePixelSpan* output);
+
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 
