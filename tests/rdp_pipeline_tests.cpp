@@ -299,6 +299,35 @@ void test_triangle_pixel_span_quantization() {
     assert(!quantize_triangle_span_to_pixels(input, nullptr));
 }
 
+void test_triangle_pixel_span_framebuffer_width() {
+    TrianglePixelSpan input{};
+    input.first_pixel = -3;
+    input.end_pixel = 8;
+    input.lower_half = true;
+    TrianglePixelSpan clipped{};
+
+    assert(clip_triangle_pixel_span_to_width(input, 5, &clipped));
+    assert(clipped.first_pixel == 0 && clipped.end_pixel == 5);
+    assert(clipped.lower_half);
+
+    input.first_pixel = 2;
+    input.end_pixel = 9;
+    assert(clip_triangle_pixel_span_to_width(input, 320, &clipped));
+    assert(clipped.first_pixel == 2 && clipped.end_pixel == 9);
+
+    input.first_pixel = -8;
+    input.end_pixel = -1;
+    assert(!clip_triangle_pixel_span_to_width(input, 320, &clipped));
+    input.first_pixel = 320;
+    input.end_pixel = 400;
+    assert(!clip_triangle_pixel_span_to_width(input, 320, &clipped));
+    input.first_pixel = 4;
+    input.end_pixel = 4;
+    assert(!clip_triangle_pixel_span_to_width(input, 320, &clipped));
+    assert(!clip_triangle_pixel_span_to_width(input, 0, &clipped));
+    assert(!clip_triangle_pixel_span_to_width(input, 320, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -531,6 +560,7 @@ int main() {
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
     test_triangle_pixel_span_quantization();
+    test_triangle_pixel_span_framebuffer_width();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
