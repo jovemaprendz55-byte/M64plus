@@ -174,6 +174,19 @@ bool prepare_triangle_pixel_span(const TriangleSpan& input, int16_t sample_y,
     return true;
 }
 
+bool prepare_triangle_scanline_span(const TriangleEdgeSetup& edges, int16_t sample_y,
+                                    const ScissorState& scissor, uint16_t framebuffer_width,
+                                    TrianglePixelSpan* output) {
+    if (!output) return false;
+
+    TriangleSpan evaluated{};
+    if (!evaluate_triangle_edges_at_y(edges, sample_y, &evaluated))
+        return false;
+
+    return prepare_triangle_pixel_span(evaluated, sample_y, scissor,
+                                       framebuffer_width, output);
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
