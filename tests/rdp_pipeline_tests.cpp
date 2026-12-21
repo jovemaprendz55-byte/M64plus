@@ -328,6 +328,32 @@ void test_triangle_pixel_span_framebuffer_width() {
     assert(!clip_triangle_pixel_span_to_width(input, 320, nullptr));
 }
 
+void test_triangle_pixel_span_preparation() {
+    ScissorState scissor{};
+    scissor.xh = 2 * 4;
+    scissor.xl = 8 * 4;
+    scissor.yh = 1 * 4;
+    scissor.yl = 4 * 4;
+
+    TriangleSpan input{};
+    input.left_x = 0x00010000;  // 1.0, clipped to 2.0 by scissor
+    input.right_x = 0x000a0000; // 10.0, clipped to 8.0 by scissor
+    input.lower_half = true;
+    TrianglePixelSpan output{};
+
+    assert(prepare_triangle_pixel_span(input, 6, scissor, 6, &output));
+    assert(output.first_pixel == 2 && output.end_pixel == 6);
+    assert(output.lower_half);
+
+    // Vertical scissor exclusion, zero width, and fully offscreen spans fail.
+    assert(!prepare_triangle_pixel_span(input, 16, scissor, 320, &output));
+    assert(!prepare_triangle_pixel_span(input, 6, scissor, 0, &output));
+    input.left_x = 0x00090000;
+    input.right_x = 0x000a0000;
+    assert(!prepare_triangle_pixel_span(input, 6, scissor, 320, &output));
+    assert(!prepare_triangle_pixel_span(input, 6, scissor, 320, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -561,6 +587,7 @@ int main() {
     test_triangle_scissor_clipping();
     test_triangle_pixel_span_quantization();
     test_triangle_pixel_span_framebuffer_width();
+    test_triangle_pixel_span_preparation();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
