@@ -61,6 +61,10 @@ struct TriangleSubscanlineSpan {
 bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixel_y,
                                     TriangleSubscanlineSpan output[4]);
 
+// Converts a 4x4 subpixel mask into the RDP's 0..8 coverage count.
+// The hardware coverage dither mask selects eight of the sixteen samples.
+uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask);
+
 // Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
 // This does not quantize to pixels or implement sample coverage.
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
