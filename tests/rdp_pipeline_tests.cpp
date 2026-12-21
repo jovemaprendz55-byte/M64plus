@@ -356,6 +356,19 @@ void test_triangle_pixel_span_preparation() {
 
 
 
+
+void test_triangle_subpixel_coverage_value() {
+    assert(triangle_subpixel_coverage_value(0x0000u) == 0);
+    assert(triangle_subpixel_coverage_value(0xffffu) == 8);
+    // Reference examples from the Nintendo 64 Programming Manual.
+    assert(triangle_subpixel_coverage_value(0x8cceu) == 4);
+    assert(triangle_subpixel_coverage_value(0x037fu) == 4);
+    // Bits outside the hardware dither mask must not affect coverage.
+    assert(triangle_subpixel_coverage_value(static_cast<uint16_t>(~0xa5a5u)) == 0);
+    assert(triangle_subpixel_coverage_value(0xa5a5u) == 8);
+}
+
+
 void test_triangle_four_subscanline_setup() {
     TriangleEdgeSetup edges{};
     edges.left_major = true;
@@ -658,6 +671,7 @@ int main() {
     test_triangle_pixel_span_framebuffer_width();
     test_triangle_pixel_span_preparation();
     test_triangle_scanline_span_preparation();
+    test_triangle_subpixel_coverage_value();
     test_triangle_four_subscanline_setup();
     test_command_decoder();
     test_split_command_accumulation();
