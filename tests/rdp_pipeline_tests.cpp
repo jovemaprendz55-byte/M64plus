@@ -2,6 +2,7 @@
 #include "n64_renderer/rdp_dma_reader.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
 #include "n64_renderer/rdp_state.h"
+#include "n64_renderer/rdp_triangle.h"
 
 #include <cassert>
 #include <cstdint>
@@ -113,6 +114,34 @@ void test_rdp_state_decoder() {
     assert(apply_state_command(fc, &state) == StateCommandResult::Applied);
     assert(state.fill_color == 0xF81F07C1u);
     assert(state.commands_applied == 4);
+}
+
+void test_triangle_packet_sections() {
+    for (uint8_t opcode = 0x08; opcode <= 0x0f; ++opcode) {
+        const size_t words = command_word_count(opcode);
+        std::vector<uint32_t> packet(words, 0);
+        packet[0] = static_cast<uint32_t>(opcode) << 24u;
+        const CommandView command{opcode, packet.data(), packet.size()};
+        TriangleCommandView triangle;
+        assert(decode_triangle_command(command, &triangle));
+        assert(triangle.edge_words == packet.data());
+        assert(triangle.edge_word_count == 8);
+        assert(triangle.shade == ((opcode & 0x04u) != 0));
+        assert(triangle.texture == ((opcode & 0x02u) != 0));
+        assert(triangle.depth == ((opcode & 0x01u) != 0));
+        assert(triangle.shade_word_count == (triangle.shade ? 16u : 0u));
+        assert(triangle.texture_word_count == (triangle.texture ? 16u : 0u));
+        assert(triangle.depth_word_count == (triangle.depth ? 4u : 0u));
+        if (triangle.shade) assert(triangle.shade_words != nullptr);
+        if (triangle.texture) assert(triangle.texture_words != nullptr);
+        if (triangle.depth) assert(triangle.depth_words != nullptr);
+    }
+
+    const uint32_t invalid_packet[8] = {};
+    TriangleCommandView invalid;
+    assert(!decode_triangle_command(CommandView{0x08, invalid_packet, 7}, &invalid));
+    assert(!decode_triangle_command(CommandView{0x07, invalid_packet, 8}, &invalid));
+    assert(!decode_triangle_command(CommandView{0x08, nullptr, 8}, &invalid));
 }
 
 void test_command_decoder() {
@@ -342,6 +371,7 @@ void test_dma_rejections() {
 int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
+    test_triangle_packet_sections();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
