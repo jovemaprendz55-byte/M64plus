@@ -71,6 +71,12 @@ bool prepare_triangle_pixel_span(const TriangleSpan& input, int16_t sample_y,
                                  const ScissorState& scissor, uint16_t framebuffer_width,
                                  TrianglePixelSpan* output);
 
+// Evaluates one caller-selected Y sample, then applies scissor, pixel-bound,
+// and framebuffer-width preparation. This is not a scanline coverage rule.
+bool prepare_triangle_scanline_span(const TriangleEdgeSetup& edges, int16_t sample_y,
+                                    const ScissorState& scissor, uint16_t framebuffer_width,
+                                    TrianglePixelSpan* output);
+
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 
