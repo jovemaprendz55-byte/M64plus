@@ -1,6 +1,7 @@
 #pragma once
 
 #include "rdp_command_stream.h"
+#include "rdp_state.h"
 
 namespace n64vk { namespace rdp {
 
@@ -43,6 +44,11 @@ struct TriangleSpan {
 
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span);
+
+// Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
+// This does not quantize to pixels or implement sample coverage.
+bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
+                                   const ScissorState& scissor, TriangleSpan* output);
 
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
