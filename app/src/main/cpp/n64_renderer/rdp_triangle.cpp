@@ -252,6 +252,20 @@ bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixe
     return true;
 }
 
+
+uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask) {
+    // The RDP's 4x4 coverage dither mask is 0xa5a5. Only its eight
+    // selected sample positions contribute to the 3-bit coverage count.
+    uint16_t selected = static_cast<uint16_t>(subpixel_mask & 0xa5a5u);
+    uint8_t coverage = 0;
+    while (selected != 0) {
+        coverage = static_cast<uint8_t>(coverage + (selected & 1u));
+        selected = static_cast<uint16_t>(selected >> 1);
+    }
+    return coverage;
+}
+
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
