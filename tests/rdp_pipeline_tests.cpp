@@ -264,6 +264,41 @@ void test_triangle_scissor_clipping() {
     assert(!clip_triangle_span_to_scissor(input, 8, scissor, nullptr));
 }
 
+void test_triangle_pixel_span_quantization() {
+    TriangleSpan input{};
+    TrianglePixelSpan pixels{};
+
+    input.left_x = 0x00014000;   // 1.25
+    input.right_x = 0x00054000;  // 5.25
+    input.lower_half = true;
+    assert(quantize_triangle_span_to_pixels(input, &pixels));
+    assert(pixels.first_pixel == 1);
+    assert(pixels.end_pixel == 6);
+    assert(pixels.lower_half);
+
+    // Exact integer right edge stays exclusive.
+    input.left_x = 0x00020000;
+    input.right_x = 0x00050000;
+    assert(quantize_triangle_span_to_pixels(input, &pixels));
+    assert(pixels.first_pixel == 2);
+    assert(pixels.end_pixel == 5);
+
+    // Mathematical floor/ceil also work for negative coordinates.
+    input.left_x = static_cast<int32_t>(0xffffc000u); // -0.25
+    input.right_x = 0x00008000;                       // 0.5
+    assert(quantize_triangle_span_to_pixels(input, &pixels));
+    assert(pixels.first_pixel == -1);
+    assert(pixels.end_pixel == 1);
+
+    input.left_x = 0x00050000;
+    input.right_x = 0x00050000;
+    assert(!quantize_triangle_span_to_pixels(input, &pixels));
+    input.left_x = 0x00060000;
+    input.right_x = 0x00050000;
+    assert(!quantize_triangle_span_to_pixels(input, &pixels));
+    assert(!quantize_triangle_span_to_pixels(input, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -495,6 +530,7 @@ int main() {
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
+    test_triangle_pixel_span_quantization();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
