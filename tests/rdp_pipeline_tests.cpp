@@ -714,6 +714,7 @@ int main() {
     test_triangle_pixel_span_framebuffer_width();
     test_triangle_pixel_span_preparation();
     test_triangle_scanline_span_preparation();
+    test_triangle_subpixel_mask_for_pixel();
     test_triangle_subpixel_coverage_value();
     test_triangle_four_subscanline_setup();
     test_command_decoder();
