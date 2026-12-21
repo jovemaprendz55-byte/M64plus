@@ -61,6 +61,11 @@ struct TrianglePixelSpan {
 bool quantize_triangle_span_to_pixels(const TriangleSpan& input,
                                       TrianglePixelSpan* output);
 
+// Restricts an integer pixel interval to the color-image width [0, width).
+// This is target-bound clipping only; it does not decide pixel coverage.
+bool clip_triangle_pixel_span_to_width(const TrianglePixelSpan& input, uint16_t width,
+                                       TrianglePixelSpan* output);
+
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 
