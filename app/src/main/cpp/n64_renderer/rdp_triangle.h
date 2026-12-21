@@ -65,6 +65,11 @@ bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixe
 // The hardware coverage dither mask selects eight of the sixteen samples.
 uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask);
 
+// Builds the 16-bit coverage mask for one pixel from four quantized sub-scanline spans.
+// Pixel X is in framebuffer coordinates; mask bits use row-major 4x4 positions.
+uint16_t triangle_subpixel_mask_for_pixel(const TriangleSubscanlineSpan spans[4],
+                                          int32_t pixel_x);
+
 // Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
 // This does not quantize to pixels or implement sample coverage.
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
