@@ -18,7 +18,9 @@ bool initialized = false;
 uint64_t total_commands = 0;
 uint64_t total_batches = 0;
 
-bool accept_command(const n64vk::rdp::CommandView&, void*) {
+bool accept_command(const n64vk::rdp::CommandView& command, void*) {
+    const auto state_result = n64vk::rdp::apply_state_command(command, &rdp_state);
+    if (state_result == n64vk::rdp::StateCommandResult::InvalidCommand) return false;
     ++total_commands;
     return true;
 }
@@ -38,6 +40,7 @@ void CALL customChangeWindow(void) {}
 int CALL customInitiateGFX(GFX_INFO info) {
     gfx_info = info;
     pipeline.reset();
+    rdp_state = n64vk::rdp::RdpState{};
     total_commands = total_batches = 0;
     initialized = info.RDRAM && info.DMEM && info.DPC_CURRENT_REG &&
         info.DPC_END_REG && info.DPC_STATUS_REG && info.RDRAM_SIZE;
@@ -73,6 +76,7 @@ void CALL customProcessRDPList(void) {
 void CALL customRomClosed(void) {
     initialized = false;
     pipeline.reset();
+    rdp_state = n64vk::rdp::RdpState{};
 }
 int CALL customRomOpen(void) { return initialized ? 1 : 0; }
 void CALL customShowCFB(void) {}
