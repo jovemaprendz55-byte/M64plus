@@ -42,7 +42,9 @@ struct TriangleSpan {
     bool lower_half = false;
 };
 
-bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,\n                                  TriangleSpan* span);\n
+bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
+                                  TriangleSpan* span);
+
 // One RDP vertical sub-scanline. X bounds are quantized to 1/8-pixel units.
 // valid=false means this sub-scanline receives no coverage.
 struct TriangleSubscanlineSpan {
