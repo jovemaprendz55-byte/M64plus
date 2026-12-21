@@ -187,6 +187,71 @@ bool prepare_triangle_scanline_span(const TriangleEdgeSetup& edges, int16_t samp
                                        framebuffer_width, output);
 }
 
+
+bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixel_y,
+                                    TriangleSubscanlineSpan output[4]) {
+    if (!output || edges.yh > edges.ym || edges.ym > edges.yl)
+        return false;
+
+    const int32_t first_y = static_cast<int32_t>(pixel_y) * 4;
+    const int32_t major_base_y = static_cast<int32_t>(edges.yh) & ~3;
+
+    TriangleSubscanlineSpan evaluated[4]{};
+    for (int i = 0; i < 4; ++i) {
+        const int32_t y = first_y + i;
+        if (y < edges.yh || y >= edges.yl)
+            continue;
+        if (y < INT16_MIN || y > INT16_MAX)
+            return false;
+
+        const bool lower_half = y >= edges.ym;
+        int32_t major_x = 0;
+        int32_t minor_x = 0;
+        if (!evaluate_edge(edges.xh, edges.dxhdy, static_cast<int16_t>(y),
+                           static_cast<int16_t>(major_base_y), &major_x))
+            return false;
+
+        if (lower_half) {
+            if (!evaluate_edge(edges.xl, edges.dxldy, static_cast<int16_t>(y),
+                               edges.ym, &minor_x))
+                return false;
+        } else {
+            if (!evaluate_edge(edges.xm, edges.dxmdy, static_cast<int16_t>(y),
+                               static_cast<int16_t>(major_base_y), &minor_x))
+                return false;
+        }
+
+        const int32_t left_x = edges.left_major ? major_x : minor_x;
+        const int32_t right_x = edges.left_major ? minor_x : major_x;
+        if (right_x <= left_x)
+            continue;
+
+        // Eight horizontal coverage positions per pixel. Use mathematical
+        // floor so negative screen coordinates quantize consistently.
+        const int64_t left = left_x;
+        const int64_t right = right_x;
+        const int64_t left_q = left >= 0 ? left / 8192
+                                         : -((-left + 8191) / 8192);
+        const int64_t right_q = right >= 0 ? right / 8192
+                                           : -((-right + 8191) / 8192);
+        if (left_q < INT32_MIN || left_q > INT32_MAX ||
+            right_q < INT32_MIN || right_q > INT32_MAX)
+            return false;
+        if (right_q <= left_q)
+            continue;
+
+        evaluated[i].y_subscanline = static_cast<int16_t>(y);
+        evaluated[i].left_subpixel = static_cast<int32_t>(left_q);
+        evaluated[i].right_subpixel = static_cast<int32_t>(right_q);
+        evaluated[i].lower_half = lower_half;
+        evaluated[i].valid = true;
+    }
+
+    for (int i = 0; i < 4; ++i)
+        output[i] = evaluated[i];
+    return true;
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
