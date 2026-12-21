@@ -153,6 +153,27 @@ bool clip_triangle_pixel_span_to_width(const TrianglePixelSpan& input, uint16_t 
     return true;
 }
 
+bool prepare_triangle_pixel_span(const TriangleSpan& input, int16_t sample_y,
+                                 const ScissorState& scissor, uint16_t framebuffer_width,
+                                 TrianglePixelSpan* output) {
+    if (!output || framebuffer_width == 0) return false;
+
+    TriangleSpan scissor_clipped{};
+    if (!clip_triangle_span_to_scissor(input, sample_y, scissor, &scissor_clipped))
+        return false;
+
+    TrianglePixelSpan quantized{};
+    if (!quantize_triangle_span_to_pixels(scissor_clipped, &quantized))
+        return false;
+
+    TrianglePixelSpan bounded{};
+    if (!clip_triangle_pixel_span_to_width(quantized, framebuffer_width, &bounded))
+        return false;
+
+    *output = bounded;
+    return true;
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
