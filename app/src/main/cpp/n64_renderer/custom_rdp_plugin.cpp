@@ -1,6 +1,7 @@
 #include "mupen64plus-next_common.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
 #include "n64_renderer/rdp_state.h"
+#include "n64_renderer/rdp_triangle.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -16,9 +17,20 @@ n64vk::rdp::DmaCommandPipeline pipeline(
 GFX_INFO gfx_info{};
 bool initialized = false;
 uint64_t total_commands = 0;
+uint64_t total_triangles = 0;
 uint64_t total_batches = 0;
 
 bool accept_command(const n64vk::rdp::CommandView& command, void*) {
+    // Triangle packets use variable-length payloads and must be validated by
+    // the dedicated decoder before the DMA pipeline can consume them.
+    if (command.opcode >= 0x08u && command.opcode <= 0x0fu) {
+        n64vk::rdp::TriangleCommandView triangle{};
+        if (!n64vk::rdp::decode_triangle_command(command, &triangle)) return false;
+        ++total_triangles;
+        ++total_commands;
+        return true;
+    }
+
     const auto state_result = n64vk::rdp::apply_state_command(command, &rdp_state);
     if (state_result == n64vk::rdp::StateCommandResult::InvalidCommand) return false;
     ++total_commands;
@@ -41,7 +53,7 @@ int CALL customInitiateGFX(GFX_INFO info) {
     gfx_info = info;
     pipeline.reset();
     rdp_state = n64vk::rdp::RdpState{};
-    total_commands = total_batches = 0;
+    total_commands = total_triangles = total_batches = 0;
     initialized = info.RDRAM && info.DMEM && info.DPC_CURRENT_REG &&
         info.DPC_END_REG && info.DPC_STATUS_REG && info.RDRAM_SIZE;
     return initialized ? 1 : 0;
