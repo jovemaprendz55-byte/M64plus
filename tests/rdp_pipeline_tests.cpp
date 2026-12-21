@@ -215,6 +215,7 @@ void test_triangle_edge_evaluation() {
 
     // Negative fractional slopes use floor division, not truncation to zero.
     edges.left_major = true;
+    edges.dxhdy = static_cast<int32_t>(0xffffc000u);
     assert(evaluate_triangle_edges_at_y(edges, 1, &span));
     assert(span.left_x == 0x0003f000);
 
