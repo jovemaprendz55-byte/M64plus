@@ -403,6 +403,7 @@ int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
+    test_triangle_edge_setup();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
