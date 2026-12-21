@@ -134,6 +134,25 @@ bool quantize_triangle_span_to_pixels(const TriangleSpan& input,
     return true;
 }
 
+bool clip_triangle_pixel_span_to_width(const TrianglePixelSpan& input, uint16_t width,
+                                       TrianglePixelSpan* output) {
+    if (!output || width == 0 || input.first_pixel >= input.end_pixel)
+        return false;
+
+    const int32_t first = input.first_pixel < 0 ? 0 : input.first_pixel;
+    const int32_t end = input.end_pixel > static_cast<int32_t>(width)
+                            ? static_cast<int32_t>(width)
+                            : input.end_pixel;
+    if (first >= end) return false;
+
+    TrianglePixelSpan clipped{};
+    clipped.first_pixel = first;
+    clipped.end_pixel = end;
+    clipped.lower_half = input.lower_half;
+    *output = clipped;
+    return true;
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
