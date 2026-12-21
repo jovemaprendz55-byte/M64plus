@@ -175,6 +175,43 @@ void test_triangle_edge_setup() {
     assert(!decode_triangle_edge_setup(triangle, &invalid));
 }
 
+
+void test_triangle_edge_evaluation() {
+    TriangleEdgeSetup edges{};
+    edges.left_major = true;
+    edges.yh = 0;
+    edges.ym = 8;
+    edges.yl = 16;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00004000;
+    edges.xm = 0x00030000;
+    edges.dxmdy = 0x00008000;
+    edges.xl = 0x00040000;
+    edges.dxldy = static_cast<int32_t>(0xffffc000u);
+
+    TriangleSpan span{};
+    assert(evaluate_triangle_edges_at_y(edges, 4, &span));
+    assert(!span.lower_half);
+    assert(span.left_x == 0x00014000);
+    assert(span.right_x == 0x00038000);
+
+    assert(evaluate_triangle_edges_at_y(edges, 12, &span));
+    assert(span.lower_half);
+    assert(span.left_x == 0x0001c000);
+    assert(span.right_x == 0x0003c000);
+
+    edges.left_major = false;
+    assert(evaluate_triangle_edges_at_y(edges, 4, &span));
+    assert(span.left_x == 0x00038000);
+    assert(span.right_x == 0x00014000);
+
+    assert(!evaluate_triangle_edges_at_y(edges, -1, &span));
+    assert(!evaluate_triangle_edges_at_y(edges, 16, &span));
+    edges.ym = 20;
+    assert(!evaluate_triangle_edges_at_y(edges, 4, &span));
+    assert(!evaluate_triangle_edges_at_y(edges, 4, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -404,6 +441,7 @@ int main() {
     test_rdp_state_registers();
     test_triangle_packet_sections();
     test_triangle_edge_setup();
+    test_triangle_edge_evaluation();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
