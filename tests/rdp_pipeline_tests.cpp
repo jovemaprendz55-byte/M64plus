@@ -355,6 +355,46 @@ void test_triangle_pixel_span_preparation() {
 }
 
 
+
+void test_triangle_four_subscanline_setup() {
+    TriangleEdgeSetup edges{};
+    edges.left_major = true;
+    edges.yh = 1;   // begins one quarter-pixel below the row boundary
+    edges.ym = 2;   // switch from XM to XL at the third sub-scanline
+    edges.yl = 4;   // exclusive
+    edges.xh = 0x00012000; // 1.125 px -> 9 eighth-pixels
+    edges.xm = 0x00032000; // 3.125 px -> 25 eighth-pixels
+    edges.xl = 0x00042000; // 4.125 px -> 33 eighth-pixels
+
+    TriangleSubscanlineSpan spans[4]{};
+    assert(evaluate_triangle_subscanlines(edges, 0, spans));
+    assert(!spans[0].valid); // YH excludes the first quarter-row
+    assert(spans[1].valid && spans[1].y_subscanline == 1);
+    assert(!spans[1].lower_half);
+    assert(spans[1].left_subpixel == 9 && spans[1].right_subpixel == 25);
+    assert(spans[2].valid && spans[2].lower_half);
+    assert(spans[2].left_subpixel == 9 && spans[2].right_subpixel == 33);
+    assert(spans[3].valid && spans[3].lower_half);
+    assert(spans[3].left_subpixel == 9 && spans[3].right_subpixel == 33);
+
+    // The final YL sub-scanline is exclusive.
+    assert(evaluate_triangle_subscanlines(edges, 1, spans));
+    for (int i = 0; i < 4; ++i) assert(!spans[i].valid);
+
+    // Right-major orientation swaps the horizontal bounds.
+    edges.left_major = false;
+    edges.xh = 0x00042000;
+    edges.xm = 0x00022000;
+    edges.xl = 0x00012000;
+    assert(evaluate_triangle_subscanlines(edges, 0, spans));
+    assert(spans[1].valid);
+    assert(spans[1].left_subpixel == 17 && spans[1].right_subpixel == 33);
+
+    assert(!evaluate_triangle_subscanlines(edges, 0, nullptr));
+    edges.ym = 5; // invalid ordering
+    assert(!evaluate_triangle_subscanlines(edges, 0, spans));
+}
+
 void test_triangle_scanline_span_preparation() {
     TriangleEdgeSetup edges{};
     edges.left_major = true;
@@ -618,6 +658,7 @@ int main() {
     test_triangle_pixel_span_framebuffer_width();
     test_triangle_pixel_span_preparation();
     test_triangle_scanline_span_preparation();
+    test_triangle_four_subscanline_setup();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
