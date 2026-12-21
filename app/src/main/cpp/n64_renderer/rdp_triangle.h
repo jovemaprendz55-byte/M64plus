@@ -33,6 +33,17 @@ struct TriangleEdgeSetup {
     int32_t dxmdy = 0;
 };
 
+// X coordinates and slopes are signed 16.16. Y and sample_y use 10.2 units.
+// The returned X values remain 16.16; this evaluates edges only, not pixel coverage.
+struct TriangleSpan {
+    int32_t left_x = 0;
+    int32_t right_x = 0;
+    bool lower_half = false;
+};
+
+bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
+                                  TriangleSpan* span);
+
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 
