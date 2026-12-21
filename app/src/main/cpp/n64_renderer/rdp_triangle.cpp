@@ -253,6 +253,37 @@ bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixe
 }
 
 
+uint16_t triangle_subpixel_mask_for_pixel(const TriangleSubscanlineSpan spans[4],
+                                          int32_t pixel_x) {
+    if (!spans) return 0;
+
+    // The eight RDP coverage samples occupy the checkerboard positions selected
+    // by 0xa5a5. X is measured in eighth-pixels; each sample is at the center
+    // of its 1/4-pixel cell. The two active columns alternate by sub-scanline.
+    static const int8_t sample_x_eighths[4][2] = {
+        {1, 5}, {3, 7}, {1, 5}, {3, 7}
+    };
+    static const uint8_t sample_columns[4][2] = {
+        {0, 2}, {1, 3}, {0, 2}, {1, 3}
+    };
+
+    uint16_t mask = 0;
+    const int64_t pixel_origin = static_cast<int64_t>(pixel_x) * 8;
+    for (int row = 0; row < 4; ++row) {
+        if (!spans[row].valid) continue;
+        for (int sample = 0; sample < 2; ++sample) {
+            const int64_t x = pixel_origin + sample_x_eighths[row][sample];
+            if (x >= spans[row].left_subpixel && x < spans[row].right_subpixel) {
+                const uint8_t bit = static_cast<uint8_t>(row * 4 +
+                    sample_columns[row][sample]);
+                mask = static_cast<uint16_t>(mask | (1u << bit));
+            }
+        }
+    }
+    return mask;
+}
+
+
 uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask) {
     // The RDP's 4x4 coverage dither mask is 0xa5a5. Only its eight
     // selected sample positions contribute to the 3-bit coverage count.
