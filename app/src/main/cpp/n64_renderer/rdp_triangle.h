@@ -42,8 +42,22 @@ struct TriangleSpan {
     bool lower_half = false;
 };
 
-bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
-                                  TriangleSpan* span);
+bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,\n                                  TriangleSpan* span);\n
+// One RDP vertical sub-scanline. X bounds are quantized to 1/8-pixel units.
+// valid=false means this sub-scanline receives no coverage.
+struct TriangleSubscanlineSpan {
+    int16_t y_subscanline = 0;
+    int32_t left_subpixel = 0;
+    int32_t right_subpixel = 0;
+    bool lower_half = false;
+    bool valid = false;
+};
+
+// Evaluates the four 1/4-pixel vertical samples belonging to one framebuffer row.
+// This prepares 8-way horizontal subpixel bounds; it does not yet calculate the
+// RDP coverage mask or the final 3-bit coverage value.
+bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixel_y,
+                                    TriangleSubscanlineSpan output[4]);
 
 // Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
 // This does not quantize to pixels or implement sample coverage.
