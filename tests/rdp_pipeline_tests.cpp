@@ -144,6 +144,37 @@ void test_triangle_packet_sections() {
     assert(!decode_triangle_command(CommandView{0x08, nullptr, 8}, &invalid));
 }
 
+void test_triangle_edge_setup() {
+    // Edge word 0: right-major flag, tile 5, signed YL=-4.
+    // Edge word 1: YM=12, YH=20. Remaining words are signed 16.16 values.
+    const uint32_t packet[8] = {
+        (1u << 23) | (5u << 16) | 0x3ffcu,
+        (12u << 16) | 20u,
+        0x00018000u, 0xffffc000u,
+        0x00024000u, 0x00008000u,
+        0x00010000u, 0xffff8000u
+    };
+    TriangleCommandView triangle{};
+    triangle.opcode = 0x08;
+    triangle.edge_words = packet;
+    triangle.edge_word_count = 8;
+    TriangleEdgeSetup setup{};
+    assert(decode_triangle_edge_setup(triangle, &setup));
+    assert(!setup.left_major);
+    assert(setup.tile == 5);
+    assert(setup.yl == -4 && setup.ym == 12 && setup.yh == 20);
+    assert(setup.xl == 0x00018000);
+    assert(setup.dxldy == static_cast<int32_t>(0xffffc000u));
+    assert(setup.xh == 0x00024000);
+    assert(setup.dxhdy == 0x00008000);
+    assert(setup.xm == 0x00010000);
+    assert(setup.dxmdy == static_cast<int32_t>(0xffff8000u));
+
+    TriangleEdgeSetup invalid{};
+    triangle.edge_words = nullptr;
+    assert(!decode_triangle_edge_setup(triangle, &invalid));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
