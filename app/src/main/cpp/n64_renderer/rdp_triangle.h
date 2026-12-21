@@ -50,6 +50,17 @@ bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output);
 
+// Converts a clipped continuous 16.16 interval into conservative integer pixel
+// bounds [first_pixel, end_pixel). Coverage/sample rules are intentionally separate.
+struct TrianglePixelSpan {
+    int32_t first_pixel = 0;
+    int32_t end_pixel = 0;
+    bool lower_half = false;
+};
+
+bool quantize_triangle_span_to_pixels(const TriangleSpan& input,
+                                      TrianglePixelSpan* output);
+
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 
