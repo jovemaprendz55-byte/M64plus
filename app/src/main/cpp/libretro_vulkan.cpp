@@ -2137,7 +2137,7 @@ bool init_from_negotiation(
 // ---------------------------------------------------------------------------
 // API pública (chamada pelo libretro_jni.cpp)
 // ---------------------------------------------------------------------------
-namespace vkfe {
+namespace vkfe_legacy {
 
 void set_custom_driver(const char* hook_lib_dir,
                        const char* tmp_dir,

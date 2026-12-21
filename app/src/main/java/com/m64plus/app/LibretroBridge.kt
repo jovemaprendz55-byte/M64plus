@@ -15,6 +15,7 @@ internal class LibretroBridge {
 
     external fun nativeStart(
         surface: Surface,
+        profileId: Int,
         corePath: String,
         romPath: String,
         systemDirectory: String,

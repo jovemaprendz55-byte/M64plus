@@ -1,0 +1,385 @@
+#include "n64_renderer/rdp_command_stream.h"
+#include "n64_renderer/rdp_dma_reader.h"
+#include "n64_renderer/rdp_dma_pipeline.h"
+#include "n64_renderer/rdp_state.h"
+#include "n64_renderer/rdp_triangle.h"
+
+#include <cassert>
+#include <cstdint>
+#include <vector>
+
+using namespace n64vk::rdp;
+
+namespace {
+struct DecodeCapture {
+    size_t calls = 0;
+    size_t last_words = 0;
+    uint8_t last_opcode = 0;
+    bool keep_going = true;
+};
+
+bool capture(const CommandView& command, void* user) {
+    auto& state = *static_cast<DecodeCapture*>(user);
+    ++state.calls;
+    state.last_words = command.word_count;
+    state.last_opcode = command.opcode;
+    return state.keep_going;
+}
+
+
+
+void test_rdp_state_registers() {
+    RdpState state;
+    const uint32_t texture_image[] = {
+        0x3d1000ffu, 0x00200000u
+    };
+    const CommandView texture{0x3d, texture_image, 2};
+    assert(apply_state_command(texture, &state) == StateCommandResult::Applied);
+    assert(state.texture_image.size == 2);
+    assert(state.texture_image.width == 256);
+    assert(state.texture_image.address == 0x00200000u);
+
+    const uint32_t depth_image[] = {0x3e000000u, 0x00300000u};
+    const CommandView depth{0x3e, depth_image, 2};
+    assert(apply_state_command(depth, &state) == StateCommandResult::Applied);
+    assert(state.depth_address == 0x00300000u);
+
+    const uint32_t tile_size[] = {
+        0x32000000u | (2u << 12) | 3u,
+        (5u << 24) | (40u << 12) | 60u
+    };
+    const CommandView size{0x32, tile_size, 2};
+    assert(apply_state_command(size, &state) == StateCommandResult::Applied);
+    assert(state.tile_bounds[5].sl == 2 && state.tile_bounds[5].tl == 3);
+    assert(state.tile_bounds[5].sh == 40 && state.tile_bounds[5].th == 60);
+
+    const uint32_t modes[] = {0x2fabcdefu, 0x12345678u};
+    const CommandView other{0x2f, modes, 2};
+    assert(apply_state_command(other, &state) == StateCommandResult::Applied);
+    assert(state.other_modes_high == 0x00abcdefu);
+    assert(state.other_modes_low == 0x12345678u);
+
+    const uint32_t combine[] = {0x3c654321u, 0x89abcdefu};
+    const CommandView comb{0x3c, combine, 2};
+    assert(apply_state_command(comb, &state) == StateCommandResult::Applied);
+    assert(state.combine_high == 0x00654321u);
+    assert(state.combine_low == 0x89abcdefu);
+
+    const uint32_t rectangle[] = {
+        0x36000000u | (12u << 12) | 16u,
+        (200u << 12) | 220u
+    };
+    const CommandView rect{0x36, rectangle, 2};
+    assert(apply_state_command(rect, &state) == StateCommandResult::Applied);
+    assert(state.last_rectangle.xh == 12 && state.last_rectangle.yh == 16);
+    assert(state.last_rectangle.xl == 200 && state.last_rectangle.yl == 220);
+    assert(state.commands_applied == 6);
+}
+
+void test_rdp_state_decoder() {
+    RdpState state;
+    const uint32_t color_image[] = {
+        0xFF10013Fu, 0x00123456u
+    };
+    const CommandView ci{0x3f, color_image, 2};
+    assert(apply_state_command(ci, &state) == StateCommandResult::Applied);
+    assert(state.color_image.format == 0);
+    assert(state.color_image.size == 2);
+    assert(state.color_image.width == 320);
+    assert(state.color_image.address == 0x00123456u);
+
+    const uint32_t scissor[] = {0x2D000000u | (4u << 12) | 8u,
+                                (320u * 4u << 12) | (240u * 4u)};
+    const CommandView sc{0x2d, scissor, 2};
+    assert(apply_state_command(sc, &state) == StateCommandResult::Applied);
+    assert(state.scissor.xh == 4 && state.scissor.yh == 8);
+    assert(state.scissor.xl == 1280 && state.scissor.yl == 960);
+
+    const uint32_t tile[] = {
+        0x35000000u | (3u << 19) | (8u << 9) | 12u,
+        (2u << 24) | (1u << 20) | (1u << 19) | (1u << 18) | (4u << 14) |
+        (2u << 10) | (1u << 9) | (1u << 8) | (3u << 4) | 1u
+    };
+    const CommandView st{0x35, tile, 2};
+    assert(apply_state_command(st, &state) == StateCommandResult::Applied);
+    assert(state.tiles[2].size == 3 && state.tiles[2].line_words == 8);
+    assert(state.tiles[2].tmem_words == 12 && state.tiles[2].palette == 1);
+    assert(state.tiles[2].clamp_t && state.tiles[2].mirror_t);
+    assert(state.tiles[2].mask_t == 4 && state.tiles[2].shift_t == 2);
+    assert(state.tiles[2].clamp_s && state.tiles[2].mirror_s);
+    assert(state.tiles[2].mask_s == 3 && state.tiles[2].shift_s == 1);
+
+    const uint32_t fill[] = {0x37000000u, 0xF81F07C1u};
+    const CommandView fc{0x37, fill, 2};
+    assert(apply_state_command(fc, &state) == StateCommandResult::Applied);
+    assert(state.fill_color == 0xF81F07C1u);
+    assert(state.commands_applied == 4);
+}
+
+void test_triangle_packet_sections() {
+    for (uint8_t opcode = 0x08; opcode <= 0x0f; ++opcode) {
+        const size_t words = command_word_count(opcode);
+        std::vector<uint32_t> packet(words, 0);
+        packet[0] = static_cast<uint32_t>(opcode) << 24u;
+        const CommandView command{opcode, packet.data(), packet.size()};
+        TriangleCommandView triangle;
+        assert(decode_triangle_command(command, &triangle));
+        assert(triangle.edge_words == packet.data());
+        assert(triangle.edge_word_count == 8);
+        assert(triangle.shade == ((opcode & 0x04u) != 0));
+        assert(triangle.texture == ((opcode & 0x02u) != 0));
+        assert(triangle.depth == ((opcode & 0x01u) != 0));
+        assert(triangle.shade_word_count == (triangle.shade ? 16u : 0u));
+        assert(triangle.texture_word_count == (triangle.texture ? 16u : 0u));
+        assert(triangle.depth_word_count == (triangle.depth ? 4u : 0u));
+        if (triangle.shade) assert(triangle.shade_words != nullptr);
+        if (triangle.texture) assert(triangle.texture_words != nullptr);
+        if (triangle.depth) assert(triangle.depth_words != nullptr);
+    }
+
+    const uint32_t invalid_packet[8] = {};
+    TriangleCommandView invalid;
+    assert(!decode_triangle_command(CommandView{0x08, invalid_packet, 7}, &invalid));
+    assert(!decode_triangle_command(CommandView{0x07, invalid_packet, 8}, &invalid));
+    assert(!decode_triangle_command(CommandView{0x08, nullptr, 8}, &invalid));
+}
+
+void test_command_decoder() {
+    const uint32_t stream[] = {
+        0x00000000u, 0x00000000u,
+        0x24000000u, 0x11111111u,
+        0x22222222u, 0x33333333u
+    };
+    DecodeCapture state;
+    size_t consumed = 0;
+    assert(decode_command_stream(stream, 6, capture, &state, &consumed) ==
+           DecodeStatus::Complete);
+    assert(state.calls == 2 && state.last_opcode == 0x24);
+    assert(state.last_words == 4 && consumed == 6);
+
+    const uint32_t truncated[] = {0x24000000u, 0u, 0u};
+    consumed = 99;
+    assert(decode_command_stream(truncated, 3, capture, &state, &consumed) ==
+           DecodeStatus::IncompleteCommand);
+    assert(consumed == 0);
+    assert(command_word_count(0x08) == 8);
+    assert(command_word_count(0x24) == 4);
+    assert(command_word_count(0x25) == 4);
+    assert(command_word_count(0x28) == 2);
+    assert(command_word_count(0x29) == 2);
+    assert(decode_command_stream(nullptr, 1, capture, &state, nullptr) ==
+           DecodeStatus::InvalidInput);
+}
+
+void test_split_command_accumulation() {
+    uint32_t storage[16] = {};
+    CommandStreamAccumulator accumulator(storage, 16);
+    DecodeCapture state;
+    const uint32_t first[] = {0x08000000u, 1u};
+    const uint32_t second[] = {2u, 3u};
+    const uint32_t third[] = {4u, 5u, 6u, 7u};
+    size_t emitted = 99;
+
+    assert(accumulator.append(first, 2, capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && state.calls == 0 && accumulator.pending_words() == 2);
+
+    assert(accumulator.append(second, 2, capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && state.calls == 0 && accumulator.pending_words() == 4);
+
+    assert(accumulator.append(third, 4, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && state.calls == 1);
+    assert(state.last_opcode == 0x08 && state.last_words == 8);
+    assert(accumulator.pending_words() == 0);
+}
+
+void test_multiple_commands_and_callback_stop() {
+    uint32_t storage[8] = {};
+    CommandStreamAccumulator accumulator(storage, 8);
+    DecodeCapture state;
+    const uint32_t commands[] = {
+        0x00000000u, 0x11111111u,
+        0x00000000u, 0x22222222u
+    };
+    size_t emitted = 0;
+
+    state.keep_going = false;
+    assert(accumulator.append(commands, 4, capture, &state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(emitted == 0 && state.calls == 1);
+    assert(accumulator.pending_words() == 4);
+
+    state.keep_going = true;
+    state.calls = 0;
+    assert(accumulator.append(nullptr, 0, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 2 && state.calls == 2);
+    assert(accumulator.pending_words() == 0);
+
+    // Stop on the second command: the first accepted command must be consumed,
+    // while the refused command and all following words remain pending.
+    uint32_t second_storage[8] = {};
+    CommandStreamAccumulator second_accumulator(second_storage, 8);
+    struct StopOnSecond {
+        size_t calls = 0;
+    } stop_state;
+    const auto stop_on_second = [](const CommandView&, void* opaque) -> bool {
+        auto& state = *static_cast<StopOnSecond*>(opaque);
+        ++state.calls;
+        return state.calls == 1;
+    };
+    assert(second_accumulator.append(commands, 4, stop_on_second,
+                                     &stop_state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(stop_state.calls == 2 && emitted == 1);
+    assert(second_accumulator.pending_words() == 2);
+    assert(second_storage[0] == 0x00000000u);
+    assert(second_storage[1] == 0x22222222u);
+
+    stop_state.calls = 0;
+    assert(second_accumulator.append(nullptr, 0, capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && second_accumulator.pending_words() == 0);
+}
+
+void test_accumulator_capacity() {
+    uint32_t storage[4] = {};
+    CommandStreamAccumulator accumulator(storage, 4);
+    DecodeCapture state;
+    const uint32_t too_many[5] = {};
+    size_t emitted = 77;
+    assert(accumulator.append(too_many, 5, capture, &state, &emitted) ==
+           DecodeStatus::InvalidInput);
+    assert(emitted == 0 && accumulator.pending_words() == 0);
+}
+
+void test_dma_reader() {
+    const uint32_t dram[] = {0, 1, 2, 3, 4, 5, 6, 7};
+    uint32_t output[4] = {};
+    const DmaMemoryView memory{dram, 8, nullptr, 0};
+    const auto result = read_dma_commands(
+        0x00000008u, 0x00000010u, false, memory, output, 2);
+    assert(result.status == DmaReadStatus::Complete);
+    assert(result.words_written == 2 && result.commands_read == 1);
+    assert(output[0] == 2 && output[1] == 3);
+    assert(read_dma_commands(0x20u, 0x28u, false, memory, output, 2).status ==
+           DmaReadStatus::AddressOutOfRange);
+}
+
+void test_xbus_wrap() {
+    std::vector<uint32_t> dmem(1024);
+    for (size_t i = 0; i < dmem.size(); ++i) dmem[i] = static_cast<uint32_t>(i);
+    uint32_t output[4] = {};
+    const DmaMemoryView memory{nullptr, 0, dmem.data(), dmem.size()};
+    const auto result = read_dma_commands(
+        0x00000ff8u, 0x00001008u, true, memory, output, 4);
+    assert(result.status == DmaReadStatus::Complete);
+    assert(result.commands_read == 2);
+    assert(output[0] == 1022 && output[1] == 1023);
+    assert(output[2] == 0 && output[3] == 1);
+}
+
+
+void test_dma_to_accumulator_pipeline() {
+    // The core exposes byte-swapped RDRAM as uint32_t words to graphics
+    // plugins. The DMA reader must preserve that word sequence exactly;
+    // the decoder then joins command fragments across separate DPC ranges.
+    const uint32_t dram[] = {
+        0x08000000u, 0x11111111u,
+        0x22222222u, 0x33333333u,
+        0x44444444u, 0x55555555u,
+        0x66666666u, 0x77777777u
+    };
+    const DmaMemoryView memory{dram, 8, nullptr, 0};
+    uint32_t dma_words[4] = {};
+    uint32_t accumulator_storage[8] = {};
+    CommandStreamAccumulator accumulator(accumulator_storage, 8);
+    DecodeCapture state;
+    size_t emitted = 0;
+
+    const auto first = read_dma_commands(
+        0x00u, 0x10u, false, memory, dma_words, 4);
+    assert(first.status == DmaReadStatus::Complete);
+    assert(first.words_written == 4);
+    assert(dma_words[0] == 0x08000000u);
+    assert(dma_words[1] == 0x11111111u);
+    assert(accumulator.append(dma_words, first.words_written,
+                              capture, &state, &emitted) ==
+           DecodeStatus::IncompleteCommand);
+    assert(emitted == 0 && accumulator.pending_words() == 4);
+
+    const auto second = read_dma_commands(
+        0x10u, 0x20u, false, memory, dma_words, 4);
+    assert(second.status == DmaReadStatus::Complete);
+    assert(second.words_written == 4);
+    assert(accumulator.append(dma_words, second.words_written,
+                              capture, &state, &emitted) ==
+           DecodeStatus::Complete);
+    assert(emitted == 1 && state.calls == 1);
+    assert(state.last_opcode == 0x08 && state.last_words == 8);
+    assert(accumulator.pending_words() == 0);
+}
+
+
+void test_dma_command_pipeline() {
+    const uint32_t dram[] = {
+        0x08000000u, 0x11111111u, 0x22222222u, 0x33333333u,
+        0x44444444u, 0x55555555u, 0x66666666u, 0x77777777u
+    };
+    uint32_t dma_scratch[4] = {};
+    uint32_t pending_storage[8] = {};
+    const DmaMemoryView memory{dram, 8, nullptr, 0};
+    DmaCommandPipeline pipeline(dma_scratch, 4, pending_storage, 8);
+    DecodeCapture state;
+
+    const auto first = pipeline.process(0x00u, 0x10u, false, memory, capture, &state);
+    assert(first.status == DmaPipelineStatus::Processed);
+    assert(first.dma_status == DmaReadStatus::Complete);
+    assert(first.decode_status == DecodeStatus::IncompleteCommand);
+    assert(first.words_read == 4 && first.commands_emitted == 0);
+    assert(pipeline.pending_words() == 4 && state.calls == 0);
+
+    const auto second = pipeline.process(0x10u, 0x20u, false, memory, capture, &state);
+    assert(second.status == DmaPipelineStatus::Processed);
+    assert(second.decode_status == DecodeStatus::Complete);
+    assert(second.words_read == 4 && second.commands_emitted == 1);
+    assert(state.calls == 1 && state.last_opcode == 0x08);
+    assert(state.last_words == 8 && pipeline.pending_words() == 0);
+
+    const auto empty = pipeline.process(0x20u, 0x20u, false, memory, capture, &state);
+    assert(empty.status == DmaPipelineStatus::Empty);
+    assert(empty.dma_status == DmaReadStatus::Empty);
+}
+
+void test_dma_rejections() {
+    const uint32_t dram[2] = {0, 0};
+    uint32_t output[2] = {};
+    const DmaMemoryView memory{dram, 2, nullptr, 0};
+    assert(read_dma_commands(0, 8, false, memory, output, 1).status ==
+           DmaReadStatus::OutputTooSmall);
+    assert(read_dma_commands(0, 7, false, memory, output, 2).status ==
+           DmaReadStatus::Empty);
+    assert(read_dma_commands(0, 8, false, memory, nullptr, 2).status ==
+           DmaReadStatus::InvalidInput);
+    assert(read_dma_commands(0, 8, true, memory, output, 2).status ==
+           DmaReadStatus::InvalidInput);
+}
+} // namespace
+
+int main() {
+    test_rdp_state_decoder();
+    test_rdp_state_registers();
+    test_triangle_packet_sections();
+    test_command_decoder();
+    test_split_command_accumulation();
+    test_multiple_commands_and_callback_stop();
+    test_accumulator_capacity();
+    test_dma_reader();
+    test_xbus_wrap();
+    test_dma_to_accumulator_pipeline();
+    test_dma_command_pipeline();
+    test_dma_rejections();
+    return 0;
+}

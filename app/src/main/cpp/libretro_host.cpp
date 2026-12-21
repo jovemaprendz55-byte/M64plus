@@ -38,6 +38,7 @@ using api_version_t = unsigned (*)(void);
 using serialize_size_t = size_t (*)(void);
 using serialize_t = bool (*)(void*, size_t);
 using unserialize_t = bool (*)(const void*, size_t);
+using set_custom_rdp_enabled_t = void (*)(int);
 
 struct Core {
     void* handle = nullptr;
@@ -57,6 +58,7 @@ struct Core {
     serialize_size_t serialize_size = nullptr;
     serialize_t serialize = nullptr;
     unserialize_t unserialize = nullptr;
+    set_custom_rdp_enabled_t set_custom_rdp_enabled = nullptr;
 };
 Core g_core;
 std::mutex g_mutex;
@@ -364,7 +366,7 @@ bool load_symbol(T& target, const char* name) {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_m64plus_app_LibretroBridge_nativeStart(
-    JNIEnv* env, jobject, jobject surface, jstring corePath, jstring romPath,
+    JNIEnv* env, jobject, jobject surface, jint profileId, jstring corePath, jstring romPath,
     jstring systemDir, jstring saveDir) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_last_error = "Preparando núcleo...";
@@ -456,6 +458,12 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
 #undef LOAD
     // Select RetroPad + analog stick on player 1; digital buttons remain available.
     load_symbol(g_core.set_controller_port_device, "retro_set_controller_port_device");
+    g_core.set_custom_rdp_enabled = reinterpret_cast<set_custom_rdp_enabled_t>(
+        dlsym(g_core.handle, "plugin_set_custom_rdp_enabled"));
+    if (profileId == 2 && !g_core.set_custom_rdp_enabled) {
+        g_last_error = "O núcleo não contém o adaptador RDP original do perfil 2.";
+        void* h = g_core.handle; g_core = Core{}; dlclose(h); return JNI_FALSE;
+    }
 
     g_core.set_environment(environment);
     g_core.set_video_refresh(video_refresh);
@@ -463,17 +471,33 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_audio_sample_batch(audio_sample_batch);
     g_core.set_input_poll(input_poll);
     g_core.set_input_state(input_state);
+    vkfe::set_profile(profileId);
     vkfe::set_backend(2);
+    // The new renderer validates its Android VkSurface and graphics/present
+    // queue before the core is allowed to negotiate a hardware context.
+    // This is bootstrap validation only: it does not expose a render interface.
+    bool new_surface_bootstrap_ok = true;
+    if (profileId == 2) {
+        new_surface_bootstrap_ok = vkfe::initialize_surface(g_window);
+        LOGI("Novo Vulkan: validacao de superficie Android e fila de apresentacao=%s",
+             new_surface_bootstrap_ok ? "OK" : "FALHOU");
+    }
     g_vulkan_ready = vkfe::vulkan_requested();
     if (!g_vulkan_ready) {
-        g_last_error = "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
-        LOGE("Vulkan/ParaLLEl-RDP não está disponível");
+        g_last_error = profileId == 2
+            ? (new_surface_bootstrap_ok
+                ? "Novo Vulkan: superficie Android e device validados; renderer ainda em desenvolvimento."
+                : "Novo Vulkan: falha ao criar superficie Android ou fila de apresentacao.")
+            : "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
+        LOGE("Vulkan ainda nao esta pronto para iniciar o jogo");
         void* h = g_core.handle;
         g_core = Core{};
         dlclose(h);
         vkfe::shutdown_public();
         return JNI_FALSE;
     }
+    if (g_core.set_custom_rdp_enabled)
+        g_core.set_custom_rdp_enabled(profileId == 2 ? 1 : 0);
     g_core.init();
     if (g_core.set_controller_port_device) {
         g_core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
