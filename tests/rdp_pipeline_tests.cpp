@@ -357,6 +357,49 @@ void test_triangle_pixel_span_preparation() {
 
 
 
+void test_triangle_subpixel_mask_for_pixel() {
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+
+    // A full pixel covers the eight checkerboard samples selected by 0xa5a5.
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0xa5a5u);
+    assert(triangle_subpixel_coverage_value(
+        triangle_subpixel_mask_for_pixel(spans, 0)) == 8);
+
+    // Left half: one sample per row (columns 0,1,0,1).
+    for (int row = 0; row < 4; ++row)
+        spans[row].right_subpixel = 4;
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x2121u);
+
+    // Right half: the complementary sample in each row (columns 2,3,2,3).
+    for (int row = 0; row < 4; ++row) {
+        spans[row].left_subpixel = 4;
+        spans[row].right_subpixel = 8;
+    }
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x8484u);
+
+    // A span touching a sample at its right edge excludes that sample.
+    spans[0].left_subpixel = 0;
+    spans[0].right_subpixel = 1;
+    spans[1].valid = false;
+    spans[2].valid = false;
+    spans[3].valid = false;
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x0001u);
+
+    // Pixel coordinates are absolute, so a span for pixel 1 is not counted in pixel 0.
+    spans[0].left_subpixel = 8;
+    spans[0].right_subpixel = 16;
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0);
+    assert(triangle_subpixel_mask_for_pixel(spans, 1) == 1);
+
+    assert(triangle_subpixel_mask_for_pixel(nullptr, 0) == 0);
+}
+
+
 void test_triangle_subpixel_coverage_value() {
     assert(triangle_subpixel_coverage_value(0x0000u) == 0);
     assert(triangle_subpixel_coverage_value(0xffffu) == 8);
