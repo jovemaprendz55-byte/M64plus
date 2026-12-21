@@ -108,6 +108,32 @@ bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
     return true;
 }
 
+
+bool quantize_triangle_span_to_pixels(const TriangleSpan& input,
+                                      TrianglePixelSpan* output) {
+    if (!output || input.left_x >= input.right_x)
+        return false;
+
+    // Mathematical floor/ceil for signed 16.16 coordinates. This is a
+    // conservative interval conversion, not an RDP coverage decision.
+    const int64_t left = input.left_x;
+    const int64_t right = input.right_x;
+    const int64_t first = left >= 0 ? left / 65536
+                                    : -((-left + 65535) / 65536);
+    const int64_t end = right >= 0 ? (right + 65535) / 65536
+                                  : -((-right) / 65536);
+    if (first < INT32_MIN || first > INT32_MAX ||
+        end < INT32_MIN || end > INT32_MAX || first >= end)
+        return false;
+
+    TrianglePixelSpan decoded{};
+    decoded.first_pixel = static_cast<int32_t>(first);
+    decoded.end_pixel = static_cast<int32_t>(end);
+    decoded.lower_half = input.lower_half;
+    *output = decoded;
+    return true;
+}
+
 bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
                                   TriangleSpan* span) {
     if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
