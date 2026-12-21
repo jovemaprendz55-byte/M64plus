@@ -354,6 +354,35 @@ void test_triangle_pixel_span_preparation() {
     assert(!prepare_triangle_pixel_span(input, 6, scissor, 320, nullptr));
 }
 
+
+void test_triangle_scanline_span_preparation() {
+    TriangleEdgeSetup edges{};
+    edges.left_major = true;
+    edges.yh = 0;
+    edges.ym = 8;
+    edges.yl = 16;
+    edges.xh = 0x00010000; // 1 pixel
+    edges.xm = 0x00060000; // 6 pixels
+    edges.xl = 0x00060000;
+
+    ScissorState scissor{};
+    scissor.xh = 2 * 4;
+    scissor.xl = 5 * 4;
+    scissor.yh = 0;
+    scissor.yl = 4 * 4;
+
+    TrianglePixelSpan output{};
+    assert(prepare_triangle_scanline_span(edges, 4, scissor, 4, &output));
+    assert(output.first_pixel == 2 && output.end_pixel == 4);
+    assert(!output.lower_half);
+
+    // The selected sample must be inside the triangle's vertical extent.
+    assert(!prepare_triangle_scanline_span(edges, 16, scissor, 320, &output));
+    // The selected sample must also pass the scissor's vertical interval.
+    assert(!prepare_triangle_scanline_span(edges, 20, scissor, 320, &output));
+    assert(!prepare_triangle_scanline_span(edges, 4, scissor, 4, nullptr));
+}
+
 void test_command_decoder() {
     const uint32_t stream[] = {
         0x00000000u, 0x00000000u,
@@ -588,6 +617,7 @@ int main() {
     test_triangle_pixel_span_quantization();
     test_triangle_pixel_span_framebuffer_width();
     test_triangle_pixel_span_preparation();
+    test_triangle_scanline_span_preparation();
     test_command_decoder();
     test_split_command_accumulation();
     test_multiple_commands_and_callback_stop();
