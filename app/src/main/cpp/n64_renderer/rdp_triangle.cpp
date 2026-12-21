@@ -10,6 +10,21 @@ inline int32_t sign_extend_14(uint32_t value) {
 inline int32_t signed_word(uint32_t value) {
     return static_cast<int32_t>(value);
 }
+
+inline int64_t divide_by_four_floor(int64_t value) {
+    return value >= 0 ? value / 4 : -((-value + 3) / 4);
+}
+
+inline bool evaluate_edge(int32_t x, int32_t slope, int16_t y,
+                          int16_t origin_y, int32_t* result) {
+    const int64_t delta_y = static_cast<int64_t>(y) - origin_y;
+    const int64_t offset = divide_by_four_floor(
+        static_cast<int64_t>(slope) * delta_y);
+    const int64_t value = static_cast<int64_t>(x) + offset;
+    if (value < INT32_MIN || value > INT32_MAX) return false;
+    *result = static_cast<int32_t>(value);
+    return true;
+}
 }
 
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle) {
@@ -66,6 +81,34 @@ bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdg
     decoded.xm = signed_word(w[6]);
     decoded.dxmdy = signed_word(w[7]);
     *setup = decoded;
+    return true;
+}
+
+bool evaluate_triangle_edges_at_y(const TriangleEdgeSetup& edges, int16_t sample_y,
+                                  TriangleSpan* span) {
+    if (!span || edges.yh > edges.ym || edges.ym > edges.yl ||
+        sample_y < edges.yh || sample_y >= edges.yl)
+        return false;
+
+    const bool lower_half = sample_y >= edges.ym;
+    int32_t major_x = 0;
+    int32_t minor_x = 0;
+    if (!evaluate_edge(edges.xh, edges.dxhdy, sample_y, edges.yh, &major_x))
+        return false;
+
+    if (lower_half) {
+        if (!evaluate_edge(edges.xl, edges.dxldy, sample_y, edges.ym, &minor_x))
+            return false;
+    } else {
+        if (!evaluate_edge(edges.xm, edges.dxmdy, sample_y, edges.yh, &minor_x))
+            return false;
+    }
+
+    TriangleSpan decoded{};
+    decoded.lower_half = lower_half;
+    decoded.left_x = edges.left_major ? major_x : minor_x;
+    decoded.right_x = edges.left_major ? minor_x : major_x;
+    *span = decoded;
     return true;
 }
 
