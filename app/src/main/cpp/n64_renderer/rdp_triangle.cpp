@@ -253,6 +253,50 @@ bool evaluate_triangle_subscanlines(const TriangleEdgeSetup& edges, int16_t pixe
 }
 
 
+
+bool prepare_triangle_coverage_row(const TriangleEdgeSetup& edges, int16_t pixel_y,
+                                   const ScissorState& scissor, uint16_t framebuffer_width,
+                                   TriangleSubscanlineSpan output[4]) {
+    if (!output || framebuffer_width == 0 ||
+        scissor.xh >= scissor.xl || scissor.yh >= scissor.yl)
+        return false;
+
+    TriangleSubscanlineSpan evaluated[4]{};
+    if (!evaluate_triangle_subscanlines(edges, pixel_y, evaluated))
+        return false;
+
+    // Scissor coordinates are 10.2; multiply by two to express them in
+    // the 1/8-pixel coordinate system used by the coverage spans.
+    const int64_t clip_left = static_cast<int64_t>(scissor.xh) * 2;
+    const int64_t clip_right = static_cast<int64_t>(scissor.xl) * 2;
+    const int64_t framebuffer_right = static_cast<int64_t>(framebuffer_width) * 8;
+    const int64_t left_limit = clip_left > 0 ? clip_left : 0;
+    const int64_t right_limit = clip_right < framebuffer_right
+                                    ? clip_right : framebuffer_right;
+
+    for (int i = 0; i < 4; ++i) {
+        if (!evaluated[i].valid)
+            continue;
+        if (evaluated[i].y_subscanline < scissor.yh ||
+            evaluated[i].y_subscanline >= scissor.yl)
+            continue;
+
+        const int64_t left = evaluated[i].left_subpixel > left_limit
+                                 ? evaluated[i].left_subpixel : left_limit;
+        const int64_t right = evaluated[i].right_subpixel < right_limit
+                                  ? evaluated[i].right_subpixel : right_limit;
+        if (left >= right)
+            continue;
+        evaluated[i].left_subpixel = static_cast<int32_t>(left);
+        evaluated[i].right_subpixel = static_cast<int32_t>(right);
+    }
+
+    for (int i = 0; i < 4; ++i)
+        output[i] = evaluated[i];
+    return true;
+}
+
+
 uint16_t triangle_subpixel_mask_for_pixel(const TriangleSubscanlineSpan spans[4],
                                           int32_t pixel_x) {
     if (!spans) return 0;
