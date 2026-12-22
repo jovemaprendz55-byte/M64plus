@@ -320,7 +320,18 @@ void test_triangle_packet_sections() {
         assert(triangle.shade_word_count == (triangle.shade ? 16u : 0u));
         assert(triangle.texture_word_count == (triangle.texture ? 16u : 0u));
         assert(triangle.depth_word_count == (triangle.depth ? 4u : 0u));
-        if (triangle.shade) assert(triangle.shade_words != nullptr);
+        if (triangle.shade) {
+            assert(triangle.shade_words != nullptr);
+            for (size_t i = 0; i < 16; ++i)
+                packet[8 + i] = static_cast<uint32_t>(0x10000u + i);
+            TriangleShadeCoefficients shade{};
+            assert(decode_triangle_shade_coefficients(triangle, &shade));
+            assert(shade.rgba[0] == 0x10000);
+            assert(shade.rgba[3] == 0x10003);
+            assert(shade.drdx[0] == 0x10004);
+            assert(shade.drde[2] == 0x1000a);
+            assert(shade.drdy[3] == 0x1000f);
+        }
         if (triangle.texture) assert(triangle.texture_words != nullptr);
         if (triangle.depth) assert(triangle.depth_words != nullptr);
     }
