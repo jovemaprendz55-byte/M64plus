@@ -87,6 +87,10 @@ bool evaluate_triangle_pixel_row(const TriangleSubscanlineSpan spans[4],
                                  uint16_t framebuffer_width, const RdpState& state,
                                  bool two_cycle, const CombineInputs& dynamic_inputs,
                                  RdpPixelResult* pixels);
+bool evaluate_triangle_pixel_row_with_inputs(const TriangleSubscanlineSpan spans[4],
+                                             uint16_t framebuffer_width, const RdpState& state,
+                                             bool two_cycle, const CombineInputs* pixel_inputs,
+                                             RdpPixelResult* pixels);
 
 // Writes one row of 0..8 coverage values, one byte per framebuffer pixel.
 // Pixels outside the supplied spans are explicitly cleared to zero.
