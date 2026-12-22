@@ -415,6 +415,35 @@ void test_triangle_subpixel_mask_for_pixel() {
 
 
 
+void test_triangle_coverage_row_rasterization() {
+    TriangleSubscanlineSpan spans[4]{};
+    uint8_t coverage[3] = {99, 99, 99};
+
+    // A complete first pixel and a half-covered second pixel.
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+    assert(rasterize_triangle_coverage_row(spans, 3, coverage));
+    assert(coverage[0] == 8 && coverage[1] == 8 && coverage[2] == 8);
+
+    for (int row = 0; row < 4; ++row)
+        spans[row].right_subpixel = 4;
+    assert(rasterize_triangle_coverage_row(spans, 3, coverage));
+    assert(coverage[0] == 4 && coverage[1] == 0 && coverage[2] == 0);
+
+    for (int row = 0; row < 4; ++row)
+        spans[row].valid = false;
+    assert(rasterize_triangle_coverage_row(spans, 3, coverage));
+    assert(coverage[0] == 0 && coverage[1] == 0 && coverage[2] == 0);
+
+    assert(!rasterize_triangle_coverage_row(nullptr, 3, coverage));
+    assert(!rasterize_triangle_coverage_row(spans, 3, nullptr));
+    assert(!rasterize_triangle_coverage_row(spans, 0, coverage));
+}
+
+
 void test_triangle_coverage_row_scissor_and_framebuffer() {
     TriangleEdgeSetup edges{};
     edges.left_major = true;
@@ -763,6 +792,7 @@ int main() {
     test_triangle_pixel_span_preparation();
     test_triangle_scanline_span_preparation();
     test_triangle_subpixel_mask_for_pixel();
+    test_triangle_coverage_row_rasterization();
     test_triangle_coverage_row_scissor_and_framebuffer();
     test_triangle_subpixel_coverage_value();
     test_triangle_four_subscanline_setup();
