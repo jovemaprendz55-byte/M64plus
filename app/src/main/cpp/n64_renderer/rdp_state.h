@@ -75,8 +75,8 @@ bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
 // Evaluates one RDP combiner channel using the asymmetric 9-bit A/B/D
 // expansion, 9-bit C multiplier, rounding, and unscaled D add. The result
 // remains unclamped so cycle 0 can feed cycle 1.
-bool evaluate_combine_equation(int16_t a, int16_t b, int16_t c,
-                                     int16_t d, int32_t* output);
+bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
+                               int32_t d, int32_t* output);
 
 struct CombineRgba {
     int32_t r, g, b, a;
