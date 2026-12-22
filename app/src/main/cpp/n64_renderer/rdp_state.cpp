@@ -230,6 +230,15 @@ bool evaluate_combine_pipeline(const CombineModeState& mode, bool two_cycle,
     return evaluate_combine_cycle(mode.cycle[1], second_inputs, output);
 }
 
+bool evaluate_combine_state(const RdpState& state, bool two_cycle,
+                            const CombineInputs& dynamic_inputs,
+                            CombineCycleResult* output) {
+    if (!output) return false;
+    CombineInputs inputs = dynamic_inputs;
+    if (!load_combine_state_colors(state, &inputs)) return false;
+    return evaluate_combine_pipeline(state.combine_mode, two_cycle, inputs, output);
+}
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
     if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
         return StateCommandResult::InvalidCommand;
