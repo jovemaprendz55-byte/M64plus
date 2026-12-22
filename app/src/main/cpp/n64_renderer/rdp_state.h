@@ -45,6 +45,7 @@ struct RectangleState {
 };
 
 struct RdpState {
+    CombineModeState combine_mode;
     ImageState color_image;
     ImageState texture_image;
     uint32_t depth_address = 0;
