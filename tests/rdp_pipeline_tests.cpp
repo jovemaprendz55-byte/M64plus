@@ -419,11 +419,11 @@ void test_triangle_coverage_row_rasterization() {
     TriangleSubscanlineSpan spans[4]{};
     uint8_t coverage[3] = {99, 99, 99};
 
-    // A complete row is followed by a left-half span in pixel zero.
+    // The first span covers all three pixels; the next case narrows to pixel zero.
     for (int row = 0; row < 4; ++row) {
         spans[row].valid = true;
         spans[row].left_subpixel = 0;
-        spans[row].right_subpixel = 8;
+        spans[row].right_subpixel = 24;
     }
     assert(rasterize_triangle_coverage_row(spans, 3, coverage));
     assert(coverage[0] == 8 && coverage[1] == 8 && coverage[2] == 8);
