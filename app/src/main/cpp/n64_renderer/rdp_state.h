@@ -78,6 +78,31 @@ bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
 bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
                                      int16_t d, int32_t* output);
 
+struct CombineRgba {
+    uint16_t r = 0, g = 0, b = 0, a = 0;
+};
+
+struct CombineInputs {
+    CombineRgba combined;
+    CombineRgba texel0;
+    CombineRgba texel1;
+    CombineRgba primitive;
+    CombineRgba shade;
+    CombineRgba environment;
+    CombineRgba center;
+    CombineRgba scale;
+    uint16_t k4 = 0, k5 = 0;
+    uint16_t noise = 0, lod_fraction = 0, primitive_lod_fraction = 0;
+};
+
+// Resolves one selector into a channel value. RGB channels are 0=R, 1=G,
+// 2=B; alpha is selected independently. Values use the RDP 9-bit domain.
+bool resolve_combine_rgb_input(uint8_t mux, uint8_t channel, uint16_t* output,
+                               const CombineInputs& inputs);
+bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
+                                 uint16_t* output, const CombineInputs& inputs);
+
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
 
 } } // namespace n64vk::rdp
