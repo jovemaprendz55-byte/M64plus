@@ -397,6 +397,20 @@ void test_triangle_subpixel_mask_for_pixel() {
     assert(triangle_subpixel_mask_for_pixel(spans, 1) == 0x0005u);
 
     assert(triangle_subpixel_mask_for_pixel(nullptr, 0) == 0);
+
+    // The convenience path must return the same selected-sample count.
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+    assert(triangle_pixel_coverage_value(spans, 0) == 8);
+    spans[0].valid = false;
+    spans[1].valid = false;
+    spans[2].valid = false;
+    spans[3].valid = false;
+    assert(triangle_pixel_coverage_value(spans, 0) == 0);
+    assert(triangle_pixel_coverage_value(nullptr, 0) == 0);
 }
 
 
