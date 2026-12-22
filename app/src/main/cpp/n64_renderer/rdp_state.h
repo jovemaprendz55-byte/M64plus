@@ -79,9 +79,9 @@ bool evaluate_combine_equation(int16_t a, int16_t b, int16_t c,
                                      int16_t d, int32_t* output);
 
 struct CombineRgba {
-    uint16_t r, g, b, a;
+    int32_t r, g, b, a;
     CombineRgba() : r(0), g(0), b(0), a(0) {}
-    CombineRgba(uint16_t red, uint16_t green, uint16_t blue, uint16_t alpha)
+    CombineRgba(int32_t red, int32_t green, int32_t blue, int32_t alpha)
         : r(red), g(green), b(blue), a(alpha) {}
 };
 
@@ -94,18 +94,28 @@ struct CombineInputs {
     CombineRgba environment;
     CombineRgba center;
     CombineRgba scale;
-    uint16_t k4 = 0, k5 = 0;
-    uint16_t noise = 0, lod_fraction = 0, primitive_lod_fraction = 0;
+    int32_t k4 = 0, k5 = 0;
+    int32_t noise = 0, lod_fraction = 0, primitive_lod_fraction = 0;
 };
 
 // Resolves one selector into a channel value. RGB channels are 0=R, 1=G,
 // 2=B; alpha is selected independently. Values use the RDP 9-bit domain.
 enum class CombineRgbCoefficient : uint8_t { A, B, C, D };
 bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
-                               uint8_t channel, uint16_t* output,
+                               uint8_t channel, int32_t* output,
                                const CombineInputs& inputs);
 bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
-                                 uint16_t* output, const CombineInputs& inputs);
+                                 int32_t* output, const CombineInputs& inputs);
+
+struct CombineCycleResult {
+    int32_t r, g, b, a;
+};
+bool evaluate_combine_cycle(const CombineCycleSelectors& selectors,
+                            const CombineInputs& inputs,
+                            CombineCycleResult* output);
+bool evaluate_combine_pipeline(const CombineModeState& mode, bool two_cycle,
+                               const CombineInputs& inputs,
+                               CombineCycleResult* output);
 
 
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
