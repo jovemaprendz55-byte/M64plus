@@ -239,6 +239,20 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
     return evaluate_combine_pipeline(state.combine_mode, two_cycle, inputs, output);
 }
 
+bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
+                        uint8_t coverage, const CombineInputs& dynamic_inputs,
+                        RdpPixelResult* output) {
+    if (!output || coverage > 8) return false;
+    RdpPixelResult result{};
+    result.coverage = coverage;
+    result.covered = coverage != 0;
+    if (result.covered &&
+        !evaluate_combine_state(state, two_cycle, dynamic_inputs, &result.color))
+        return false;
+    *output = result;
+    return true;
+}
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
     if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
         return StateCommandResult::InvalidCommand;
