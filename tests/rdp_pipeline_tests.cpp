@@ -177,6 +177,29 @@ void test_combine_state_color_inputs() {
     assert(!load_combine_state_colors(state, nullptr));
 }
 
+void test_rdp_pixel_evaluation() {
+    RdpState state{};
+    const uint32_t primitive[] = {0x3a000000u, 0x20406080u};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) == StateCommandResult::Applied);
+    CombineCycleSelectors& cycle = state.combine_mode.cycle[1];
+    cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
+    cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
+    CombineInputs inputs{};
+    inputs.scale = CombineRgba(256, 256, 256, 0);
+    inputs.lod_fraction = 256;
+
+    RdpPixelResult pixel{};
+    assert(evaluate_rdp_pixel(state, false, 5, inputs, &pixel));
+    assert(pixel.covered && pixel.coverage == 5);
+    assert(pixel.color.r == 0x20 && pixel.color.g == 0x40);
+    assert(pixel.color.b == 0x60 && pixel.color.a == 0x80);
+
+    assert(evaluate_rdp_pixel(state, false, 0, inputs, &pixel));
+    assert(!pixel.covered && pixel.coverage == 0);
+    assert(!evaluate_rdp_pixel(state, false, 9, inputs, &pixel));
+    assert(!evaluate_rdp_pixel(state, false, 1, inputs, nullptr));
+}
+
 void test_combine_state_evaluation() {
     RdpState state{};
     const uint32_t primitive[] = {0x3a000000u, 0x12345678u};
@@ -976,6 +999,7 @@ int main() {
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
+    test_rdp_pixel_evaluation();
     test_combine_state_evaluation();
     test_combine_cycle_pipeline();
     test_combine_state_color_inputs();
