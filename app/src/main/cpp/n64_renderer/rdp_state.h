@@ -127,6 +127,17 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
                             const CombineInputs& dynamic_inputs,
                             CombineCycleResult* output);
 
+// Result of evaluating one covered RDP pixel. Color remains in the combiner's
+// signed intermediate domain; final blender/framebuffer conversion is separate.
+struct RdpPixelResult {
+    CombineCycleResult color;
+    uint8_t coverage;
+    bool covered;
+};
+bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
+                        uint8_t coverage, const CombineInputs& dynamic_inputs,
+                        RdpPixelResult* output);
+
 
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
 
