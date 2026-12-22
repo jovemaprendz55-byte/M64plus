@@ -20,6 +20,15 @@ struct TriangleCommandView {
     size_t depth_word_count = 0;
 };
 
+// Raw signed shade coefficient words in packet order. Values remain unscaled;
+// fixed-point interpretation and interpolation are separate stages.
+struct TriangleShadeCoefficients {
+    int32_t rgba[4]{};
+    int32_t drdx[4]{};
+    int32_t drde[4]{};
+    int32_t drdy[4]{};
+};
+
 struct TriangleEdgeSetup {
     bool left_major = false;
     uint8_t tile = 0;
@@ -138,5 +147,7 @@ bool prepare_triangle_scanline_span(const TriangleEdgeSetup& edges, int16_t samp
 
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
+bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
+                                       TriangleShadeCoefficients* coefficients);
 
 } } // namespace n64vk::rdp
