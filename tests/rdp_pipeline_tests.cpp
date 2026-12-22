@@ -669,7 +669,7 @@ void test_triangle_pixel_row_per_pixel_inputs() {
     for (int row = 0; row < 4; ++row) {
         spans[row].valid = true;
         spans[row].left_subpixel = 0;
-        spans[row].right_subpixel = 8;
+        spans[row].right_subpixel = 16;
     }
 
     RdpState state{};
