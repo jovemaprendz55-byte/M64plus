@@ -35,6 +35,75 @@ bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) 
     return true;
 }
 
+
+namespace {
+uint16_t combine_rgb_component(const CombineRgba& color, uint8_t channel) {
+    return channel == 0 ? color.r : (channel == 1 ? color.g : color.b);
+}
+}
+
+bool resolve_combine_rgb_input(uint8_t mux, uint8_t channel, uint16_t* output,
+                               const CombineInputs& inputs) {
+    if (!output || channel > 2) return false;
+    uint16_t value = 0;
+    switch (mux) {
+    case 0: value = combine_rgb_component(inputs.combined, channel); break;
+    case 1: value = combine_rgb_component(inputs.texel0, channel); break;
+    case 2: value = combine_rgb_component(inputs.texel1, channel); break;
+    case 3: value = combine_rgb_component(inputs.primitive, channel); break;
+    case 4: value = combine_rgb_component(inputs.shade, channel); break;
+    case 5: value = combine_rgb_component(inputs.environment, channel); break;
+    case 6: value = 256; break;
+    case 7: value = inputs.noise; break;
+    case 8: value = inputs.center; break;
+    case 9: value = inputs.k4; break;
+    case 10: value = inputs.scale; break;
+    case 11: value = inputs.combined.a; break;
+    case 12: value = inputs.texel0.a; break;
+    case 13: value = inputs.texel1.a; break;
+    case 14: value = inputs.primitive.a; break;
+    case 15: value = inputs.shade.a; break;
+    case 16: value = inputs.environment.a; break;
+    case 17: value = inputs.lod_fraction; break;
+    case 18: value = inputs.primitive_lod_fraction; break;
+    case 19: value = inputs.k5; break;
+    default: value = 0; break;
+    }
+    *output = value;
+    return true;
+}
+
+bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
+                                 uint16_t* output, const CombineInputs& inputs) {
+    if (!output) return false;
+    uint16_t value = 0;
+    if (!coefficient_c) {
+        switch (mux) {
+        case 0: value = inputs.combined.a; break;
+        case 1: value = inputs.texel0.a; break;
+        case 2: value = inputs.texel1.a; break;
+        case 3: value = inputs.primitive.a; break;
+        case 4: value = inputs.shade.a; break;
+        case 5: value = inputs.environment.a; break;
+        case 6: value = 256; break;
+        default: value = 0; break;
+        }
+    } else {
+        switch (mux) {
+        case 0: value = inputs.lod_fraction; break;
+        case 1: value = inputs.combined.a; break;
+        case 2: value = inputs.texel0.a; break;
+        case 3: value = inputs.texel1.a; break;
+        case 4: value = inputs.primitive.a; break;
+        case 5: value = inputs.shade.a; break;
+        case 6: value = inputs.environment.a; break;
+        case 7: value = inputs.primitive_lod_fraction; break;
+        }
+    }
+    *output = value;
+    return true;
+}
+
 bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
                                      int16_t d, int32_t* output) {
     if (!output) return false;
