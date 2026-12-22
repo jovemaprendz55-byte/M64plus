@@ -400,6 +400,40 @@ void test_triangle_subpixel_mask_for_pixel() {
 }
 
 
+
+void test_triangle_coverage_row_scissor_and_framebuffer() {
+    TriangleEdgeSetup edges{};
+    edges.left_major = true;
+    edges.yh = 0;
+    edges.ym = 4;
+    edges.yl = 4;
+    edges.xh = 0;
+    edges.xm = 0x00080000; // 8 pixels
+    edges.xl = 0x00080000;
+
+    ScissorState scissor{};
+    scissor.xh = 1;  // 1/4 pixel = 2 eighth-pixels
+    scissor.xl = 7;  // 7/4 pixels
+    scissor.yh = 1;
+    scissor.yl = 3;
+
+    TriangleSubscanlineSpan spans[4]{};
+    assert(prepare_triangle_coverage_row(edges, 0, scissor, 1, spans));
+    assert(!spans[0].valid);
+    assert(spans[1].valid && spans[1].left_subpixel == 2 &&
+           spans[1].right_subpixel == 8);
+    assert(spans[2].valid && spans[2].left_subpixel == 2 &&
+           spans[2].right_subpixel == 8);
+    assert(!spans[3].valid);
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x0480u);
+
+    assert(!prepare_triangle_coverage_row(edges, 0, scissor, 0, spans));
+    assert(!prepare_triangle_coverage_row(edges, 0, scissor, 1, nullptr));
+    scissor.xl = scissor.xh;
+    assert(!prepare_triangle_coverage_row(edges, 0, scissor, 1, spans));
+}
+
+
 void test_triangle_subpixel_coverage_value() {
     assert(triangle_subpixel_coverage_value(0x0000u) == 0);
     assert(triangle_subpixel_coverage_value(0xffffu) == 8);
@@ -715,6 +749,7 @@ int main() {
     test_triangle_pixel_span_preparation();
     test_triangle_scanline_span_preparation();
     test_triangle_subpixel_mask_for_pixel();
+    test_triangle_coverage_row_scissor_and_framebuffer();
     test_triangle_subpixel_coverage_value();
     test_triangle_four_subscanline_setup();
     test_command_decoder();
