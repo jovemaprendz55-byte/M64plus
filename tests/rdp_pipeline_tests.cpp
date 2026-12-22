@@ -160,6 +160,23 @@ void test_combine_input_resolution() {
 }
 
 
+void test_combine_state_color_inputs() {
+    RdpState state{};
+    CombineInputs inputs{};
+    inputs.texel0 = CombineRgba(1, 2, 3, 4);
+    const uint32_t primitive[] = {0x3a000000u, 0x12345678u};
+    const uint32_t environment[] = {0x3b000000u, 0x90abcdefu};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) == StateCommandResult::Applied);
+    assert(apply_state_command(CommandView{0x3b, environment, 2}, &state) == StateCommandResult::Applied);
+    assert(load_combine_state_colors(state, &inputs));
+    assert(inputs.primitive.r == 0x12 && inputs.primitive.g == 0x34);
+    assert(inputs.primitive.b == 0x56 && inputs.primitive.a == 0x78);
+    assert(inputs.environment.r == 0x90 && inputs.environment.g == 0xab);
+    assert(inputs.environment.b == 0xcd && inputs.environment.a == 0xef);
+    assert(inputs.texel0.r == 1 && inputs.texel0.a == 4);
+    assert(!load_combine_state_colors(state, nullptr));
+}
+
 void test_combine_cycle_pipeline() {
     CombineModeState mode{};
     CombineInputs inputs{};
@@ -938,6 +955,7 @@ int main() {
     test_combine_equation();
     test_combine_input_resolution();
     test_combine_cycle_pipeline();
+    test_combine_state_color_inputs();
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
