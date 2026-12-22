@@ -72,10 +72,10 @@ enum class StateCommandResult : uint8_t {
 // Decodes the two-cycle SetCombine mux fields without evaluating colors.
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
 
-// Evaluates one RDP combiner channel after its mux inputs have been resolved
-// into signed 9-bit-domain values. Returns the rounded 8-fraction-bit
-// accumulator before the RDP's final clamp/fold stage.
-bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
+// Evaluates one RDP combiner channel using the asymmetric 9-bit A/B/D
+// expansion, 9-bit C multiplier, rounding, and unscaled D add. The result
+// remains unclamped so cycle 0 can feed cycle 1.
+bool evaluate_combine_equation(int16_t a, int16_t b, int16_t c,
                                      int16_t d, int32_t* output);
 
 struct CombineRgba {
