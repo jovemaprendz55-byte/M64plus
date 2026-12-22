@@ -171,6 +171,23 @@ bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
     return true;
 }
 
+bool load_combine_state_colors(const RdpState& state, CombineInputs* inputs) {
+    if (!inputs) return false;
+    const uint32_t primitive = state.primitive_color;
+    const uint32_t environment = state.environment_color;
+    inputs->primitive = CombineRgba(
+        static_cast<int32_t>((primitive >> 24) & 0xffu),
+        static_cast<int32_t>((primitive >> 16) & 0xffu),
+        static_cast<int32_t>((primitive >> 8) & 0xffu),
+        static_cast<int32_t>(primitive & 0xffu));
+    inputs->environment = CombineRgba(
+        static_cast<int32_t>((environment >> 24) & 0xffu),
+        static_cast<int32_t>((environment >> 16) & 0xffu),
+        static_cast<int32_t>((environment >> 8) & 0xffu),
+        static_cast<int32_t>(environment & 0xffu));
+    return true;
+}
+
 bool evaluate_combine_cycle(const CombineCycleSelectors& selectors,
                             const CombineInputs& inputs,
                             CombineCycleResult* output) {
