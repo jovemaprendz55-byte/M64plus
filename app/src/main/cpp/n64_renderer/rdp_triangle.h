@@ -85,6 +85,13 @@ uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
 bool rasterize_triangle_coverage_row(const TriangleSubscanlineSpan spans[4],
                                      uint16_t framebuffer_width, uint8_t* coverage);
 
+// Prepares one triangle row against scissor/framebuffer bounds and writes its
+// per-pixel 0..8 coverage values. A false return means invalid input/setup;
+// a valid row with no covered samples succeeds and writes zeros.
+bool rasterize_triangle_coverage_scanline(const TriangleEdgeSetup& edges, int16_t pixel_y,
+                                          const ScissorState& scissor,
+                                          uint16_t framebuffer_width, uint8_t* coverage);
+
 // Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
 // This does not quantize to pixels or implement sample coverage.
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
