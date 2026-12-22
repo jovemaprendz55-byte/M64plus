@@ -7,6 +7,34 @@ inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
 }
 }
 
+bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
+    if (!output) return false;
+
+    CombineModeState decoded{};
+    CombineCycleSelectors& first = decoded.cycle[0];
+    first.rgb_a = static_cast<uint8_t>((high >> 20) & 0x0fu);
+    first.rgb_b = static_cast<uint8_t>((low >> 28) & 0x0fu);
+    first.rgb_c = static_cast<uint8_t>((high >> 15) & 0x1fu);
+    first.rgb_d = static_cast<uint8_t>((low >> 15) & 0x07u);
+    first.alpha_a = static_cast<uint8_t>((high >> 12) & 0x07u);
+    first.alpha_b = static_cast<uint8_t>((low >> 12) & 0x07u);
+    first.alpha_c = static_cast<uint8_t>((high >> 9) & 0x07u);
+    first.alpha_d = static_cast<uint8_t>((low >> 9) & 0x07u);
+
+    CombineCycleSelectors& second = decoded.cycle[1];
+    second.rgb_a = static_cast<uint8_t>((high >> 5) & 0x0fu);
+    second.rgb_b = static_cast<uint8_t>((low >> 24) & 0x0fu);
+    second.rgb_c = static_cast<uint8_t>(high & 0x1fu);
+    second.rgb_d = static_cast<uint8_t>((low >> 6) & 0x07u);
+    second.alpha_a = static_cast<uint8_t>((low >> 21) & 0x07u);
+    second.alpha_b = static_cast<uint8_t>((low >> 3) & 0x07u);
+    second.alpha_c = static_cast<uint8_t>((low >> 18) & 0x07u);
+    second.alpha_d = static_cast<uint8_t>(low & 0x07u);
+
+    *output = decoded;
+    return true;
+}
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
     if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
         return StateCommandResult::InvalidCommand;
