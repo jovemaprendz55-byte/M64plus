@@ -394,7 +394,7 @@ void test_triangle_subpixel_mask_for_pixel() {
     spans[0].left_subpixel = 8;
     spans[0].right_subpixel = 16;
     assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0);
-    assert(triangle_subpixel_mask_for_pixel(spans, 1) == 1);
+    assert(triangle_subpixel_mask_for_pixel(spans, 1) == 0x0005u);
 
     assert(triangle_subpixel_mask_for_pixel(nullptr, 0) == 0);
 }
