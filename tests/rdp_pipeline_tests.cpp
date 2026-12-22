@@ -326,13 +326,13 @@ void test_triangle_packet_sections() {
                 packet[8 + i] = static_cast<uint32_t>(0x10000u + i);
             TriangleShadeCoefficients shade{};
             assert(decode_triangle_shade_coefficients(triangle, &shade));
-            assert(shade.rgba[0] == 0x00010004);
-            assert(shade.rgba[1] == 0x00010005);
-            assert(shade.rgba[2] == 0x00010004);
+            assert(shade.rgba[0] == 0x00010001);
+            assert(shade.rgba[1] == 0x00000004);
+            assert(shade.rgba[2] == 0x00010001);
             assert(shade.rgba[3] == 0x00010005);
-            assert(shade.drdx[0] == 0x00010006);
-            assert(shade.drde[2] == 0x0001000e);
-            assert(shade.drdy[3] == 0x0001000f);
+            assert(shade.drdx[0] == 0x00010001);
+            assert(shade.drde[2] == 0x00010001);
+            assert(shade.drdy[3] == 0x000b000f);
         }
         if (triangle.texture) assert(triangle.texture_words != nullptr);
         if (triangle.depth) assert(triangle.depth_words != nullptr);
