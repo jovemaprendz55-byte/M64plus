@@ -368,6 +368,29 @@ bool evaluate_triangle_pixel_row(const TriangleSubscanlineSpan spans[4],
     return true;
 }
 
+bool evaluate_triangle_pixel_row_with_inputs(const TriangleSubscanlineSpan spans[4],
+                                             uint16_t framebuffer_width, const RdpState& state,
+                                             bool two_cycle, const CombineInputs* pixel_inputs,
+                                             RdpPixelResult* pixels) {
+    if (!spans || !pixel_inputs || !pixels || framebuffer_width == 0) return false;
+
+    // Preflight every covered pixel before writing, preserving all-or-nothing
+    // behavior when a per-pixel selector/input combination is invalid.
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        if (triangle_pixel_coverage_value(spans, x) == 0) continue;
+        RdpPixelResult probe{};
+        if (!evaluate_rdp_pixel(state, two_cycle, 1, pixel_inputs[x], &probe))
+            return false;
+    }
+
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        const uint8_t coverage = triangle_pixel_coverage_value(spans, x);
+        if (!evaluate_rdp_pixel(state, two_cycle, coverage, pixel_inputs[x], &pixels[x]))
+            return false;
+    }
+    return true;
+}
+
 bool rasterize_triangle_coverage_row(const TriangleSubscanlineSpan spans[4],
                                      uint16_t framebuffer_width, uint8_t* coverage) {
     if (!spans || !coverage || framebuffer_width == 0)
