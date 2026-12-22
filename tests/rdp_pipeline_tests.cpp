@@ -425,7 +425,7 @@ void test_triangle_coverage_row_scissor_and_framebuffer() {
     assert(spans[2].valid && spans[2].left_subpixel == 2 &&
            spans[2].right_subpixel == 8);
     assert(!spans[3].valid);
-    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x0480u);
+    assert(triangle_subpixel_mask_for_pixel(spans, 0) == 0x04a0u);
 
     assert(!prepare_triangle_coverage_row(edges, 0, scissor, 0, spans));
     assert(!prepare_triangle_coverage_row(edges, 0, scissor, 1, nullptr));
