@@ -103,6 +103,34 @@ bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
 }
 
 
+bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
+                                           TriangleTextureCoefficients* coefficients) {
+    if (!coefficients || !triangle.texture || !triangle.texture_words ||
+        triangle.texture_word_count != 16) return false;
+    TriangleTextureCoefficients decoded{};
+    for (size_t channel = 0; channel < 4; ++channel) {
+        decoded.stw[channel] = signed_word(triangle.texture_words[channel]);
+        decoded.dstdx[channel] = signed_word(triangle.texture_words[4 + channel]);
+        decoded.dstde[channel] = signed_word(triangle.texture_words[8 + channel]);
+        decoded.dstdy[channel] = signed_word(triangle.texture_words[12 + channel]);
+    }
+    *coefficients = decoded;
+    return true;
+}
+
+bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
+                                         TriangleDepthCoefficients* coefficients) {
+    if (!coefficients || !triangle.depth || !triangle.depth_words ||
+        triangle.depth_word_count != 4) return false;
+    TriangleDepthCoefficients decoded{};
+    decoded.z = signed_word(triangle.depth_words[0]);
+    decoded.dzdx = signed_word(triangle.depth_words[1]);
+    decoded.dzde = signed_word(triangle.depth_words[2]);
+    decoded.dzdy = signed_word(triangle.depth_words[3]);
+    *coefficients = decoded;
+    return true;
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
