@@ -127,8 +127,8 @@ void test_combine_input_resolution() {
     inputs.primitive = CombineRgba{40, 41, 42, 43};
     inputs.shade = CombineRgba{50, 51, 52, 53};
     inputs.environment = CombineRgba{60, 61, 62, 63};
-    inputs.center = 70;
-    inputs.scale = 80;
+    inputs.center = CombineRgba{70, 71, 72, 0};
+    inputs.scale = CombineRgba{80, 81, 82, 0};
     inputs.k4 = 90;
     inputs.k5 = 100;
     inputs.noise = 110;
@@ -136,21 +136,19 @@ void test_combine_input_resolution() {
     inputs.primitive_lod_fraction = 130;
 
     uint16_t value = 0;
-    assert(resolve_combine_rgb_input(0, 1, &value, inputs) && value == 11);
-    assert(resolve_combine_rgb_input(5, 2, &value, inputs) && value == 62);
-    assert(resolve_combine_rgb_input(6, 0, &value, inputs) && value == 256);
-    assert(resolve_combine_rgb_input(7, 0, &value, inputs) && value == 110);
-    assert(resolve_combine_rgb_input(8, 0, &value, inputs) && value == 70);
-    assert(resolve_combine_rgb_input(9, 0, &value, inputs) && value == 90);
-    assert(resolve_combine_rgb_input(10, 0, &value, inputs) && value == 80);
-    assert(resolve_combine_rgb_input(11, 0, &value, inputs) && value == 13);
-    assert(resolve_combine_rgb_input(16, 0, &value, inputs) && value == 63);
-    assert(resolve_combine_rgb_input(17, 0, &value, inputs) && value == 120);
-    assert(resolve_combine_rgb_input(18, 0, &value, inputs) && value == 130);
-    assert(resolve_combine_rgb_input(19, 0, &value, inputs) && value == 100);
-    assert(resolve_combine_rgb_input(31, 0, &value, inputs) && value == 0);
-    assert(!resolve_combine_rgb_input(0, 3, &value, inputs));
-    assert(!resolve_combine_rgb_input(0, 0, nullptr, inputs));
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 1, 0, &value, inputs) && value == 20);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 6, 0, &value, inputs) && value == 256);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 7, 0, &value, inputs) && value == 110);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::B, 6, 1, &value, inputs) && value == 71);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::B, 7, 0, &value, inputs) && value == 90);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::C, 6, 2, &value, inputs) && value == 82);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::C, 7, 0, &value, inputs) && value == 13);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::C, 15, 0, &value, inputs) && value == 100);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::D, 6, 0, &value, inputs) && value == 256);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::D, 7, 0, &value, inputs) && value == 0);
+    assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 15, 0, &value, inputs) && value == 0);
+    assert(!resolve_combine_rgb_input(CombineRgbCoefficient::A, 0, 3, &value, inputs));
+    assert(!resolve_combine_rgb_input(CombineRgbCoefficient::A, 0, 0, nullptr, inputs));
 
     assert(resolve_combine_alpha_input(0, false, &value, inputs) && value == 13);
     assert(resolve_combine_alpha_input(6, false, &value, inputs) && value == 256);
@@ -159,6 +157,7 @@ void test_combine_input_resolution() {
     assert(resolve_combine_alpha_input(7, true, &value, inputs) && value == 130);
     assert(!resolve_combine_alpha_input(0, false, nullptr, inputs));
 }
+
 
 void test_rdp_state_decoder() {
     RdpState state;
