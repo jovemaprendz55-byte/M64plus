@@ -339,6 +339,17 @@ uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
 }
 
 
+bool rasterize_triangle_coverage_row(const TriangleSubscanlineSpan spans[4],
+                                     uint16_t framebuffer_width, uint8_t* coverage) {
+    if (!spans || !coverage || framebuffer_width == 0)
+        return false;
+
+    for (uint16_t x = 0; x < framebuffer_width; ++x)
+        coverage[x] = triangle_pixel_coverage_value(spans, x);
+    return true;
+}
+
+
 uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask) {
     // The RDP's 4x4 coverage dither mask is 0xa5a5. Only its eight
     // selected sample positions contribute to the 3-bit coverage count.
