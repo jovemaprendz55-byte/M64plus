@@ -20,8 +20,8 @@ struct TriangleCommandView {
     size_t depth_word_count = 0;
 };
 
-// Raw signed shade coefficient words in packet order. Values remain unscaled;
-// fixed-point interpretation and interpolation are separate stages.
+// Decoded signed 16.16 shade values. Integer and fractional 16-bit halves
+// are joined per channel; interpolation is a separate stage.
 struct TriangleShadeCoefficients {
     int32_t rgba[4]{};
     int32_t drdx[4]{};
@@ -29,8 +29,7 @@ struct TriangleShadeCoefficients {
     int32_t drdy[4]{};
 };
 
-// Raw signed texture and depth coefficient words in packet order.
-// Fixed-point interpretation and interpolation remain separate stages.
+// Decoded signed 16.16 texture and depth values. Interpolation remains separate.
 struct TriangleTextureCoefficients {
     int32_t stw[4]{};
     int32_t dstdx[4]{};
