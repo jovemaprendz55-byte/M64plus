@@ -37,16 +37,16 @@ bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) 
 
 
 namespace {
-uint16_t combine_rgb_component(const CombineRgba& color, uint8_t channel) {
+int32_t combine_rgb_component(const CombineRgba& color, uint8_t channel) {
     return channel == 0 ? color.r : (channel == 1 ? color.g : color.b);
 }
 }
 
 bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
-                               uint8_t channel, uint16_t* output,
+                               uint8_t channel, int32_t* output,
                                const CombineInputs& inputs) {
     if (!output || channel > 2) return false;
-    uint16_t value = 0;
+    int32_t value = 0;
     switch (coefficient) {
     case CombineRgbCoefficient::A:
         switch (mux) {
@@ -113,7 +113,7 @@ bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
 }
 
 bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
-                                 uint16_t* output, const CombineInputs& inputs) {
+                                 int32_t* output, const CombineInputs& inputs) {
     if (!output) return false;
     uint16_t value = 0;
     if (!coefficient_c) {
@@ -144,8 +144,8 @@ bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
 }
 
 namespace {
-int32_t expand_combine_abd(int16_t value) {
-    const int32_t raw = static_cast<uint16_t>(value) & 0x1ff;
+int32_t expand_combine_abd(int32_t value) {
+    const int32_t raw = static_cast<uint32_t>(value) & 0x1ff;
     const int32_t biased = (raw - 0x80) & 0x1ff;
     const int32_t signed_value = (biased & 0x100) ? biased - 0x200 : biased;
     return signed_value + 0x80;
@@ -157,18 +157,60 @@ int32_t arithmetic_shift_right_8(int32_t value) {
 }
 } // namespace
 
-bool evaluate_combine_equation(int16_t a, int16_t b, int16_t c,
-                               int16_t d, int32_t* output) {
+bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
+                               int32_t d, int32_t* output) {
     if (!output) return false;
 
     const int32_t expanded_a = expand_combine_abd(a);
     const int32_t expanded_b = expand_combine_abd(b);
     const int32_t expanded_d = expand_combine_abd(d);
-    const int32_t multiplier = static_cast<uint16_t>(c) & 0x1ff;
+    const int32_t multiplier = static_cast<uint32_t>(c) & 0x1ff;
     const int32_t product = (expanded_a - expanded_b) * multiplier;
     const int32_t rounded = arithmetic_shift_right_8(product + 0x80);
     *output = rounded + expanded_d;
     return true;
+}
+
+bool evaluate_combine_cycle(const CombineCycleSelectors& selectors,
+                            const CombineInputs& inputs,
+                            CombineCycleResult* output) {
+    if (!output) return false;
+    const auto evaluate_rgb = [&inputs](uint8_t channel, uint8_t a_mux,
+                                        uint8_t b_mux, uint8_t c_mux,
+                                        uint8_t d_mux, int32_t* result) -> bool {
+        int32_t a = 0, b = 0, c = 0, d = 0;
+        return resolve_combine_rgb_input(CombineRgbCoefficient::A, a_mux, channel, &a, inputs) &&
+               resolve_combine_rgb_input(CombineRgbCoefficient::B, b_mux, channel, &b, inputs) &&
+               resolve_combine_rgb_input(CombineRgbCoefficient::C, c_mux, channel, &c, inputs) &&
+               resolve_combine_rgb_input(CombineRgbCoefficient::D, d_mux, channel, &d, inputs) &&
+               evaluate_combine_equation(a, b, c, d, result);
+    };
+    int32_t alpha_a = 0, alpha_b = 0, alpha_c = 0, alpha_d = 0;
+    CombineCycleResult result{};
+    if (!evaluate_rgb(0, selectors.rgb_a, selectors.rgb_b, selectors.rgb_c, selectors.rgb_d, &result.r) ||
+        !evaluate_rgb(1, selectors.rgb_a, selectors.rgb_b, selectors.rgb_c, selectors.rgb_d, &result.g) ||
+        !evaluate_rgb(2, selectors.rgb_a, selectors.rgb_b, selectors.rgb_c, selectors.rgb_d, &result.b) ||
+        !resolve_combine_alpha_input(selectors.alpha_a, false, &alpha_a, inputs) ||
+        !resolve_combine_alpha_input(selectors.alpha_b, false, &alpha_b, inputs) ||
+        !resolve_combine_alpha_input(selectors.alpha_c, true, &alpha_c, inputs) ||
+        !resolve_combine_alpha_input(selectors.alpha_d, false, &alpha_d, inputs) ||
+        !evaluate_combine_equation(alpha_a, alpha_b, alpha_c, alpha_d, &result.a))
+        return false;
+    *output = result;
+    return true;
+}
+
+bool evaluate_combine_pipeline(const CombineModeState& mode, bool two_cycle,
+                               const CombineInputs& inputs,
+                               CombineCycleResult* output) {
+    if (!output) return false;
+    if (!two_cycle) return evaluate_combine_cycle(mode.cycle[1], inputs, output);
+
+    CombineCycleResult first{};
+    if (!evaluate_combine_cycle(mode.cycle[0], inputs, &first)) return false;
+    CombineInputs second_inputs = inputs;
+    second_inputs.combined = CombineRgba(first.r, first.g, first.b, first.a);
+    return evaluate_combine_cycle(mode.cycle[1], second_inputs, output);
 }
 
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
