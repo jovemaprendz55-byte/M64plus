@@ -444,6 +444,33 @@ void test_triangle_coverage_row_rasterization() {
 }
 
 
+void test_triangle_coverage_scanline_integration() {
+    TriangleEdgeSetup edges{};
+    edges.left_major = true;
+    edges.yh = 0;
+    edges.ym = 4;
+    edges.yl = 4;
+    edges.xh = 0;
+    edges.xm = 0x00080000;
+    edges.xl = 0x00080000;
+
+    ScissorState scissor{};
+    scissor.xh = 1;
+    scissor.xl = 7;
+    scissor.yh = 1;
+    scissor.yl = 3;
+
+    uint8_t coverage[1] = {99};
+    assert(rasterize_triangle_coverage_scanline(edges, 0, scissor, 1, coverage));
+    assert(coverage[0] == 3);
+
+    assert(!rasterize_triangle_coverage_scanline(edges, 0, scissor, 0, coverage));
+    assert(!rasterize_triangle_coverage_scanline(edges, 0, scissor, 1, nullptr));
+
+    scissor.xl = scissor.xh;
+    assert(!rasterize_triangle_coverage_scanline(edges, 0, scissor, 1, coverage));
+}
+
 void test_triangle_coverage_row_scissor_and_framebuffer() {
     TriangleEdgeSetup edges{};
     edges.left_major = true;
@@ -794,6 +821,7 @@ int main() {
     test_triangle_subpixel_mask_for_pixel();
     test_triangle_coverage_row_rasterization();
     test_triangle_coverage_row_scissor_and_framebuffer();
+    test_triangle_coverage_scanline_integration();
     test_triangle_subpixel_coverage_value();
     test_triangle_four_subscanline_setup();
     test_command_decoder();
