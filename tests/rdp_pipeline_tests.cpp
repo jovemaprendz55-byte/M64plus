@@ -174,6 +174,8 @@ void test_combine_cycle_pipeline() {
     mode.cycle[0].alpha_d = 7;
     inputs.texel0 = CombineRgba(100, 80, 60, 200);
     inputs.shade = CombineRgba(128, 128, 128, 128);
+    inputs.scale = CombineRgba(256, 256, 256, 0);
+    inputs.environment.a = 256;
 
     // Cycle 1 uses Combined as A and a zero D/B; C=one.
     mode.cycle[1].rgb_a = 0;
