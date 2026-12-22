@@ -603,6 +603,33 @@ void test_triangle_subpixel_mask_for_pixel() {
 
 
 
+void test_triangle_pixel_row_combiner_integration() {
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 4;
+    }
+    RdpState state{};
+    const uint32_t primitive[] = {0x3a000000u, 0x20406080u};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) == StateCommandResult::Applied);
+    CombineCycleSelectors& cycle = state.combine_mode.cycle[1];
+    cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
+    cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
+    CombineInputs inputs{};
+    inputs.scale = CombineRgba(256, 256, 256, 0);
+    inputs.lod_fraction = 256;
+
+    RdpPixelResult pixels[2]{};
+    assert(evaluate_triangle_pixel_row(spans, 2, state, false, inputs, pixels));
+    assert(pixels[0].covered && pixels[0].coverage == 4);
+    assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
+    assert(!pixels[1].covered && pixels[1].coverage == 0);
+    assert(!evaluate_triangle_pixel_row(spans, 0, state, false, inputs, pixels));
+    assert(!evaluate_triangle_pixel_row(nullptr, 2, state, false, inputs, pixels));
+    assert(!evaluate_triangle_pixel_row(spans, 2, state, false, inputs, nullptr));
+}
+
 void test_triangle_coverage_row_rasterization() {
     TriangleSubscanlineSpan spans[4]{};
     uint8_t coverage[3] = {99, 99, 99};
@@ -1015,6 +1042,7 @@ int main() {
     test_triangle_scanline_span_preparation();
     test_triangle_subpixel_mask_for_pixel();
     test_triangle_coverage_row_rasterization();
+    test_triangle_pixel_row_combiner_integration();
     test_triangle_coverage_row_scissor_and_framebuffer();
     test_triangle_coverage_scanline_integration();
     test_triangle_subpixel_coverage_value();
