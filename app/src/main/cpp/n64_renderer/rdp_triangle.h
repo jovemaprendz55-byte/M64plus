@@ -164,6 +164,6 @@ bool prepare_triangle_scanline_span(const TriangleEdgeSetup& edges, int16_t samp
 bool decode_triangle_command(const CommandView& command, TriangleCommandView* triangle);
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
-                                       TriangleShadeCoefficients* coefficients);
+                                       TriangleShadeCoefficients* coefficients);\nbool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,\n                                         TriangleTextureCoefficients* coefficients);\nbool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,\n                                       TriangleDepthCoefficients* coefficients);
 
 } } // namespace n64vk::rdp
