@@ -101,6 +101,23 @@ void test_combine_mode_decode() {
     assert(!decode_combine_mode(high, low, nullptr));
 }
 
+void test_combine_equation_8frac() {
+    int32_t result = 0;
+    // (A-B)*C+D with eight fractional bits and round-half-up bias.
+    assert(evaluate_combine_equation_8frac(200, 40, 128, 16, &result));
+    assert(result == ((200 - 40) * 128 + (16 << 8) + 0x80));
+
+    // Negative differences remain signed; no premature clamp is applied.
+    assert(evaluate_combine_equation_8frac(20, 100, 256, 0, &result));
+    assert(result == ((20 - 100) * 256 + 0x80));
+    assert(result < 0);
+
+    // An over-range intermediate is retained for the next cycle.
+    assert(evaluate_combine_equation_8frac(511, 0, 256, 511, &result));
+    assert(result > (255 << 8));
+    assert(!evaluate_combine_equation_8frac(0, 0, 0, 0, nullptr));
+}
+
 void test_rdp_state_decoder() {
     RdpState state;
     const uint32_t color_image[] = {
@@ -834,6 +851,7 @@ void test_dma_rejections() {
 
 int main() {
     test_combine_mode_decode();
+    test_combine_equation_8frac();
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
