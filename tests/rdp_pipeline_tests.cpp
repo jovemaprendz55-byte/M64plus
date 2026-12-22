@@ -1141,7 +1141,8 @@ int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
-    test_triangle_shade_coefficient_decode();\n    test_triangle_texture_depth_decode_rejections();
+    test_triangle_shade_coefficient_decode();
+    test_triangle_texture_depth_decode_rejections();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
