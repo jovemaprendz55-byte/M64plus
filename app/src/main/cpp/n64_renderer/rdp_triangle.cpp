@@ -85,6 +85,24 @@ bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdg
 }
 
 
+bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
+                                         TriangleShadeCoefficients* coefficients) {
+    if (!coefficients || !triangle.shade || !triangle.shade_words ||
+        triangle.shade_word_count != 16)
+        return false;
+
+    TriangleShadeCoefficients decoded{};
+    for (size_t channel = 0; channel < 4; ++channel) {
+        decoded.rgba[channel] = signed_word(triangle.shade_words[channel]);
+        decoded.drdx[channel] = signed_word(triangle.shade_words[4 + channel]);
+        decoded.drde[channel] = signed_word(triangle.shade_words[8 + channel]);
+        decoded.drdy[channel] = signed_word(triangle.shade_words[12 + channel]);
+    }
+    *coefficients = decoded;
+    return true;
+}
+
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
