@@ -377,6 +377,38 @@ void test_triangle_shade_coefficient_decode() {
     assert(!decode_triangle_shade_coefficients(triangle, nullptr));
 }
 
+void test_triangle_texture_depth_decode_rejections() {
+    TriangleCommandView triangle{};
+    TriangleTextureCoefficients texture{};
+    TriangleDepthCoefficients depth{};
+    uint32_t texture_words[16] = {};
+    uint32_t depth_words[4] = {};
+
+    triangle.texture = true;
+    triangle.texture_words = texture_words;
+    triangle.texture_word_count = 16;
+    texture_words[0] = 0xffff0000u;
+    texture_words[8] = 0x00000100u;
+    assert(decode_triangle_texture_coefficients(triangle, &texture));
+    assert(texture.stw[0] == static_cast<int32_t>(0xffff0000u));
+    assert(texture.dstde[0] == 0x100);
+    triangle.texture_word_count = 15;
+    assert(!decode_triangle_texture_coefficients(triangle, &texture));
+    assert(!decode_triangle_texture_coefficients(triangle, nullptr));
+
+    triangle = TriangleCommandView{};
+    triangle.depth = true;
+    triangle.depth_words = depth_words;
+    triangle.depth_word_count = 4;
+    depth_words[0] = 0xfffffff0u;
+    depth_words[3] = 0x20u;
+    assert(decode_triangle_depth_coefficients(triangle, &depth));
+    assert(depth.z == -16 && depth.dzdy == 32);
+    triangle.depth_words = nullptr;
+    assert(!decode_triangle_depth_coefficients(triangle, &depth));
+    assert(!decode_triangle_depth_coefficients(triangle, nullptr));
+}
+
 void test_triangle_edge_setup() {
     // Edge word 0: right-major flag, tile 5, signed YL=-4.
     // Edge word 1: YM=12, YH=20. Remaining words are signed 16.16 values.
@@ -1109,7 +1141,7 @@ int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
-    test_triangle_shade_coefficient_decode();
+    test_triangle_shade_coefficient_decode();\n    test_triangle_texture_depth_decode_rejections();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
