@@ -278,15 +278,19 @@ bool prepare_triangle_coverage_row(const TriangleEdgeSetup& edges, int16_t pixel
         if (!evaluated[i].valid)
             continue;
         if (evaluated[i].y_subscanline < scissor.yh ||
-            evaluated[i].y_subscanline >= scissor.yl)
+            evaluated[i].y_subscanline >= scissor.yl) {
+            evaluated[i].valid = false;
             continue;
+        }
 
         const int64_t left = evaluated[i].left_subpixel > left_limit
                                  ? evaluated[i].left_subpixel : left_limit;
         const int64_t right = evaluated[i].right_subpixel < right_limit
                                   ? evaluated[i].right_subpixel : right_limit;
-        if (left >= right)
+        if (left >= right) {
+            evaluated[i].valid = false;
             continue;
+        }
         evaluated[i].left_subpixel = static_cast<int32_t>(left);
         evaluated[i].right_subpixel = static_cast<int32_t>(right);
     }
