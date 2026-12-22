@@ -339,6 +339,35 @@ uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
 }
 
 
+bool evaluate_triangle_pixel_row(const TriangleSubscanlineSpan spans[4],
+                                 uint16_t framebuffer_width, const RdpState& state,
+                                 bool two_cycle, const CombineInputs& dynamic_inputs,
+                                 RdpPixelResult* pixels) {
+    if (!spans || !pixels || framebuffer_width == 0) return false;
+
+    // Validate the combiner before writing any output, so invalid selectors do
+    // not leave a partially updated row. Coverage itself does not alter color.
+    bool has_coverage = false;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        if (triangle_pixel_coverage_value(spans, x) != 0) {
+            has_coverage = true;
+            break;
+        }
+    }
+    if (has_coverage) {
+        RdpPixelResult probe{};
+        if (!evaluate_rdp_pixel(state, two_cycle, 1, dynamic_inputs, &probe))
+            return false;
+    }
+
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        const uint8_t coverage = triangle_pixel_coverage_value(spans, x);
+        if (!evaluate_rdp_pixel(state, two_cycle, coverage, dynamic_inputs, &pixels[x]))
+            return false;
+    }
+    return true;
+}
+
 bool rasterize_triangle_coverage_row(const TriangleSubscanlineSpan spans[4],
                                      uint16_t framebuffer_width, uint8_t* coverage) {
     if (!spans || !coverage || framebuffer_width == 0)
