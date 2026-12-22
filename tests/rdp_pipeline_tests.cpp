@@ -332,6 +332,40 @@ void test_triangle_packet_sections() {
     assert(!decode_triangle_command(CommandView{0x08, nullptr, 8}, &invalid));
 }
 
+void test_triangle_shade_coefficient_decode() {
+    uint32_t words[16] = {
+        0x00010000u, 0x00020000u, 0xffff0000u, 0x7fff0000u,
+        0x00000010u, 0xfffffff0u, 0x00000020u, 0xffffffe0u,
+        0x00000100u, 0xffffff00u, 0x00000200u, 0xfffffe00u,
+        0x00001000u, 0xfffff000u, 0x00002000u, 0xffffe000u
+    };
+    TriangleCommandView triangle{};
+    triangle.shade = true;
+    triangle.shade_words = words;
+    triangle.shade_word_count = 16;
+
+    TriangleShadeCoefficients decoded{};
+    assert(decode_triangle_shade_coefficients(triangle, &decoded));
+    assert(decoded.rgba[0] == 0x00010000);
+    assert(decoded.rgba[1] == 0x00020000);
+    assert(decoded.rgba[2] == static_cast<int32_t>(0xffff0000u));
+    assert(decoded.rgba[3] == 0x7fff0000);
+    assert(decoded.drdx[0] == 0x10 && decoded.drdx[1] == -16);
+    assert(decoded.drdx[2] == 0x20 && decoded.drdx[3] == -32);
+    assert(decoded.drde[0] == 0x100 && decoded.drde[1] == -256);
+    assert(decoded.drdy[0] == 0x1000 && decoded.drdy[1] == -4096);
+
+    triangle.shade = false;
+    assert(!decode_triangle_shade_coefficients(triangle, &decoded));
+    triangle.shade = true;
+    triangle.shade_words = nullptr;
+    assert(!decode_triangle_shade_coefficients(triangle, &decoded));
+    triangle.shade_words = words;
+    triangle.shade_word_count = 15;
+    assert(!decode_triangle_shade_coefficients(triangle, &decoded));
+    assert(!decode_triangle_shade_coefficients(triangle, nullptr));
+}
+
 void test_triangle_edge_setup() {
     // Edge word 0: right-major flag, tile 5, signed YL=-4.
     // Edge word 1: YM=12, YH=20. Remaining words are signed 16.16 values.
@@ -1064,6 +1098,7 @@ int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
+    test_triangle_shade_coefficient_decode();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
