@@ -42,32 +42,71 @@ uint16_t combine_rgb_component(const CombineRgba& color, uint8_t channel) {
 }
 }
 
-bool resolve_combine_rgb_input(uint8_t mux, uint8_t channel, uint16_t* output,
+bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
+                               uint8_t channel, uint16_t* output,
                                const CombineInputs& inputs) {
     if (!output || channel > 2) return false;
     uint16_t value = 0;
-    switch (mux) {
-    case 0: value = combine_rgb_component(inputs.combined, channel); break;
-    case 1: value = combine_rgb_component(inputs.texel0, channel); break;
-    case 2: value = combine_rgb_component(inputs.texel1, channel); break;
-    case 3: value = combine_rgb_component(inputs.primitive, channel); break;
-    case 4: value = combine_rgb_component(inputs.shade, channel); break;
-    case 5: value = combine_rgb_component(inputs.environment, channel); break;
-    case 6: value = 256; break;
-    case 7: value = inputs.noise; break;
-    case 8: value = inputs.center; break;
-    case 9: value = inputs.k4; break;
-    case 10: value = inputs.scale; break;
-    case 11: value = inputs.combined.a; break;
-    case 12: value = inputs.texel0.a; break;
-    case 13: value = inputs.texel1.a; break;
-    case 14: value = inputs.primitive.a; break;
-    case 15: value = inputs.shade.a; break;
-    case 16: value = inputs.environment.a; break;
-    case 17: value = inputs.lod_fraction; break;
-    case 18: value = inputs.primitive_lod_fraction; break;
-    case 19: value = inputs.k5; break;
-    default: value = 0; break;
+    switch (coefficient) {
+    case CombineRgbCoefficient::A:
+        switch (mux) {
+        case 0: value = combine_rgb_component(inputs.combined, channel); break;
+        case 1: value = combine_rgb_component(inputs.texel0, channel); break;
+        case 2: value = combine_rgb_component(inputs.texel1, channel); break;
+        case 3: value = combine_rgb_component(inputs.primitive, channel); break;
+        case 4: value = combine_rgb_component(inputs.shade, channel); break;
+        case 5: value = combine_rgb_component(inputs.environment, channel); break;
+        case 6: value = 256; break;
+        case 7: value = inputs.noise; break;
+        default: value = 0; break;
+        }
+        break;
+    case CombineRgbCoefficient::B:
+        switch (mux) {
+        case 0: value = combine_rgb_component(inputs.combined, channel); break;
+        case 1: value = combine_rgb_component(inputs.texel0, channel); break;
+        case 2: value = combine_rgb_component(inputs.texel1, channel); break;
+        case 3: value = combine_rgb_component(inputs.primitive, channel); break;
+        case 4: value = combine_rgb_component(inputs.shade, channel); break;
+        case 5: value = combine_rgb_component(inputs.environment, channel); break;
+        case 6: value = combine_rgb_component(inputs.center, channel); break;
+        case 7: value = inputs.k4; break;
+        default: value = 0; break;
+        }
+        break;
+    case CombineRgbCoefficient::C:
+        switch (mux) {
+        case 0: value = combine_rgb_component(inputs.combined, channel); break;
+        case 1: value = combine_rgb_component(inputs.texel0, channel); break;
+        case 2: value = combine_rgb_component(inputs.texel1, channel); break;
+        case 3: value = combine_rgb_component(inputs.primitive, channel); break;
+        case 4: value = combine_rgb_component(inputs.shade, channel); break;
+        case 5: value = combine_rgb_component(inputs.environment, channel); break;
+        case 6: value = combine_rgb_component(inputs.scale, channel); break;
+        case 7: value = inputs.combined.a; break;
+        case 8: value = inputs.texel0.a; break;
+        case 9: value = inputs.texel1.a; break;
+        case 10: value = inputs.primitive.a; break;
+        case 11: value = inputs.shade.a; break;
+        case 12: value = inputs.environment.a; break;
+        case 13: value = inputs.lod_fraction; break;
+        case 14: value = inputs.primitive_lod_fraction; break;
+        case 15: value = inputs.k5; break;
+        default: value = 0; break;
+        }
+        break;
+    case CombineRgbCoefficient::D:
+        switch (mux) {
+        case 0: value = combine_rgb_component(inputs.combined, channel); break;
+        case 1: value = combine_rgb_component(inputs.texel0, channel); break;
+        case 2: value = combine_rgb_component(inputs.texel1, channel); break;
+        case 3: value = combine_rgb_component(inputs.primitive, channel); break;
+        case 4: value = combine_rgb_component(inputs.shade, channel); break;
+        case 5: value = combine_rgb_component(inputs.environment, channel); break;
+        case 6: value = 256; break;
+        default: value = 0; break;
+        }
+        break;
     }
     *output = value;
     return true;
