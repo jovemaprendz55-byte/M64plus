@@ -115,7 +115,7 @@ bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
 bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
                                  int32_t* output, const CombineInputs& inputs) {
     if (!output) return false;
-    uint16_t value = 0;
+    int32_t value = 0;
     if (!coefficient_c) {
         switch (mux) {
         case 0: value = inputs.combined.a; break;
