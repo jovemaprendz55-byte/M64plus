@@ -143,14 +143,31 @@ bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
     return true;
 }
 
-bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
-                                     int16_t d, int32_t* output) {
+namespace {
+int32_t expand_combine_abd(int16_t value) {
+    const int32_t raw = static_cast<uint16_t>(value) & 0x1ff;
+    const int32_t biased = (raw - 0x80) & 0x1ff;
+    const int32_t signed_value = (biased & 0x100) ? biased - 0x200 : biased;
+    return signed_value + 0x80;
+}
+
+int32_t arithmetic_shift_right_8(int32_t value) {
+    if (value >= 0) return value / 256;
+    return -((-value + 255) / 256);
+}
+} // namespace
+
+bool evaluate_combine_equation(int16_t a, int16_t b, int16_t c,
+                               int16_t d, int32_t* output) {
     if (!output) return false;
 
-    // Keep the intermediate unclamped: cycle 0 can feed cycle 1 in two-cycle mode.
-    const int32_t difference = static_cast<int32_t>(a) - static_cast<int32_t>(b);
-    const int32_t product = difference * static_cast<int32_t>(c);
-    *output = product + static_cast<int32_t>(d) * 256 + 0x80;
+    const int32_t expanded_a = expand_combine_abd(a);
+    const int32_t expanded_b = expand_combine_abd(b);
+    const int32_t expanded_d = expand_combine_abd(d);
+    const int32_t multiplier = static_cast<uint16_t>(c) & 0x1ff;
+    const int32_t product = (expanded_a - expanded_b) * multiplier;
+    const int32_t rounded = arithmetic_shift_right_8(product + 0x80);
+    *output = rounded + expanded_d;
     return true;
 }
 
