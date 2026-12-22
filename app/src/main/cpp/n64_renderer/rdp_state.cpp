@@ -42,7 +42,7 @@ bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
     // Keep the intermediate unclamped: cycle 0 can feed cycle 1 in two-cycle mode.
     const int32_t difference = static_cast<int32_t>(a) - static_cast<int32_t>(b);
     const int32_t product = difference * static_cast<int32_t>(c);
-    *output = product + (static_cast<int32_t>(d) << 8) + 0x80;
+    *output = product + static_cast<int32_t>(d) * 256 + 0x80;
     return true;
 }
 
