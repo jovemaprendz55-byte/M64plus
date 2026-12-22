@@ -29,6 +29,22 @@ struct TriangleShadeCoefficients {
     int32_t drdy[4]{};
 };
 
+// Raw signed texture and depth coefficient words in packet order.
+// Fixed-point interpretation and interpolation remain separate stages.
+struct TriangleTextureCoefficients {
+    int32_t stw[4]{};
+    int32_t dstdx[4]{};
+    int32_t dstde[4]{};
+    int32_t dstdy[4]{};
+};
+
+struct TriangleDepthCoefficients {
+    int32_t z = 0;
+    int32_t dzdx = 0;
+    int32_t dzde = 0;
+    int32_t dzdy = 0;
+};
+
 struct TriangleEdgeSetup {
     bool left_major = false;
     uint8_t tile = 0;
