@@ -349,6 +349,20 @@ bool rasterize_triangle_coverage_row(const TriangleSubscanlineSpan spans[4],
     return true;
 }
 
+bool rasterize_triangle_coverage_scanline(const TriangleEdgeSetup& edges, int16_t pixel_y,
+                                          const ScissorState& scissor,
+                                          uint16_t framebuffer_width, uint8_t* coverage) {
+    if (!coverage || framebuffer_width == 0)
+        return false;
+
+    TriangleSubscanlineSpan spans[4]{};
+    if (!prepare_triangle_coverage_row(edges, pixel_y, scissor,
+                                       framebuffer_width, spans))
+        return false;
+
+    return rasterize_triangle_coverage_row(spans, framebuffer_width, coverage);
+}
+
 
 uint8_t triangle_subpixel_coverage_value(uint16_t subpixel_mask) {
     // The RDP's 4x4 coverage dither mask is 0xa5a5. Only its eight
