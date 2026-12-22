@@ -97,7 +97,9 @@ struct CombineInputs {
 
 // Resolves one selector into a channel value. RGB channels are 0=R, 1=G,
 // 2=B; alpha is selected independently. Values use the RDP 9-bit domain.
-bool resolve_combine_rgb_input(uint8_t mux, uint8_t channel, uint16_t* output,
+enum class CombineRgbCoefficient : uint8_t { A, B, C, D };
+bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
+                               uint8_t channel, uint16_t* output,
                                const CombineInputs& inputs);
 bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
                                  uint16_t* output, const CombineInputs& inputs);
