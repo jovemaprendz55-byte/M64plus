@@ -99,6 +99,9 @@ StateCommandResult apply_state_command(const CommandView& command, RdpState* sta
     case 0x3c:
         state->combine_high = hi & 0x00ffffffu;
         state->combine_low = lo;
+        if (!decode_combine_mode(state->combine_high, state->combine_low,
+                                 &state->combine_mode))
+            return StateCommandResult::InvalidCommand;
         break;
     case 0x3d: // Set Texture Image
         state->texture_image.format = static_cast<uint8_t>(field(hi, 21, 7));
