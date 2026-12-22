@@ -29,6 +29,17 @@ struct TileBounds {
     uint16_t sl = 0, tl = 0, sh = 0, th = 0;
 };
 
+// Raw N64 RDP color-combiner mux selectors, decoded per cycle.
+// These are selector indices only; evaluation of the selected inputs is a later stage.
+struct CombineCycleSelectors {
+    uint8_t rgb_a = 0, rgb_b = 0, rgb_c = 0, rgb_d = 0;
+    uint8_t alpha_a = 0, alpha_b = 0, alpha_c = 0, alpha_d = 0;
+};
+
+struct CombineModeState {
+    CombineCycleSelectors cycle[2];
+};
+
 struct RectangleState {
     uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
 };
@@ -57,6 +68,9 @@ enum class StateCommandResult : uint8_t {
 // Applies state-setting commands using the original 64-bit RDP word layout.
 // Coordinates remain in unsigned 10.2 fixed-point units; conversion belongs
 // to the rasterizer so no precision is lost here.
+// Decodes the two-cycle SetCombine mux fields without evaluating colors.
+bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
 
 } } // namespace n64vk::rdp
