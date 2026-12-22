@@ -79,7 +79,10 @@ bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
                                      int16_t d, int32_t* output);
 
 struct CombineRgba {
-    uint16_t r = 0, g = 0, b = 0, a = 0;
+    uint16_t r, g, b, a;
+    CombineRgba() : r(0), g(0), b(0), a(0) {}
+    CombineRgba(uint16_t red, uint16_t green, uint16_t blue, uint16_t alpha)
+        : r(red), g(green), b(blue), a(alpha) {}
 };
 
 struct CombineInputs {
