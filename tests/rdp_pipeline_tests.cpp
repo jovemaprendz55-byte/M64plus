@@ -76,6 +76,29 @@ void test_rdp_state_registers() {
     assert(state.commands_applied == 6);
 }
 
+void test_combine_mode_decode() {
+    const uint32_t high = (0xau << 20) | (0x15u << 15) | (0x5u << 12) |
+                          (0x3u << 9) | (0xcu << 5) | 0x12u;
+    const uint32_t low = (0x9u << 28) | (0x6u << 24) | (0x2u << 21) |
+                         (0x5u << 18) | (0x3u << 15) | (0x4u << 12) |
+                         (0x6u << 9) | (0x7u << 6) | (0x1u << 3) | 0x2u;
+    CombineModeState decoded{};
+    assert(decode_combine_mode(high, low, &decoded));
+
+    const CombineCycleSelectors& first = decoded.cycle[0];
+    assert(first.rgb_a == 0xau && first.rgb_b == 0x9u);
+    assert(first.rgb_c == 0x15u && first.rgb_d == 0x3u);
+    assert(first.alpha_a == 0x5u && first.alpha_b == 0x4u);
+    assert(first.alpha_c == 0x3u && first.alpha_d == 0x6u);
+
+    const CombineCycleSelectors& second = decoded.cycle[1];
+    assert(second.rgb_a == 0xcu && second.rgb_b == 0x6u);
+    assert(second.rgb_c == 0x12u && second.rgb_d == 0x7u);
+    assert(second.alpha_a == 0x2u && second.alpha_b == 0x1u);
+    assert(second.alpha_c == 0x5u && second.alpha_d == 0x2u);
+    assert(!decode_combine_mode(high, low, nullptr));
+}
+
 void test_rdp_state_decoder() {
     RdpState state;
     const uint32_t color_image[] = {
