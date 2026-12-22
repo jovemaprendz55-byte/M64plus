@@ -35,6 +35,17 @@ bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) 
     return true;
 }
 
+bool evaluate_combine_equation_8frac(int16_t a, int16_t b, int16_t c,
+                                     int16_t d, int32_t* output) {
+    if (!output) return false;
+
+    // Keep the intermediate unclamped: cycle 0 can feed cycle 1 in two-cycle mode.
+    const int32_t difference = static_cast<int32_t>(a) - static_cast<int32_t>(b);
+    const int32_t product = difference * static_cast<int32_t>(c);
+    *output = product + (static_cast<int32_t>(d) << 8) + 0x80;
+    return true;
+}
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
     if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
         return StateCommandResult::InvalidCommand;
