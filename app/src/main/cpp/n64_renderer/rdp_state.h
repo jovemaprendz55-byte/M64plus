@@ -107,6 +107,10 @@ bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
 bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
                                  int32_t* output, const CombineInputs& inputs);
 
+// Copies RDP primitive/environment registers into the corresponding combiner inputs.
+// Dynamic inputs (texels, shade, combined, LOD and noise) are left untouched.
+bool load_combine_state_colors(const RdpState& state, CombineInputs* inputs);
+
 struct CombineCycleResult {
     int32_t r, g, b, a;
 };
