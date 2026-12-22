@@ -177,6 +177,28 @@ void test_combine_state_color_inputs() {
     assert(!load_combine_state_colors(state, nullptr));
 }
 
+void test_combine_state_evaluation() {
+    RdpState state{};
+    const uint32_t primitive[] = {0x3a000000u, 0x12345678u};
+    const uint32_t environment[] = {0x3b000000u, 0x90abcdefu};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) == StateCommandResult::Applied);
+    assert(apply_state_command(CommandView{0x3b, environment, 2}, &state) == StateCommandResult::Applied);
+
+    // One-cycle selectors: primitive RGB/alpha multiplied by unity.
+    CombineCycleSelectors& cycle = state.combine_mode.cycle[1];
+    cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
+    cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
+    CombineInputs dynamic_inputs{};
+    dynamic_inputs.scale = CombineRgba(256, 256, 256, 0);
+    dynamic_inputs.lod_fraction = 256;
+
+    CombineCycleResult result{};
+    assert(evaluate_combine_state(state, false, dynamic_inputs, &result));
+    assert(result.r == 0x12 && result.g == 0x34);
+    assert(result.b == 0x56 && result.a == 0x78);
+    assert(!evaluate_combine_state(state, false, dynamic_inputs, nullptr));
+}
+
 void test_combine_cycle_pipeline() {
     CombineModeState mode{};
     CombineInputs inputs{};
@@ -954,6 +976,7 @@ int main() {
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
+    test_combine_state_evaluation();
     test_combine_cycle_pipeline();
     test_combine_state_color_inputs();
     test_rdp_state_decoder();
