@@ -831,6 +831,7 @@ void test_dma_rejections() {
 } // namespace
 
 int main() {
+    test_combine_mode_decode();
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
