@@ -118,6 +118,48 @@ void test_combine_equation_8frac() {
     assert(!evaluate_combine_equation_8frac(0, 0, 0, 0, nullptr));
 }
 
+
+void test_combine_input_resolution() {
+    CombineInputs inputs{};
+    inputs.combined = CombineRgba{10, 11, 12, 13};
+    inputs.texel0 = CombineRgba{20, 21, 22, 23};
+    inputs.texel1 = CombineRgba{30, 31, 32, 33};
+    inputs.primitive = CombineRgba{40, 41, 42, 43};
+    inputs.shade = CombineRgba{50, 51, 52, 53};
+    inputs.environment = CombineRgba{60, 61, 62, 63};
+    inputs.center = 70;
+    inputs.scale = 80;
+    inputs.k4 = 90;
+    inputs.k5 = 100;
+    inputs.noise = 110;
+    inputs.lod_fraction = 120;
+    inputs.primitive_lod_fraction = 130;
+
+    uint16_t value = 0;
+    assert(resolve_combine_rgb_input(0, 1, &value, inputs) && value == 11);
+    assert(resolve_combine_rgb_input(5, 2, &value, inputs) && value == 62);
+    assert(resolve_combine_rgb_input(6, 0, &value, inputs) && value == 256);
+    assert(resolve_combine_rgb_input(7, 0, &value, inputs) && value == 110);
+    assert(resolve_combine_rgb_input(8, 0, &value, inputs) && value == 70);
+    assert(resolve_combine_rgb_input(9, 0, &value, inputs) && value == 90);
+    assert(resolve_combine_rgb_input(10, 0, &value, inputs) && value == 80);
+    assert(resolve_combine_rgb_input(11, 0, &value, inputs) && value == 13);
+    assert(resolve_combine_rgb_input(16, 0, &value, inputs) && value == 63);
+    assert(resolve_combine_rgb_input(17, 0, &value, inputs) && value == 120);
+    assert(resolve_combine_rgb_input(18, 0, &value, inputs) && value == 130);
+    assert(resolve_combine_rgb_input(19, 0, &value, inputs) && value == 100);
+    assert(resolve_combine_rgb_input(31, 0, &value, inputs) && value == 0);
+    assert(!resolve_combine_rgb_input(0, 3, &value, inputs));
+    assert(!resolve_combine_rgb_input(0, 0, nullptr, inputs));
+
+    assert(resolve_combine_alpha_input(0, false, &value, inputs) && value == 13);
+    assert(resolve_combine_alpha_input(6, false, &value, inputs) && value == 256);
+    assert(resolve_combine_alpha_input(7, false, &value, inputs) && value == 0);
+    assert(resolve_combine_alpha_input(0, true, &value, inputs) && value == 120);
+    assert(resolve_combine_alpha_input(7, true, &value, inputs) && value == 130);
+    assert(!resolve_combine_alpha_input(0, false, nullptr, inputs));
+}
+
 void test_rdp_state_decoder() {
     RdpState state;
     const uint32_t color_image[] = {
@@ -852,6 +894,7 @@ void test_dma_rejections() {
 int main() {
     test_combine_mode_decode();
     test_combine_equation_8frac();
+    test_combine_input_resolution();
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
