@@ -121,6 +121,12 @@ bool evaluate_combine_pipeline(const CombineModeState& mode, bool two_cycle,
                                const CombineInputs& inputs,
                                CombineCycleResult* output);
 
+// Loads primitive/environment registers and evaluates the state's decoded combiner.
+// Caller supplies per-pixel/dynamic inputs and the already-decoded cycle count.
+bool evaluate_combine_state(const RdpState& state, bool two_cycle,
+                            const CombineInputs& dynamic_inputs,
+                            CombineCycleResult* output);
+
 
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
 
