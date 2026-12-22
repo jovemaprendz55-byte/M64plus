@@ -384,7 +384,7 @@ void test_triangle_subpixel_mask_for_pixel() {
 
     // A span touching a sample at its right edge excludes that sample.
     spans[0].left_subpixel = 0;
-    spans[0].right_subpixel = 1;
+    spans[0].right_subpixel = 2; // sample center at 1/8 px is inside [0, 2/8)
     spans[1].valid = false;
     spans[2].valid = false;
     spans[3].valid = false;
