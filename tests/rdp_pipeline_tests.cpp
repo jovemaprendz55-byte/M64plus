@@ -136,7 +136,7 @@ void test_combine_input_resolution() {
     inputs.lod_fraction = 120;
     inputs.primitive_lod_fraction = 130;
 
-    uint16_t value = 0;
+    int32_t value = 0;
     assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 1, 0, &value, inputs) && value == 20);
     assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 6, 0, &value, inputs) && value == 256);
     assert(resolve_combine_rgb_input(CombineRgbCoefficient::A, 7, 0, &value, inputs) && value == 110);
@@ -159,6 +159,46 @@ void test_combine_input_resolution() {
     assert(!resolve_combine_alpha_input(0, false, nullptr, inputs));
 }
 
+
+void test_combine_cycle_pipeline() {
+    CombineModeState mode{};
+    CombineInputs inputs{};
+    // Cycle 0: (texel0 - zero) * shade + zero.
+    mode.cycle[0].rgb_a = 1;
+    mode.cycle[0].rgb_b = 8; // Reserved B selector resolves to zero.
+    mode.cycle[0].rgb_c = 4;
+    mode.cycle[0].rgb_d = 7; // D zero.
+    mode.cycle[0].alpha_a = 1;
+    mode.cycle[0].alpha_b = 7;
+    mode.cycle[0].alpha_c = 5;
+    mode.cycle[0].alpha_d = 7;
+    inputs.texel0 = CombineRgba(100, 80, 60, 200);
+    inputs.shade = CombineRgba(128, 128, 128, 128);
+
+    // Cycle 1 uses Combined as A and a zero D/B; C=one.
+    mode.cycle[1].rgb_a = 0;
+    mode.cycle[1].rgb_b = 8;
+    mode.cycle[1].rgb_c = 6;
+    mode.cycle[1].rgb_d = 7;
+    mode.cycle[1].alpha_a = 0;
+    mode.cycle[1].alpha_b = 7;
+    mode.cycle[1].alpha_c = 6;
+    mode.cycle[1].alpha_d = 7;
+
+    CombineCycleResult first{};
+    assert(evaluate_combine_cycle(mode.cycle[0], inputs, &first));
+    assert(first.r == 50 && first.g == 40 && first.b == 30 && first.a == 100);
+
+    CombineCycleResult second{};
+    assert(evaluate_combine_pipeline(mode, true, inputs, &second));
+    assert(second.r == 50 && second.g == 40 && second.b == 30 && second.a == 100);
+
+    // One-cycle mode must ignore cycle 0 and execute cycle 1 directly.
+    CombineCycleResult one_cycle{};
+    assert(evaluate_combine_pipeline(mode, false, inputs, &one_cycle));
+    assert(one_cycle.r == 0 && one_cycle.g == 0 && one_cycle.b == 0);
+    assert(!evaluate_combine_pipeline(mode, true, inputs, nullptr));
+}
 
 void test_rdp_state_decoder() {
     RdpState state;
@@ -895,6 +935,7 @@ int main() {
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
+    test_combine_cycle_pipeline();
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
