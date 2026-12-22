@@ -76,6 +76,10 @@ bool prepare_triangle_coverage_row(const TriangleEdgeSetup& edges, int16_t pixel
 uint16_t triangle_subpixel_mask_for_pixel(const TriangleSubscanlineSpan spans[4],
                                           int32_t pixel_x);
 
+// Returns the 0..8 selected-sample coverage count for one pixel.
+uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
+                                      int32_t pixel_x);
+
 // Clips continuous 16.16 X edges against the RDP 10.2 scissor rectangle.
 // This does not quantize to pixels or implement sample coverage.
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
