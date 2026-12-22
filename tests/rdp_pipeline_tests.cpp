@@ -64,6 +64,8 @@ void test_rdp_state_registers() {
     assert(apply_state_command(comb, &state) == StateCommandResult::Applied);
     assert(state.combine_high == 0x00654321u);
     assert(state.combine_low == 0x89abcdefu);
+    assert(state.combine_mode.cycle[0].rgb_a == ((0x00654321u >> 20) & 0x0fu));
+    assert(state.combine_mode.cycle[0].rgb_b == ((0x89abcdefu >> 28) & 0x0fu));
 
     const uint32_t rectangle[] = {
         0x36000000u | (12u << 12) | 16u,
