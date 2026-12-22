@@ -101,21 +101,22 @@ void test_combine_mode_decode() {
     assert(!decode_combine_mode(high, low, nullptr));
 }
 
-void test_combine_equation_8frac() {
+void test_combine_equation() {
     int32_t result = 0;
-    // (A-B)*C+D with eight fractional bits and round-half-up bias.
-    assert(evaluate_combine_equation_8frac(200, 40, 128, 16, &result));
-    assert(result == ((200 - 40) * 128 + (16 << 8) + 0x80));
+    // (A-B)*C with 8-bit fractional precision, then add expanded D.
+    assert(evaluate_combine_equation(200, 40, 128, 16, &result));
+    assert(result == 96);
 
-    // Negative differences remain signed; no premature clamp is applied.
-    assert(evaluate_combine_equation_8frac(20, 100, 256, 0, &result));
-    assert(result == ((20 - 100) * 256 + 0x80));
-    assert(result < 0);
+    // Negative products use arithmetic-floor shifting after the +0x80 bias.
+    assert(evaluate_combine_equation(20, 100, 256, 0, &result));
+    assert(result == -80);
 
-    // An over-range intermediate is retained for the next cycle.
-    assert(evaluate_combine_equation_8frac(511, 0, 256, 511, &result));
-    assert(result > (255 << 8));
-    assert(!evaluate_combine_equation_8frac(0, 0, 0, 0, nullptr));
+    // A/B/D use asymmetric special expansion; C remains an unsigned 9-bit value.
+    assert(evaluate_combine_equation(511, 0, 256, 511, &result));
+    assert(result == -2);
+    assert(evaluate_combine_equation(384, 0, 256, 0, &result));
+    assert(result == -128);
+    assert(!evaluate_combine_equation(0, 0, 0, 0, nullptr));
 }
 
 
@@ -892,7 +893,7 @@ void test_dma_rejections() {
 
 int main() {
     test_combine_mode_decode();
-    test_combine_equation_8frac();
+    test_combine_equation();
     test_combine_input_resolution();
     test_rdp_state_decoder();
     test_rdp_state_registers();
