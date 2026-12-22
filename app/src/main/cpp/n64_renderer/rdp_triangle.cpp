@@ -11,6 +11,39 @@ inline int32_t signed_word(uint32_t value) {
     return static_cast<int32_t>(value);
 }
 
+// RDP attributes are transmitted as adjacent signed 16-bit integer and
+// unsigned 16-bit fractional halves. Preserve the exact two's-complement
+// 16.16 bit pattern without performing floating-point conversion.
+inline int32_t fixed_16_16(uint32_t integer_fraction_word) {
+    const uint32_t bits = integer_fraction_word;
+    return static_cast<int32_t>(bits);
+}
+
+inline void unpack_rgba_fixed(const uint32_t* integer_words,
+                              const uint32_t* fraction_words,
+                              int32_t output[4]) {
+    output[0] = fixed_16_16((integer_words[0] & 0xffff0000u) |
+                            ((fraction_words[0] >> 16) & 0xffffu));
+    output[1] = fixed_16_16(((integer_words[0] & 0x0000ffffu) << 16) |
+                            (fraction_words[0] & 0xffffu));
+    output[2] = fixed_16_16((integer_words[1] & 0xffff0000u) |
+                            ((fraction_words[1] >> 16) & 0xffffu));
+    output[3] = fixed_16_16(((integer_words[1] & 0x0000ffffu) << 16) |
+                            (fraction_words[1] & 0xffffu));
+}
+
+inline void unpack_stw_fixed(const uint32_t* integer_words,
+                             const uint32_t* fraction_words,
+                             int32_t output[4]) {
+    output[0] = fixed_16_16((integer_words[0] & 0xffff0000u) |
+                            ((fraction_words[0] >> 16) & 0xffffu));
+    output[1] = fixed_16_16(((integer_words[0] & 0x0000ffffu) << 16) |
+                            (fraction_words[0] & 0xffffu));
+    output[2] = fixed_16_16((integer_words[1] & 0xffff0000u) |
+                            ((fraction_words[1] >> 16) & 0xffffu));
+    output[3] = 0;
+}
+
 inline int64_t divide_by_four_floor(int64_t value) {
     return value >= 0 ? value / 4 : -((-value + 3) / 4);
 }
@@ -88,32 +121,26 @@ bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdg
 bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
                                          TriangleShadeCoefficients* coefficients) {
     if (!coefficients || !triangle.shade || !triangle.shade_words ||
-        triangle.shade_word_count != 16)
-        return false;
+        triangle.shade_word_count != 16) return false;
 
     TriangleShadeCoefficients decoded{};
-    for (size_t channel = 0; channel < 4; ++channel) {
-        decoded.rgba[channel] = signed_word(triangle.shade_words[channel]);
-        decoded.drdx[channel] = signed_word(triangle.shade_words[4 + channel]);
-        decoded.drde[channel] = signed_word(triangle.shade_words[8 + channel]);
-        decoded.drdy[channel] = signed_word(triangle.shade_words[12 + channel]);
-    }
+    unpack_rgba_fixed(triangle.shade_words, triangle.shade_words + 4, decoded.rgba);
+    unpack_rgba_fixed(triangle.shade_words + 2, triangle.shade_words + 6, decoded.drdx);
+    unpack_rgba_fixed(triangle.shade_words + 8, triangle.shade_words + 12, decoded.drde);
+    unpack_rgba_fixed(triangle.shade_words + 10, triangle.shade_words + 14, decoded.drdy);
     *coefficients = decoded;
     return true;
 }
-
 
 bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
                                            TriangleTextureCoefficients* coefficients) {
     if (!coefficients || !triangle.texture || !triangle.texture_words ||
         triangle.texture_word_count != 16) return false;
     TriangleTextureCoefficients decoded{};
-    for (size_t channel = 0; channel < 4; ++channel) {
-        decoded.stw[channel] = signed_word(triangle.texture_words[channel]);
-        decoded.dstdx[channel] = signed_word(triangle.texture_words[4 + channel]);
-        decoded.dstde[channel] = signed_word(triangle.texture_words[8 + channel]);
-        decoded.dstdy[channel] = signed_word(triangle.texture_words[12 + channel]);
-    }
+    unpack_stw_fixed(triangle.texture_words, triangle.texture_words + 4, decoded.stw);
+    unpack_stw_fixed(triangle.texture_words + 2, triangle.texture_words + 6, decoded.dstdx);
+    unpack_stw_fixed(triangle.texture_words + 8, triangle.texture_words + 12, decoded.dstde);
+    unpack_stw_fixed(triangle.texture_words + 10, triangle.texture_words + 14, decoded.dstdy);
     *coefficients = decoded;
     return true;
 }
