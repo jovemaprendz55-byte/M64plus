@@ -395,7 +395,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         if (g_core.deinit) g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
-        // The negotiated Vulkan destroy callback belongs to the core library.
+        // The optional Vulkan cleanup callback belongs to the core library.
         // Tear down Vulkan while that library is still loaded.
         vkfe::shutdown_public();
         g_core = Core{};
@@ -539,7 +539,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
-        // Keep the core loaded until its negotiated Vulkan device is destroyed.
+        // Keep the core loaded while its optional Vulkan cleanup callback runs; the frontend destroys VkDevice.
         vkfe::shutdown_public();
         void* h = g_core.handle;
         g_core = Core{};
@@ -563,7 +563,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
-        // Keep the core loaded until its negotiated Vulkan device is destroyed.
+        // Keep the core loaded while its optional Vulkan cleanup callback runs; the frontend destroys VkDevice.
         vkfe::shutdown_public();
         void* h = g_core.handle;
         g_core = Core{};
@@ -714,7 +714,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStop(JNIEnv*, jobject) {
         if (g_core.deinit) g_core.deinit();
         if (g_context_reset_done && g_hw_callback.context_destroy) g_hw_callback.context_destroy();
         g_context_reset_done = false;
-        // destroy_device may point into the core; invoke it before dlclose.
+        // The optional core cleanup callback must run before dlclose.
         vkfe::shutdown_public();
         g_core = Core{};
         dlclose(h);
