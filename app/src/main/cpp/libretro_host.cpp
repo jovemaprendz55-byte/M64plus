@@ -512,8 +512,15 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         vkfe::shutdown_public();
         return JNI_FALSE;
     }
-    if (g_core.set_custom_rdp_enabled)
-        g_core.set_custom_rdp_enabled(profileId == 2 ? 1 : 0);
+    if (g_core.set_custom_rdp_enabled) {
+        // The original RDP path currently decodes commands but does not yet
+        // rasterize into a color framebuffer. Keep it disabled until that
+        // output stage exists; this lets the Vulkan profile validate real
+        // game frames through the reference RDP instead of presenting black.
+        g_core.set_custom_rdp_enabled(0);
+        if (profileId == 2)
+            LOGI("Novo Vulkan: RDP autoral ainda sem framebuffer; usando RDP de referencia para validar apresentacao.");
+    }
     g_core.init();
     if (g_core.set_controller_port_device) {
         g_core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
@@ -568,7 +575,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_hw_callback.context_reset();
     g_context_reset_done = true;
     g_last_error = "Núcleo iniciado com sucesso.";
-    LOGI("Perfil Glide64-Accurate (Vulkan) ativo: ParaLLEl-RDP, Dynarec, RSP HLE, frameskip=0, escala=1x, SSAA=off, filtros VI=off (%ux%u)",
+    LOGI("Perfil Vulkan ativo: RDP de referencia, Dynarec, RSP HLE, frameskip=0, escala=1x, SSAA=off, filtros VI=off (%ux%u)",
          av_info.geometry.base_width, av_info.geometry.base_height);
     return JNI_TRUE;
 }
