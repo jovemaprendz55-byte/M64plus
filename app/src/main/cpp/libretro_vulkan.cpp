@@ -1858,7 +1858,7 @@ void shutdown_internal(bool force) {
       g_fn.destroyCommandPool(fe.device, fe.cmdPool, nullptr);
       fe.cmdPool = VK_NULL_HANDLE;
     }
-    // A ABI libretro Vulkan deixa o VkDevice sob propriedade do frontend.
+    // Pela ABI libretro Vulkan, o VkDevice pertence ao frontend.
     // O callback opcional do core libera apenas recursos auxiliares próprios;
     // depois dele, o frontend sempre destrói o VkDevice exatamente uma vez.
     if (fe.deviceFromNegotiation && fe.neg && fe.neg->destroy_device)
