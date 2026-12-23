@@ -8,15 +8,18 @@ inline int32_t sign_extend_14(uint32_t value) {
                              : static_cast<int32_t>(value);
 }
 inline int32_t signed_word(uint32_t value) {
-    return static_cast<int32_t>(value);
+    // Convert a two's-complement word without relying on implementation-defined
+    // unsigned-to-signed conversion for values above INT32_MAX.
+    return value <= static_cast<uint32_t>(INT32_MAX)
+               ? static_cast<int32_t>(value)
+               : -1 - static_cast<int32_t>(~value);
 }
 
 // RDP attributes are transmitted as adjacent signed 16-bit integer and
 // unsigned 16-bit fractional halves. Preserve the exact two's-complement
 // 16.16 bit pattern without performing floating-point conversion.
 inline int32_t fixed_16_16(uint32_t integer_fraction_word) {
-    const uint32_t bits = integer_fraction_word;
-    return static_cast<int32_t>(bits);
+    return signed_word(integer_fraction_word);
 }
 
 inline void unpack_rgba_fixed(const uint32_t* integer_words,
