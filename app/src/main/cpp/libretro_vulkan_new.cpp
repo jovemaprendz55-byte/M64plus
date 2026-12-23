@@ -872,8 +872,9 @@ void set_backend(int mode) {
 }
 
 bool vulkan_requested() {
-  // Device/queue creation is not enough to expose a presentable renderer.
-  return false;
+  // The independent backend is exposed only after a complete presentable swapchain exists.
+  std::lock_guard<std::mutex> lock(g_mutex);
+  return g_requested.load(std::memory_order_acquire) && g_vk.device_ready && g_vk.swapchain_ready;
 }
 
 bool is_active() { return false; }
