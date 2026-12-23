@@ -1,4 +1,5 @@
 #include "libretro_vulkan_new.h"
+#include "libretro_vulkan_legacy.h"
 
 #include <android/log.h>
 #include <atomic>
@@ -862,53 +863,60 @@ bool initialize_device_locked(ANativeWindow* window) {
 namespace vkfe_new {
 
 void set_backend(int mode) {
-  std::lock_guard<std::mutex> lock(g_mutex);
   const bool requested = mode == 2;
   g_requested.store(requested, std::memory_order_release);
-  if (!requested) {
+  if (requested) {
+    // The Vulkan frontend owns negotiation, swapchain synchronization and
+    // image handoff. Reuse the proven transport while the independent RDP
+    // rasterizer is brought online; do not create a competing VkDevice here.
+    vkfe_legacy::set_backend(2);
+  } else {
+    vkfe_legacy::shutdown_public();
+    std::lock_guard<std::mutex> lock(g_mutex);
     shutdown_bootstrap_locked();
-    return;
   }
-  // Device creation is deferred until the Android native window is supplied
-  // through the libretro Vulkan negotiation callback.
-  initialize_instance_locked();
 }
 
 bool vulkan_requested() {
-  // The independent backend is exposed only after a complete presentable swapchain exists.
-  std::lock_guard<std::mutex> lock(g_mutex);
-  return g_requested.load(std::memory_order_acquire) && g_vk.device_ready && g_vk.swapchain_ready;
+  // Negotiation must be accepted before a VkDevice/swapchain can exist.
+  return g_requested.load(std::memory_order_acquire) &&
+         vkfe_legacy::vulkan_requested();
 }
 
 bool is_active() {
-  std::lock_guard<std::mutex> lock(g_mutex);
-  return g_vk.device_ready && g_vk.swapchain_ready;
+  return g_requested.load(std::memory_order_acquire) &&
+         vkfe_legacy::is_active();
 }
 
 bool initialize_surface(ANativeWindow* window) {
-  std::lock_guard<std::mutex> lock(g_mutex);
-  if (!g_requested.load(std::memory_order_acquire)) return false;
-  return initialize_device_locked(window);
+  // Surface/device creation is performed as part of the core negotiation.
+  // This preflight only validates that the Android window is available.
+  return g_requested.load(std::memory_order_acquire) && window != nullptr;
 }
 
-bool on_negotiation_iface(const void*, ANativeWindow*) {
-  // The independent renderer does not use the legacy libretro Vulkan interface.
-  return false;
+bool on_negotiation_iface(const void* iface, ANativeWindow* window) {
+  if (!g_requested.load(std::memory_order_acquire) || !iface || !window)
+    return false;
+  return vkfe_legacy::on_negotiation_iface(iface, window);
 }
 
 bool get_render_interface(void** out) {
-  if (out) *out = nullptr;
-  return false;
+  return g_requested.load(std::memory_order_acquire) &&
+         vkfe_legacy::get_render_interface(out);
 }
 
-void context_reset() {}
-void context_destroy() {}
+void context_reset() { vkfe_legacy::context_reset(); }
+void context_destroy() { vkfe_legacy::context_destroy(); }
 bool begin_frame() {
-  std::lock_guard<std::mutex> lock(g_mutex);
-  return g_vk.device_ready && g_vk.swapchain_ready;
+  return g_requested.load(std::memory_order_acquire) &&
+         vkfe_legacy::begin_frame();
 }
-void consume_signal_semaphore() {}
-void present(unsigned, unsigned) {
+void consume_signal_semaphore() { vkfe_legacy::consume_signal_semaphore(); }
+void present(unsigned width, unsigned height) {
+  if (g_requested.load(std::memory_order_acquire)) {
+    vkfe_legacy::present(width, height);
+    return;
+  }
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_vk.device_ready || !g_vk.swapchain_ready || !g_vk.frame_command_buffer ||
       !g_vk.frame_fence || !g_vk.graphics_queue) return;
@@ -995,8 +1003,9 @@ void present(unsigned, unsigned) {
 }
 
 void shutdown_public() {
-  std::lock_guard<std::mutex> lock(g_mutex);
   g_requested.store(false, std::memory_order_release);
+  vkfe_legacy::shutdown_public();
+  std::lock_guard<std::mutex> lock(g_mutex);
   shutdown_bootstrap_locked();
 }
 
