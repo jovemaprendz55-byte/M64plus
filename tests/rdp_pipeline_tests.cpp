@@ -355,7 +355,7 @@ void test_triangle_attribute_interpolation_16_16() {
     // Negative gradients and negative offsets retain signed arithmetic.
     assert(interpolate_triangle_attribute_16_16(
         0x00010000, -0x00001000, 0x00002000, 4, -1, &value));
-    assert(value == 0x0000c000);
+    assert(value == 0x0000a000);
 
     // Exact endpoints are accepted; values outside signed 16.16 are rejected.
     assert(interpolate_triangle_attribute_16_16(
