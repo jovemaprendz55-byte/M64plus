@@ -1923,6 +1923,12 @@ void shutdown_internal(bool force) {
 bool init_from_negotiation(
     const retro_hw_render_context_negotiation_interface_vulkan* neg,
     ANativeWindow* window) {
+  VK_LOGI("NEGOTIATION begin iface=%p window=%p version=%d create_instance=%p create_device=%p create_device2=%p",
+          static_cast<const void*>(neg), static_cast<void*>(window),
+          neg ? neg->interface_version : -1,
+          neg ? reinterpret_cast<const void*>(neg->create_instance) : nullptr,
+          neg ? reinterpret_cast<const void*>(neg->create_device) : nullptr,
+          neg ? reinterpret_cast<const void*>(neg->create_device2) : nullptr);
   VkFe& fe = g_fe;
   if (!neg || !window || !load_loader()) return false;
 
@@ -1984,6 +1990,7 @@ bool init_from_negotiation(
       fe.instance = VK_NULL_HANDLE;
   }
 
+  VK_LOGI("NEGOTIATION instance=%p", static_cast<void*>(fe.instance));
   if (fe.instance == VK_NULL_HANDLE) {
     VK_LOGE("Falha ao criar VkInstance");
     shutdown_internal(true);
@@ -2000,6 +2007,7 @@ bool init_from_negotiation(
   sci.window = window;
   VkResult surfRes =
       g_fn.createAndroidSurface(fe.instance, &sci, nullptr, &fe.surface);
+  VK_LOGI("NEGOTIATION surface result=%d handle=%p", static_cast<int>(surfRes), static_cast<void*>(fe.surface));
   if (surfRes != VK_SUCCESS || fe.surface == VK_NULL_HANDLE) {
     VK_LOGE("vkCreateAndroidSurfaceKHR falhou: %d", static_cast<int>(surfRes));
     shutdown_internal(true);
@@ -2048,6 +2056,7 @@ bool init_from_negotiation(
     devOk = create_default_device(&ctx, fe.gpu);
   }
 
+  VK_LOGI("NEGOTIATION device result=%d device=%p queue=%p gpu=%p", devOk ? 1 : 0, static_cast<void*>(ctx.device), static_cast<void*>(ctx.queue), static_cast<void*>(ctx.gpu));
   if (!devOk || ctx.device == VK_NULL_HANDLE || ctx.queue == VK_NULL_HANDLE) {
     VK_LOGE("create_device Vulkan falhou");
     shutdown_internal(true);
@@ -2080,6 +2089,7 @@ bool init_from_negotiation(
     return false;
   }
 
+  VK_LOGI("NEGOTIATION command pool ready=%p", static_cast<void*>(fe.cmdPool));
   if (!choose_swapchain_format() || !create_swapchain()) {
     VK_LOGE("Falha ao criar swapchain Vulkan");
     shutdown_internal(true);
@@ -2102,6 +2112,7 @@ bool init_from_negotiation(
             patched ? "OK" : "falhou");
   }
 #endif
+  VK_LOGI("NEGOTIATION swapchain ready images=%zu", fe.swapImages.size());
   VK_LOGI("Vulkan ativo na GPU: %s (vendor=0x%04x dev=0x%04x drv=%u.%u api=%u.%u q=%u pq=%u)",
           props.deviceName, props.vendorID, props.deviceID, drvMajor, drvMinor,
           VK_API_VERSION_MAJOR(props.apiVersion),
