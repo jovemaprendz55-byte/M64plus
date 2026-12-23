@@ -3,8 +3,9 @@
 #include <android/native_window.h>
 
 namespace vkfe_new {
-// Independent implementation. Intentionally empty until the new renderer,
-// device, queues, swapchain, synchronization and presentation are implemented.
+// New-profile adapter. Vulkan context negotiation and frame transport are
+// temporarily shared with the proven frontend; the independent RDP renderer
+// remains separate and must not create a competing VkDevice.
 void set_backend(int mode);
 bool vulkan_requested();
 bool is_active();
