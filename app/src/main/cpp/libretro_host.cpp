@@ -184,6 +184,10 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
 }
 
 void video_refresh(const void* data, unsigned width, unsigned height, size_t) {
+    static std::atomic<unsigned> refresh_count{0};
+    const unsigned refresh_n = refresh_count.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (refresh_n <= 5 || (refresh_n % 300u) == 0u)
+        LOGI("VIDEO_REFRESH n=%u data=%p size=%ux%u vulkan_active=%d", refresh_n, data, width, height, vkfe::is_active() ? 1 : 0);
     if (!vkfe::is_active()) return;
     if (width == 0 || height == 0 || data == nullptr) {
         vkfe::consume_signal_semaphore();
@@ -418,6 +422,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_window = ANativeWindow_fromSurface(env, surface);
     if (!g_window) { g_last_error = "Não foi possível criar a superfície gráfica Android."; return JNI_FALSE; }
 
+    LOGI("BOOT nativeStart: profileId=%d window=%p", profileId, static_cast<void*>(g_window));
     const char* core = env->GetStringUTFChars(corePath, nullptr);
     const char* rom = env->GetStringUTFChars(romPath, nullptr);
     const char* sys = env->GetStringUTFChars(systemDir, nullptr);
@@ -449,6 +454,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     std::fclose(file);
     if (read != rom_data.size()) { g_last_error = "Falha ao ler todos os dados da ROM."; return JNI_FALSE; }
 
+    LOGI("BOOT ROM lida: bytes=%zu core=%s", rom_data.size(), core_file.c_str());
     g_core.handle = dlopen(core_file.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (!g_core.handle) {
         const char* load_error = dlerror();
@@ -482,6 +488,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         void* h = g_core.handle; g_core = Core{}; dlclose(h); return JNI_FALSE;
     }
 
+    LOGI("BOOT core carregado e simbolos resolvidos; configurando callbacks.");
     g_core.set_environment(environment);
     g_core.set_video_refresh(video_refresh);
     g_core.set_audio_sample(audio_sample);
@@ -499,6 +506,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
              new_surface_bootstrap_ok ? "SIM" : "NAO");
     }
     g_vulkan_ready = vkfe::vulkan_requested();
+    LOGI("BOOT Vulkan probe: ready=%d backend=%d", g_vulkan_ready ? 1 : 0, profileId);
     if (!g_vulkan_ready) {
         g_last_error = profileId == 2
             ? (new_surface_bootstrap_ok
@@ -521,7 +529,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         if (profileId == 2)
             LOGI("Novo Vulkan: RDP autoral ainda sem framebuffer; usando RDP de referencia para validar apresentacao.");
     }
+    LOGI("BOOT antes de retro_init");
     g_core.init();
+    LOGI("BOOT depois de retro_init");
     if (g_core.set_controller_port_device) {
         g_core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
         LOGI("Controle do jogador 1 configurado como RETRO_DEVICE_JOYPAD (eixos LX/LY ativos)");
@@ -533,6 +543,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     game.path = rom_file.c_str();
     game.data = rom_data.data();
     game.size = rom_data.size();
+    LOGI("BOOT antes de retro_load_game");
     if (!g_core.load_game(&game)) {
         g_last_error = "O núcleo recusou a ROM ao iniciar ParaLLEl-RDP. Falha possível na negociação Vulkan ou em recurso exigido pela GPU.";
         LOGE("retro_load_game falhou; confira suporte Vulkan/ParaLLEl-RDP");
@@ -546,6 +557,7 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
         dlclose(h);
         return JNI_FALSE;
     }
+    LOGI("BOOT retro_load_game retornou true");
     g_game_loaded = true;
     retro_system_av_info av_info{};
     g_core.get_system_av_info(&av_info);
@@ -572,7 +584,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     }
     // O core inicializa o ParaLLEl-RDP no callback context_reset após a ROM
     // estar carregada e a interface Vulkan já estar disponível.
+    LOGI("BOOT antes de context_reset");
     g_hw_callback.context_reset();
+    LOGI("BOOT depois de context_reset");
     g_context_reset_done = true;
     g_last_error = "Núcleo iniciado com sucesso.";
     LOGI("Perfil Vulkan ativo: RDP de referencia, Dynarec, RSP HLE, frameskip=0, escala=1x, SSAA=off, filtros VI=off (%ux%u)",
