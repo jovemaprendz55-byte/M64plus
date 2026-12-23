@@ -220,8 +220,17 @@ bool environment(unsigned command, void* data) {
         }
         case RETRO_ENVIRONMENT_SET_HW_RENDER: {
             auto* cb = static_cast<retro_hw_render_callback*>(data);
-            if (!cb || cb->context_type != RETRO_HW_CONTEXT_VULKAN || !vkfe::vulkan_requested())
+            if (!cb) {
+                LOGE("Novo Vulkan: SET_HW_RENDER recebeu callback nulo.");
                 return false;
+            }
+            const bool requested = vkfe::vulkan_requested();
+            LOGI("Novo Vulkan: SET_HW_RENDER context_type=%d swapchain_ready=%s.",
+                 static_cast<int>(cb->context_type), requested ? "sim" : "nao");
+            if (cb->context_type != RETRO_HW_CONTEXT_VULKAN || !requested) {
+                LOGE("Novo Vulkan: recusou SET_HW_RENDER por API ou backend nao pronto.");
+                return false;
+            }
             g_hw_callback = *cb;
             cb->get_current_framebuffer = nullptr;
             cb->get_proc_address = nullptr;
@@ -234,10 +243,18 @@ bool environment(unsigned command, void* data) {
             cb->debug_context = false;
             return true;
         }
-        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE:
-            return data && g_window && vkfe::on_negotiation_iface(data, g_window);
-        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE:
-            return data && vkfe::get_render_interface(reinterpret_cast<void**>(data));
+        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+            LOGI("Novo Vulkan: core solicitou SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE; surface=%s.",
+                 g_window ? "valida" : "nula");
+            const bool ok = data && g_window && vkfe::on_negotiation_iface(data, g_window);
+            LOGI("Novo Vulkan: resultado da negociacao=%s.", ok ? "OK" : "NAO SUPORTADA");
+            return ok;
+        }
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+            const bool ok = data && vkfe::get_render_interface(reinterpret_cast<void**>(data));
+            LOGI("Novo Vulkan: GET_HW_RENDER_INTERFACE resultado=%s.", ok ? "OK" : "NAO DISPONIVEL");
+            return ok;
+        }
         case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: {
             struct NegotiationSupport { int interface_type; unsigned interface_version; };
             auto* support = static_cast<NegotiationSupport*>(data);
