@@ -54,6 +54,7 @@ struct VulkanBootstrap {
   PFN_vkBeginCommandBuffer begin_command_buffer = nullptr;
   PFN_vkEndCommandBuffer end_command_buffer = nullptr;
   PFN_vkCmdPipelineBarrier cmd_pipeline_barrier = nullptr;
+  PFN_vkCmdClearColorImage cmd_clear_color_image = nullptr;
   PFN_vkCreateFence create_fence = nullptr;
   PFN_vkDestroyFence destroy_fence = nullptr;
   PFN_vkWaitForFences wait_for_fences = nullptr;
@@ -160,6 +161,7 @@ void shutdown_bootstrap_locked() {
   g_vk.begin_command_buffer = nullptr;
   g_vk.end_command_buffer = nullptr;
   g_vk.cmd_pipeline_barrier = nullptr;
+  g_vk.cmd_clear_color_image = nullptr;
   g_vk.create_fence = nullptr;
   g_vk.destroy_fence = nullptr;
   g_vk.wait_for_fences = nullptr;
@@ -604,6 +606,7 @@ bool initialize_device_locked(ANativeWindow* window) {
   g_vk.begin_command_buffer = reinterpret_cast<PFN_vkBeginCommandBuffer>(g_vk.get_device_proc(g_vk.device, "vkBeginCommandBuffer"));
   g_vk.end_command_buffer = reinterpret_cast<PFN_vkEndCommandBuffer>(g_vk.get_device_proc(g_vk.device, "vkEndCommandBuffer"));
   g_vk.cmd_pipeline_barrier = reinterpret_cast<PFN_vkCmdPipelineBarrier>(g_vk.get_device_proc(g_vk.device, "vkCmdPipelineBarrier"));
+  g_vk.cmd_clear_color_image = reinterpret_cast<PFN_vkCmdClearColorImage>(g_vk.get_device_proc(g_vk.device, "vkCmdClearColorImage"));
   g_vk.create_fence = reinterpret_cast<PFN_vkCreateFence>(g_vk.get_device_proc(g_vk.device, "vkCreateFence"));
   g_vk.destroy_fence = reinterpret_cast<PFN_vkDestroyFence>(g_vk.get_device_proc(g_vk.device, "vkDestroyFence"));
   g_vk.wait_for_fences = reinterpret_cast<PFN_vkWaitForFences>(g_vk.get_device_proc(g_vk.device, "vkWaitForFences"));
@@ -617,7 +620,7 @@ bool initialize_device_locked(ANativeWindow* window) {
       !g_vk.destroy_image_view || !g_vk.create_semaphore ||
       !g_vk.destroy_semaphore || !g_vk.create_command_pool || !g_vk.destroy_command_pool ||
       !g_vk.allocate_command_buffers || !g_vk.reset_command_buffer ||
-      !g_vk.begin_command_buffer || !g_vk.end_command_buffer || !g_vk.cmd_pipeline_barrier ||
+      !g_vk.begin_command_buffer || !g_vk.end_command_buffer || !g_vk.cmd_pipeline_barrier || !g_vk.cmd_clear_color_image ||
       !g_vk.create_fence || !g_vk.destroy_fence || !g_vk.wait_for_fences ||
       !g_vk.reset_fences || !g_vk.acquire_next_image || !g_vk.queue_submit || !g_vk.queue_present) {
     log_error("Funcoes do VkDevice nao puderam ser carregadas.");
@@ -717,9 +720,9 @@ bool initialize_device_locked(ANativeWindow* window) {
       g_vk.swapchain_image_count > g_vk.surface_capabilities.maxImageCount)
     g_vk.swapchain_image_count = g_vk.surface_capabilities.maxImageCount;
 
-  if ((g_vk.surface_capabilities.supportedUsageFlags &
-       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
-    log_error("A superficie Android nao aceita imagens como color attachment.");
+  const VkImageUsageFlags required_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+  if ((g_vk.surface_capabilities.supportedUsageFlags & required_usage) != required_usage) {
+    log_error("A superficie Android nao suporta transfer destination para a imagem de teste.");
     return false;
   }
 
@@ -750,7 +753,7 @@ bool initialize_device_locked(ANativeWindow* window) {
   swapchain_info.imageColorSpace = g_vk.surface_format.colorSpace;
   swapchain_info.imageExtent = g_vk.swapchain_extent;
   swapchain_info.imageArrayLayers = 1;
-  swapchain_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+  swapchain_info.imageUsage = required_usage;
   swapchain_info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
   swapchain_info.queueFamilyIndexCount = 0;
   swapchain_info.pQueueFamilyIndices = nullptr;
@@ -922,18 +925,38 @@ void present(unsigned, unsigned) {
   begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
   r = g_vk.begin_command_buffer(g_vk.frame_command_buffer, &begin);
   if (r != VK_SUCCESS) { log_error("Falha ao iniciar command buffer.", r); return; }
-  VkImageMemoryBarrier barrier{};
-  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-  barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-  barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-  barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-  barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-  barrier.image = g_vk.swapchain_images[image_index];
-  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  barrier.subresourceRange.levelCount = 1;
-  barrier.subresourceRange.layerCount = 1;
-  g_vk.cmd_pipeline_barrier(g_vk.frame_command_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-      VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+  VkImageMemoryBarrier to_transfer{};
+  to_transfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  to_transfer.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  to_transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  to_transfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_transfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_transfer.image = g_vk.swapchain_images[image_index];
+  to_transfer.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  to_transfer.subresourceRange.levelCount = 1;
+  to_transfer.subresourceRange.layerCount = 1;
+  g_vk.cmd_pipeline_barrier(g_vk.frame_command_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &to_transfer);
+  VkClearColorValue clear_color{};
+  clear_color.float32[0] = 0.035f;
+  clear_color.float32[1] = 0.075f;
+  clear_color.float32[2] = 0.13f;
+  clear_color.float32[3] = 1.0f;
+  VkImageSubresourceRange clear_range{};
+  clear_range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  clear_range.levelCount = 1;
+  clear_range.layerCount = 1;
+  g_vk.cmd_clear_color_image(g_vk.frame_command_buffer, g_vk.swapchain_images[image_index], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &clear_color, 1, &clear_range);
+  VkImageMemoryBarrier to_present{};
+  to_present.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  to_present.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  to_present.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  to_present.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  to_present.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_present.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_present.image = g_vk.swapchain_images[image_index];
+  to_present.subresourceRange = clear_range;
+  g_vk.cmd_pipeline_barrier(g_vk.frame_command_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &to_present);
   r = g_vk.end_command_buffer(g_vk.frame_command_buffer);
   if (r != VK_SUCCESS) { log_error("Falha ao finalizar command buffer.", r); return; }
   r = g_vk.reset_fences(g_vk.device, 1, &g_vk.frame_fence);
