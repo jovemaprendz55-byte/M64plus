@@ -161,6 +161,31 @@ bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
     return true;
 }
 
+bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
+                                           int32_t d_de, int32_t x_offset_pixels,
+                                           int32_t edge_steps, int32_t* output) {
+    if (!output) return false;
+
+    // Each product fits in int64_t: signed 32-bit by signed 32-bit.
+    const int64_t x_delta = static_cast<int64_t>(d_dx) * x_offset_pixels;
+    const int64_t edge_delta = static_cast<int64_t>(d_de) * edge_steps;
+    int64_t value = base;
+
+    // Check additions explicitly; avoid signed overflow before range checking.
+    if ((x_delta > 0 && value > INT64_MAX - x_delta) ||
+        (x_delta < 0 && value < INT64_MIN - x_delta))
+        return false;
+    value += x_delta;
+    if ((edge_delta > 0 && value > INT64_MAX - edge_delta) ||
+        (edge_delta < 0 && value < INT64_MIN - edge_delta))
+        return false;
+    value += edge_delta;
+
+    if (value < INT32_MIN || value > INT32_MAX) return false;
+    *output = static_cast<int32_t>(value);
+    return true;
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
