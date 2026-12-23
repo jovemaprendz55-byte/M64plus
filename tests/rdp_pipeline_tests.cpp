@@ -376,6 +376,12 @@ void test_triangle_shade_coefficient_decode() {
     assert(decoded.drdy[2] == 0x0017001f);
     assert(decoded.drdy[3] == 0x00180020);
 
+    // Negative 16.16 values must retain their exact two's-complement bits.
+    words[0] = 0xffff0000u;
+    words[4] = 0x80000000u;
+    assert(decode_triangle_shade_coefficients(triangle, &decoded));
+    assert(decoded.rgba[0] == -32768);
+
     triangle.shade = false;
     assert(!decode_triangle_shade_coefficients(triangle, &decoded));
     triangle.shade = true;
