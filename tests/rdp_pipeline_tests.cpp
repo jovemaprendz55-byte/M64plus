@@ -345,6 +345,32 @@ void test_triangle_packet_sections() {
     assert(!decode_triangle_command(CommandView{0x08, nullptr, 8}, &invalid));
 }
 
+void test_triangle_attribute_interpolation_16_16() {
+    int32_t value = 0;
+    // Base + 2 horizontal pixel steps + 3 major-edge scanline steps.
+    assert(interpolate_triangle_attribute_16_16(
+        0x00010000, 0x00002000, 0x00004000, 2, 3, &value));
+    assert(value == 0x00020000);
+
+    // Negative gradients and negative offsets retain signed arithmetic.
+    assert(interpolate_triangle_attribute_16_16(
+        0x00010000, -0x00001000, 0x00002000, 4, -1, &value));
+    assert(value == 0x0000c000);
+
+    // Exact endpoints are accepted; values outside signed 16.16 are rejected.
+    assert(interpolate_triangle_attribute_16_16(
+        INT32_MAX, 0, 0, 0, 0, &value));
+    assert(value == INT32_MAX);
+    assert(!interpolate_triangle_attribute_16_16(
+        INT32_MAX, 1, 0, 1, 0, &value));
+    assert(!interpolate_triangle_attribute_16_16(
+        INT32_MIN, -1, 0, 1, 0, &value));
+    assert(!interpolate_triangle_attribute_16_16(
+        0, INT32_MAX, 0, INT32_MAX, 0, &value));
+    assert(!interpolate_triangle_attribute_16_16(
+        0, 0, 0, 0, 0, nullptr));
+}
+
 void test_triangle_shade_coefficient_decode() {
     uint32_t words[16] = {
         0x00010002u, 0x00030004u, 0x00050006u, 0x00070008u,
@@ -1181,6 +1207,7 @@ int main() {
     test_rdp_state_decoder();
     test_rdp_state_registers();
     test_triangle_packet_sections();
+    test_triangle_attribute_interpolation_16_16();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_edge_setup();
