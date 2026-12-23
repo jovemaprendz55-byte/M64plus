@@ -225,7 +225,7 @@ bool environment(unsigned command, void* data) {
                 return false;
             }
             const bool requested = vkfe::vulkan_requested();
-            LOGI("Novo Vulkan: SET_HW_RENDER context_type=%d swapchain_ready=%s.",
+            LOGI("Novo Vulkan: SET_HW_RENDER context_type=%d probe_ready=%s.",
                  static_cast<int>(cb->context_type), requested ? "sim" : "nao");
             if (cb->context_type != RETRO_HW_CONTEXT_VULKAN || !requested) {
                 LOGE("Novo Vulkan: recusou SET_HW_RENDER por API ou backend nao pronto.");
@@ -490,21 +490,20 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_input_state(input_state);
     vkfe::set_profile(profileId);
     vkfe::set_backend(2);
-    // The new renderer validates its Android VkSurface and graphics/present
-    // queue before the core is allowed to negotiate a hardware context.
-    // This is bootstrap validation only: it does not expose a render interface.
+    // Confirm that the Android window exists. VkInstance/VkDevice/swapchain
+    // are established later by the core's Vulkan context negotiation.
     bool new_surface_bootstrap_ok = true;
     if (profileId == 2) {
         new_surface_bootstrap_ok = vkfe::initialize_surface(g_window);
-        LOGI("Novo Vulkan: validacao de superficie Android e fila de apresentacao=%s",
-             new_surface_bootstrap_ok ? "OK" : "FALHOU");
+        LOGI("Novo Vulkan: janela Android disponivel para negociacao=%s",
+             new_surface_bootstrap_ok ? "SIM" : "NAO");
     }
     g_vulkan_ready = vkfe::vulkan_requested();
     if (!g_vulkan_ready) {
         g_last_error = profileId == 2
             ? (new_surface_bootstrap_ok
-                ? "Novo Vulkan: superficie Android e device validados; renderer ainda em desenvolvimento."
-                : "Novo Vulkan: falha ao criar superficie Android ou fila de apresentacao.")
+                ? "Novo Vulkan: teste inicial do backend falhou; consulte os Logs."
+                : "Novo Vulkan: janela Android indisponivel para negociacao.")
             : "Vulkan indisponível: falhou o teste básico de Vulkan/Swapchain.";
         LOGE("Vulkan ainda nao esta pronto para iniciar o jogo");
         void* h = g_core.handle;
