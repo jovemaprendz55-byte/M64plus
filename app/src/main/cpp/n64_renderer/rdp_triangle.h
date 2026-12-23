@@ -44,6 +44,14 @@ struct TriangleDepthCoefficients {
     int32_t dzdy = 0;
 };
 
+// Evaluates a signed 16.16 attribute from an edge-anchored base value.
+// x_offset_pixels is the integer-pixel offset from the current major-edge X;
+// edge_steps is the integer number of major-edge scanline steps from the base.
+// This is a mathematical fixed-point stage, not the RDP's subpixel rounding/fixup.
+bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
+                                           int32_t d_de, int32_t x_offset_pixels,
+                                           int32_t edge_steps, int32_t* output);
+
 struct TriangleEdgeSetup {
     bool left_major = false;
     uint8_t tile = 0;
