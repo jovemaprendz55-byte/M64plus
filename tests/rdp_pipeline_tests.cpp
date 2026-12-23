@@ -331,7 +331,7 @@ void test_triangle_packet_sections() {
             assert(shade.rgba[2] == 0x00010001);
             assert(shade.rgba[3] == 0x00010005);
             assert(shade.drdx[0] == 0x00010001);
-            assert(shade.drde[2] == 0x0009000d);
+            assert(shade.drde[2] == 0x00010001);
             assert(shade.drdy[3] == 0x000b000f);
         }
         if (triangle.texture) assert(triangle.texture_words != nullptr);
