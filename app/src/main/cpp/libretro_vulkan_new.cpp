@@ -880,7 +880,10 @@ bool vulkan_requested() {
   return g_requested.load(std::memory_order_acquire) && g_vk.device_ready && g_vk.swapchain_ready;
 }
 
-bool is_active() { return false; }
+bool is_active() {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  return g_vk.device_ready && g_vk.swapchain_ready;
+}
 
 bool initialize_surface(ANativeWindow* window) {
   std::lock_guard<std::mutex> lock(g_mutex);
@@ -900,7 +903,10 @@ bool get_render_interface(void** out) {
 
 void context_reset() {}
 void context_destroy() {}
-bool begin_frame() { return false; }
+bool begin_frame() {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  return g_vk.device_ready && g_vk.swapchain_ready;
+}
 void consume_signal_semaphore() {}
 void present(unsigned, unsigned) {
   std::lock_guard<std::mutex> lock(g_mutex);
