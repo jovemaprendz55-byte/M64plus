@@ -331,7 +331,7 @@ void test_triangle_packet_sections() {
             assert(shade.rgba[2] == 0x00010001);
             assert(shade.rgba[3] == 0x00010005);
             assert(shade.drdx[0] == 0x00010001);
-            assert(shade.drde[2] == 0x00010001);
+            assert(shade.drde[2] == 0x0009000d);
             assert(shade.drdy[3] == 0x000b000f);
         }
         if (triangle.texture) assert(triangle.texture_words != nullptr);
@@ -368,6 +368,12 @@ void test_triangle_shade_coefficient_decode() {
     assert(decoded.drdx[2] == 0x0007000f);
     assert(decoded.drdx[3] == 0x00080010);
     assert(decoded.drde[0] == 0x00110019);
+    assert(decoded.drde[1] == 0x0012001a);
+    assert(decoded.drde[2] == 0x0013001b);
+    assert(decoded.drde[3] == 0x0014001c);
+    assert(decoded.drdy[0] == 0x0015001d);
+    assert(decoded.drdy[1] == 0x0016001e);
+    assert(decoded.drdy[2] == 0x0017001f);
     assert(decoded.drdy[3] == 0x00180020);
 
     triangle.shade = false;
@@ -392,7 +398,7 @@ void test_triangle_texture_depth_decode_rejections() {
     triangle.texture_words = texture_words;
     triangle.texture_word_count = 16;
     texture_words[0] = 0xffff0000u;
-    texture_words[8] = 0x00000100u;
+    texture_words[8] = 0x01000000u;
     assert(decode_triangle_texture_coefficients(triangle, &texture));
     assert(texture.stw[0] == static_cast<int32_t>(0xffff0000u));
     assert(texture.dstde[0] == 0x01000000);
