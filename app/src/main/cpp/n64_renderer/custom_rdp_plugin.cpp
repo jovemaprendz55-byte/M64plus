@@ -1,5 +1,6 @@
 #include "mupen64plus-next_common.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
+#include "n64_renderer/rdp_framebuffer.h"
 #include "n64_renderer/rdp_state.h"
 #include "n64_renderer/rdp_triangle.h"
 
@@ -37,6 +38,28 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
 
     const auto state_result = n64vk::rdp::apply_state_command(command, &rdp_state);
     if (state_result == n64vk::rdp::StateCommandResult::InvalidCommand) return false;
+
+    // First executable drawing path: fill-cycle rectangles. Other RDP modes
+    // remain deliberately unsupported until their combiner/blender stages are
+    // complete; they are not sent through this fill-color writer.
+    if (command.opcode == 0x36u &&
+        ((rdp_state.other_modes_low >> 20u) & 0x3u) == 3u) {
+        n64vk::rdp::FramebufferView framebuffer{};
+        const size_t rdram_size = gfx_info.RDRAM_SIZE
+            ? static_cast<size_t>(*gfx_info.RDRAM_SIZE) : 0u;
+        if (n64vk::rdp::create_framebuffer_view(
+                reinterpret_cast<uint8_t*>(gfx_info.RDRAM), rdram_size,
+                rdp_state.color_image, &framebuffer)) {
+            if (!n64vk::rdp::rasterize_fill_rectangle(
+                    framebuffer, rdp_state.last_rectangle,
+                    rdp_state.scissor, rdp_state.fill_color)) {
+                std::printf("M64PLUS_CUSTOM_RDP fill rectangle rejected: bounds or state invalid.\\n");
+            }
+        } else {
+            std::printf("M64PLUS_CUSTOM_RDP fill rectangle skipped: unsupported color image.\\n");
+        }
+    }
+
     ++total_commands;
     return true;
 }
