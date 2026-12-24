@@ -1323,6 +1323,97 @@ void test_framebuffer_fill_color_rgba32_direct_word() {
     assert(output.b == 0x56 && output.a == 0x78);
 }
 
+
+void test_rdp_fill_rectangle_rasterization() {
+    std::vector<uint8_t> rdram(4096, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 2;
+    image.width = 8;
+    image.address = 0x100;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    ScissorState scissor{};
+    scissor.xh = 0;
+    scissor.xl = 8u * 4u;
+    scissor.yh = 0;
+    scissor.yl = 8u * 4u;
+
+    RectangleState rectangle{};
+    rectangle.xl = 2u * 4u; // left edge
+    rectangle.xh = 5u * 4u; // right edge
+    rectangle.yh = 1u * 4u; // top edge
+    rectangle.yl = 4u * 4u; // inclusive fill-cycle bottom edge
+
+    assert(rasterize_fill_rectangle(view, rectangle, scissor, 0xf80107c1u));
+
+    // The 10.2 rectangle covers pixels x=2..4 and rows y=1..4.
+    // RGBA16 fill register halves alternate by framebuffer halfword address.
+    for (uint32_t y = 1; y <= 4; ++y) {
+        Rgba8 red{}, green{}, outside{};
+        assert(read_framebuffer_pixel(view, 2, y, &red));
+        assert(read_framebuffer_pixel(view, 3, y, &green));
+        assert(red.r == 255 && red.g == 0 && red.b == 0 && red.a == 255);
+        assert(green.r == 0 && green.g == 255 && green.b == 0 && green.a == 255);
+        assert(read_framebuffer_pixel(view, 5, y, &outside));
+        assert(outside.r == 0 && outside.g == 0 && outside.b == 0 && outside.a == 0);
+    }
+    Rgba8 outside_row{};
+    assert(read_framebuffer_pixel(view, 3, 5, &outside_row));
+    assert(outside_row.r == 0 && outside_row.g == 0 &&
+           outside_row.b == 0 && outside_row.a == 0);
+}
+
+void test_rdp_fill_rectangle_scissor_and_bounds() {
+    std::vector<uint8_t> rdram(4096, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 3;
+    image.width = 8;
+    image.address = 0x100;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    ScissorState scissor{};
+    scissor.xh = 3u * 4u;
+    scissor.xl = 4u * 4u;
+    scissor.yh = 2u * 4u;
+    scissor.yl = 3u * 4u;
+
+    RectangleState rectangle{};
+    rectangle.xl = 1u * 4u;
+    rectangle.xh = 6u * 4u;
+    rectangle.yh = 0;
+    rectangle.yl = 6u * 4u;
+
+    assert(rasterize_fill_rectangle(view, rectangle, scissor, 0x12345678u));
+    Rgba8 clipped{}, left{}, right{}, above{}, below{};
+    assert(read_framebuffer_pixel(view, 3, 2, &clipped));
+    assert(clipped.r == 0x12 && clipped.g == 0x34);
+    assert(clipped.b == 0x56 && clipped.a == 0x78);
+    assert(read_framebuffer_pixel(view, 2, 2, &left));
+    assert(read_framebuffer_pixel(view, 4, 2, &right));
+    assert(read_framebuffer_pixel(view, 3, 1, &above));
+    assert(read_framebuffer_pixel(view, 3, 3, &below));
+    assert(left.r == 0 && right.r == 0 && above.r == 0 && below.r == 0);
+
+    std::vector<uint8_t> short_rdram(64, 0);
+    image.address = 0x3e;
+    image.size = 2;
+    FramebufferView short_view{};
+    assert(create_framebuffer_view(short_rdram.data(), short_rdram.size(),
+                                   image, &short_view));
+    ScissorState full_scissor{};
+    full_scissor.xh = 0;
+    full_scissor.xl = 8u * 4u;
+    full_scissor.yh = 0;
+    full_scissor.yl = 8u * 4u;
+    assert(!rasterize_fill_rectangle(short_view, rectangle,
+                                     full_scissor, 0xf80107c1u));
+    for (uint8_t value : short_rdram) assert(value == 0);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -1349,6 +1440,8 @@ void test_framebuffer_view_rejects_unsupported_images() {
 } // namespace
 
 int main() {
+    test_rdp_fill_rectangle_rasterization();
+    test_rdp_fill_rectangle_scissor_and_bounds();
     test_framebuffer_fill_color_rgba16_alternates_halves();
     test_framebuffer_fill_color_uses_framebuffer_base_parity();
     test_framebuffer_fill_color_rgba32_direct_word();
