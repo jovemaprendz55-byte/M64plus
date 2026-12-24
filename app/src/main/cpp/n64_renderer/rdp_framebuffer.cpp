@@ -1,0 +1,134 @@
+#include "rdp_framebuffer.h"
+
+#include <limits>
+
+namespace n64vk { namespace rdp {
+namespace {
+
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && \
+    (__BYTE_ORDER__ == __ORDER_BIG_ENDIAN__)
+constexpr uint32_t kByteAddressXor = 0u;
+#else
+// Mupen64Plus stores N64 big-endian bytes in 32-bit-swizzled host RDRAM.
+constexpr uint32_t kByteAddressXor = 3u;
+#endif
+
+bool valid_view(const FramebufferView& view) {
+    return view.rdram != nullptr && view.width != 0 &&
+           view.format == 0 && (view.size == 2 || view.size == 3);
+}
+
+bool pixel_byte_address(const FramebufferView& view, uint32_t x, uint32_t y,
+                        uint32_t byte_in_pixel, uint32_t* output) {
+    if (!output || !valid_view(view) || x >= view.width) return false;
+    const uint64_t pixel = static_cast<uint64_t>(y) * view.width + x;
+    const uint64_t bytes_per_pixel = view.size == 2 ? 2u : 4u;
+    const uint64_t address = static_cast<uint64_t>(view.address) +
+                             pixel * bytes_per_pixel + byte_in_pixel;
+    if (byte_in_pixel >= bytes_per_pixel ||
+        address >= static_cast<uint64_t>(view.rdram_size) ||
+        address > std::numeric_limits<uint32_t>::max())
+        return false;
+    const size_t host_offset = rdram_host_byte_offset(static_cast<uint32_t>(address));
+    if (host_offset >= view.rdram_size) return false;
+    *output = static_cast<uint32_t>(address);
+    return true;
+}
+
+bool write_rdram_byte(const FramebufferView& view, uint32_t n64_address,
+                      uint8_t value) {
+    const size_t offset = rdram_host_byte_offset(n64_address);
+    if (offset >= view.rdram_size) return false;
+    view.rdram[offset] = value;
+    return true;
+}
+
+bool read_rdram_byte(const FramebufferView& view, uint32_t n64_address,
+                     uint8_t* output) {
+    if (!output) return false;
+    const size_t offset = rdram_host_byte_offset(n64_address);
+    if (offset >= view.rdram_size) return false;
+    *output = view.rdram[offset];
+    return true;
+}
+
+uint8_t expand5(uint16_t value) {
+    const uint8_t v = static_cast<uint8_t>(value & 0x1fu);
+    return static_cast<uint8_t>((v << 3u) | (v >> 2u));
+}
+
+} // namespace
+
+size_t rdram_host_byte_offset(uint32_t n64_byte_address) {
+    return static_cast<size_t>(n64_byte_address ^ kByteAddressXor);
+}
+
+bool create_framebuffer_view(uint8_t* rdram, size_t rdram_size,
+                            const ImageState& image, FramebufferView* output) {
+    if (!output || !rdram || image.format != 0 ||
+        (image.size != 2 && image.size != 3) || image.width == 0 ||
+        static_cast<uint64_t>(image.address) >= rdram_size)
+        return false;
+
+    const FramebufferView view{
+        rdram, rdram_size, image.address, image.width, image.format, image.size
+    };
+    *output = view;
+    return true;
+}
+
+bool write_framebuffer_pixel(const FramebufferView& view, uint32_t x,
+                             uint32_t y, const Rgba8& color) {
+    if (!valid_view(view)) return false;
+    const uint32_t bytes_per_pixel = view.size == 2 ? 2u : 4u;
+    uint32_t addresses[4] = {};
+    for (uint32_t i = 0; i < bytes_per_pixel; ++i) {
+        if (!pixel_byte_address(view, x, y, i, &addresses[i])) return false;
+    }
+
+    if (view.size == 2) {
+        const uint16_t packed = static_cast<uint16_t>(
+            ((static_cast<uint16_t>(color.r) >> 3u) << 11u) |
+            ((static_cast<uint16_t>(color.g) >> 3u) << 6u) |
+            ((static_cast<uint16_t>(color.b) >> 3u) << 1u) |
+            (color.a >= 128u ? 1u : 0u));
+        return write_rdram_byte(view, addresses[0],
+                                static_cast<uint8_t>(packed >> 8u)) &&
+               write_rdram_byte(view, addresses[1],
+                                static_cast<uint8_t>(packed & 0xffu));
+    }
+
+    return write_rdram_byte(view, addresses[0], color.r) &&
+           write_rdram_byte(view, addresses[1], color.g) &&
+           write_rdram_byte(view, addresses[2], color.b) &&
+           write_rdram_byte(view, addresses[3], color.a);
+}
+
+bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
+                            uint32_t y, Rgba8* output) {
+    if (!output || !valid_view(view)) return false;
+    const uint32_t bytes_per_pixel = view.size == 2 ? 2u : 4u;
+    uint32_t addresses[4] = {};
+    uint8_t bytes[4] = {};
+    for (uint32_t i = 0; i < bytes_per_pixel; ++i) {
+        if (!pixel_byte_address(view, x, y, i, &addresses[i]) ||
+            !read_rdram_byte(view, addresses[i], &bytes[i]))
+            return false;
+    }
+
+    Rgba8 color{};
+    if (view.size == 2) {
+        const uint16_t packed = static_cast<uint16_t>(
+            (static_cast<uint16_t>(bytes[0]) << 8u) | bytes[1]);
+        color.r = expand5(static_cast<uint16_t>(packed >> 11u));
+        color.g = expand5(static_cast<uint16_t>(packed >> 6u));
+        color.b = expand5(static_cast<uint16_t>(packed >> 1u));
+        color.a = (packed & 1u) ? 255u : 0u;
+    } else {
+        color = Rgba8{bytes[0], bytes[1], bytes[2], bytes[3]};
+    }
+    *output = color;
+    return true;
+}
+
+} } // namespace n64vk::rdp
