@@ -486,8 +486,9 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     g_core.set_custom_rdp_enabled = reinterpret_cast<set_custom_rdp_enabled_t>(
         dlsym(g_core.handle, "plugin_set_custom_rdp_enabled"));
     if (profileId == 2 && !g_core.set_custom_rdp_enabled) {
-        g_last_error = "O núcleo não contém o adaptador RDP original do perfil 2.";
-        void* h = g_core.handle; g_core = Core{}; dlclose(h); return JNI_FALSE;
+        // This hook is optional: the reference RDP remains the active renderer.
+        // Do not abort core startup when a build omits the experimental adapter.
+        LOGI("Novo Vulkan: hook RDP autoral ausente; continuando com RDP de referencia.");
     }
 
     LOGI("BOOT core carregado e simbolos resolvidos; configurando callbacks.");
