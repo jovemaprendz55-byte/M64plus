@@ -104,6 +104,38 @@ bool write_framebuffer_pixel(const FramebufferView& view, uint32_t x,
            write_rdram_byte(view, addresses[3], color.a);
 }
 
+bool write_fill_color_pixel(const FramebufferView& view, uint32_t x,
+                            uint32_t y, uint32_t fill_color) {
+    if (!valid_view(view)) return false;
+    const uint32_t bytes_per_pixel = view.size == 2 ? 2u : 4u;
+    uint32_t addresses[4] = {};
+    for (uint32_t i = 0; i < bytes_per_pixel; ++i) {
+        if (!pixel_byte_address(view, x, y, i, &addresses[i])) return false;
+    }
+
+    if (view.size == 2) {
+        const uint64_t pixel_index =
+            (static_cast<uint64_t>(view.address) >> 1u) +
+            static_cast<uint64_t>(y) * view.width + x;
+        const uint16_t value = (pixel_index & 1u)
+            ? static_cast<uint16_t>(fill_color & 0xffffu)
+            : static_cast<uint16_t>(fill_color >> 16u);
+        return write_rdram_byte(view, addresses[0],
+                                static_cast<uint8_t>(value >> 8u)) &&
+               write_rdram_byte(view, addresses[1],
+                                static_cast<uint8_t>(value & 0xffu));
+    }
+
+    return write_rdram_byte(view, addresses[0],
+                            static_cast<uint8_t>(fill_color >> 24u)) &&
+           write_rdram_byte(view, addresses[1],
+                            static_cast<uint8_t>(fill_color >> 16u)) &&
+           write_rdram_byte(view, addresses[2],
+                            static_cast<uint8_t>(fill_color >> 8u)) &&
+           write_rdram_byte(view, addresses[3],
+                            static_cast<uint8_t>(fill_color & 0xffu));
+}
+
 bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
                             uint32_t y, Rgba8* output) {
     if (!output || !valid_view(view)) return false;
