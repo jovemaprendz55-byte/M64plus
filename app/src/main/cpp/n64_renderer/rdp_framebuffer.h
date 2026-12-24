@@ -32,6 +32,12 @@ bool write_framebuffer_pixel(const FramebufferView& view, uint32_t x,
 // including the framebuffer base address.
 bool write_fill_color_pixel(const FramebufferView& view, uint32_t x,
                             uint32_t y, uint32_t fill_color);
+// Rasterizes the RDP fill-cycle rectangle into the currently selected color
+// image. Copy/one-cycle/two-cycle modes are intentionally not handled here.
+bool rasterize_fill_rectangle(const FramebufferView& view,
+                              const RectangleState& rectangle,
+                              const ScissorState& scissor,
+                              uint32_t fill_color);
 bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
                             uint32_t y, Rgba8* output);
 
