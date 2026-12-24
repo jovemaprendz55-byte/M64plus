@@ -465,21 +465,21 @@ Java_com_m64plus_app_LibretroBridge_nativeStart(
     }
 #define LOAD(name) do { LOGI("BOOT antes do simbolo retro_" #name); if (!load_symbol(g_core.name, "retro_" #name)) { g_last_error = "Símbolo obrigatório do núcleo ausente: retro_" #name; LOGE("BOOT simbolo ausente: retro_" #name); void* h=g_core.handle; g_core=Core{}; dlclose(h); return JNI_FALSE; } LOGI("BOOT simbolo OK: retro_" #name); } while (0)
     LOGI("BOOT depois de dlopen core: handle=%p", g_core.handle);
-    LOAD(set_environment)
-    LOAD(set_video_refresh)
-    LOAD(set_audio_sample)
-    LOAD(set_audio_sample_batch)
-    LOAD(set_input_poll)
-    LOAD(set_input_state)
-    LOAD(init)
-    LOAD(deinit)
-    LOAD(load_game)
-    LOAD(unload_game)
-    LOAD(run)
-    LOAD(get_system_av_info)
-    LOAD(serialize_size)
-    LOAD(serialize)
-    LOAD(unserialize)
+    LOAD(set_environment);
+    LOAD(set_video_refresh);
+    LOAD(set_audio_sample);
+    LOAD(set_audio_sample_batch);
+    LOAD(set_input_poll);
+    LOAD(set_input_state);
+    LOAD(init);
+    LOAD(deinit);
+    LOAD(load_game);
+    LOAD(unload_game);
+    LOAD(run);
+    LOAD(get_system_av_info);
+    LOAD(serialize_size);
+    LOAD(serialize);
+    LOAD(unserialize);
 #undef LOAD
     // Select RetroPad + analog stick on player 1; digital buttons remain available.
     load_symbol(g_core.set_controller_port_device, "retro_set_controller_port_device");
