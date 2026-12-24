@@ -2,6 +2,7 @@
 #include "n64_renderer/rdp_dma_reader.h"
 #include "n64_renderer/rdp_dma_pipeline.h"
 #include "n64_renderer/rdp_state.h"
+#include "n64_renderer/rdp_framebuffer.h"
 #include "n64_renderer/rdp_triangle.h"
 
 #include <cassert>
@@ -1194,9 +1195,83 @@ void test_dma_rejections() {
     assert(read_dma_commands(0, 8, true, memory, output, 2).status ==
            DmaReadStatus::InvalidInput);
 }
+
+void test_framebuffer_rgba16_roundtrip() {
+    std::vector<uint8_t> rdram(256, 0);
+    ImageState image{};
+    image.format = 0; // RGBA
+    image.size = 2;   // 16-bit
+    image.width = 3;
+    image.address = 0x20;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    const Rgba8 input{255, 127, 31, 200};
+    assert(write_framebuffer_pixel(view, 2, 1, input));
+    Rgba8 output{};
+    assert(read_framebuffer_pixel(view, 2, 1, &output));
+    assert(output.r == 255);
+    assert(output.g == 123);
+    assert(output.b == 24);
+    assert(output.a == 255);
+    assert(!write_framebuffer_pixel(view, 3, 1, input));
+    assert(!read_framebuffer_pixel(view, 0, 0, nullptr));
+}
+
+void test_framebuffer_rgba32_stride_and_bounds() {
+    std::vector<uint8_t> rdram(256, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 3; // 32-bit
+    image.width = 3;
+    image.address = 0x20;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    const Rgba8 input{0x12, 0x34, 0x56, 0x78};
+    // Pixel (2,1) is the sixth pixel: base + (1*3+2)*4.
+    assert(write_framebuffer_pixel(view, 2, 1, input));
+    Rgba8 output{};
+    assert(read_framebuffer_pixel(view, 2, 1, &output));
+    assert(output.r == input.r && output.g == input.g);
+    assert(output.b == input.b && output.a == input.a);
+
+    FramebufferView near_end = view;
+    near_end.address = 252;
+    near_end.width = 2;
+    assert(!write_framebuffer_pixel(near_end, 1, 0, input));
+    assert(!read_framebuffer_pixel(near_end, 1, 0, &output));
+}
+
+void test_framebuffer_view_rejects_unsupported_images() {
+    std::vector<uint8_t> rdram(64, 0);
+    ImageState image{};
+    image.width = 8;
+    image.address = 0;
+    FramebufferView view{};
+
+    image.format = 3;
+    image.size = 2;
+    assert(!create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    image.format = 0;
+    image.size = 1;
+    assert(!create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    image.size = 2;
+    image.width = 0;
+    assert(!create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    image.width = 8;
+    image.address = 64;
+    assert(!create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    assert(!create_framebuffer_view(nullptr, rdram.size(), image, &view));
+    assert(!create_framebuffer_view(rdram.data(), rdram.size(), image, nullptr));
+}
+
 } // namespace
 
 int main() {
+    test_framebuffer_rgba16_roundtrip();
+    test_framebuffer_rgba32_stride_and_bounds();
+    test_framebuffer_view_rejects_unsupported_images();
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
