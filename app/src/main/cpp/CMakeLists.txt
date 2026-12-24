@@ -23,6 +23,18 @@ target_link_options(m64plus_libretro PRIVATE -flto=thin)
 target_compile_definitions(m64plus_libretro PRIVATE VK_USE_PLATFORM_ANDROID_KHR=1)
 target_link_libraries(m64plus_libretro PRIVATE ${log-lib} ${android-lib} dl)
 
+# Teste isolado do RDP autoral. Não seleciona nem substitui o renderer dos jogos.
+add_library(m64plus_rdp_diagnostic SHARED
+    rdp_diagnostic_jni.cpp
+    n64_renderer/rdp_command_stream.cpp
+    n64_renderer/rdp_state.cpp
+    n64_renderer/rdp_triangle.cpp
+    n64_renderer/rdp_framebuffer.cpp
+)
+target_include_directories(m64plus_rdp_diagnostic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(m64plus_rdp_diagnostic PRIVATE -O2)
+target_link_libraries(m64plus_rdp_diagnostic PRIVATE ${log-lib})
+
 # Diagnóstico independente do backend Glide64mk2; não altera o host Vulkan.
 add_library(m64plus_glide_probe SHARED glide64_probe.cpp)
 target_compile_options(m64plus_glide_probe PRIVATE -O2)
