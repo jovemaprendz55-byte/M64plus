@@ -29,8 +29,61 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
         n64vk::rdp::TriangleEdgeSetup edge{};
         if (!n64vk::rdp::decode_triangle_command(command, &triangle) ||
             !n64vk::rdp::decode_triangle_edge_setup(triangle, &edge)) return false;
-        // Edge setup is now decoded into signed fixed-point coordinates and
-        // slopes. Rasterization and attribute interpolation are later stages.
+        // Edge setup is decoded into signed fixed-point coordinates. The
+        // first conservative execution path is deliberately restricted to
+        // flat, untextured, non-depth triangles. Shaded/textured/depth triangles
+        // are accepted by the decoder but not drawn until their pixel pipeline
+        // stages are implemented.
+        if (!triangle.shade && !triangle.texture && !triangle.depth &&
+            gfx_info.RDRAM && gfx_info.RDRAM_SIZE) {
+            n64vk::rdp::FramebufferView framebuffer{};
+            const size_t rdram_size = static_cast<size_t>(*gfx_info.RDRAM_SIZE);
+            if (n64vk::rdp::create_framebuffer_view(
+                    reinterpret_cast<uint8_t*>(gfx_info.RDRAM), rdram_size,
+                    rdp_state.color_image, &framebuffer)) {
+                const int32_t first_row = (static_cast<int32_t>(edge.yh) + 3) / 4;
+                const int32_t last_row = static_cast<int32_t>(edge.yl) / 4;
+                const int32_t scissor_top =
+                    (static_cast<int32_t>(rdp_state.scissor.yh) + 3) / 4;
+                const int32_t scissor_bottom =
+                    static_cast<int32_t>(rdp_state.scissor.yl) / 4;
+                const uint32_t bytes_per_pixel =
+                    framebuffer.size == 2u ? 2u : 4u;
+                const uint64_t available =
+                    rdram_size > framebuffer.address
+                        ? static_cast<uint64_t>(rdram_size - framebuffer.address) : 0u;
+                const uint64_t row_bytes =
+                    static_cast<uint64_t>(framebuffer.width) * bytes_per_pixel;
+                const uint32_t max_rows = row_bytes
+                    ? static_cast<uint32_t>(available / row_bytes) : 0u;
+                const int32_t top = first_row > scissor_top ? first_row : scissor_top;
+                int32_t bottom = last_row < scissor_bottom ? last_row : scissor_bottom;
+                if (max_rows == 0u) bottom = -1;
+                else if (bottom >= static_cast<int32_t>(max_rows))
+                    bottom = static_cast<int32_t>(max_rows) - 1;
+
+                const uint32_t packed = rdp_state.primitive_color;
+                const n64vk::rdp::Rgba8 flat_color{
+                    static_cast<uint8_t>(packed >> 24u),
+                    static_cast<uint8_t>(packed >> 16u),
+                    static_cast<uint8_t>(packed >> 8u),
+                    static_cast<uint8_t>(packed)};
+                for (int32_t y = top; y <= bottom; ++y) {
+                    n64vk::rdp::TriangleSubscanlineSpan spans[4]{};
+                    if (!n64vk::rdp::prepare_triangle_coverage_row(
+                            edge, static_cast<int16_t>(y), rdp_state.scissor,
+                            framebuffer.width, spans))
+                        return false;
+                    for (uint32_t x = 0; x < framebuffer.width; ++x) {
+                        if (n64vk::rdp::triangle_pixel_coverage_value(
+                                spans, static_cast<int32_t>(x)) != 0u &&
+                            !n64vk::rdp::write_framebuffer_pixel(
+                                framebuffer, x, static_cast<uint32_t>(y), flat_color))
+                            return false;
+                    }
+                }
+            }
+        }
         ++total_triangles;
         ++total_commands;
         return true;
