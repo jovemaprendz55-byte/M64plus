@@ -71,7 +71,7 @@ m64p_error CALL customPluginGetVersion(m64p_plugin_type* type, int* plugin_versi
     if (type) *type = M64PLUGIN_GFX;
     if (plugin_version) *plugin_version = 0x020000;
     if (api_version) *api_version = 0x020000;
-    if (name) *name = "M64plus Original RDP (command input)";
+    if (name) *name = "M64plus Original RDP (fill-cycle prototype)";
     if (capabilities) *capabilities = 0;
     return M64ERR_SUCCESS;
 }
