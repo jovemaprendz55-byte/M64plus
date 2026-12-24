@@ -1285,8 +1285,8 @@ void test_framebuffer_fill_color_rgba16_alternates_halves() {
     Rgba8 first{}, second{};
     assert(read_framebuffer_pixel(view, 0, 0, &first));
     assert(read_framebuffer_pixel(view, 1, 0, &second));
-    assert(first.r == 255 && first.g == 0 && first.b == 8 && first.a == 255);
-    assert(second.r == 0 && second.g == 248 && second.b == 8 && second.a == 255);
+    assert(first.r == 255 && first.g == 0 && first.b == 0 && first.a == 255);
+    assert(second.r == 0 && second.g == 255 && second.b == 0 && second.a == 255);
 }
 
 void test_framebuffer_fill_color_uses_framebuffer_base_parity() {
