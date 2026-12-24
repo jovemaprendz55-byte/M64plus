@@ -1262,6 +1262,67 @@ void test_framebuffer_rgba32_stride_and_bounds() {
     assert(!read_framebuffer_pixel(near_end, 1, 0, &output));
 }
 
+
+void test_framebuffer_fill_color_rgba16_alternates_halves() {
+    std::vector<uint8_t> rdram(128, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 2;
+    image.width = 2;
+    image.address = 0x20;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    const uint32_t fill_color = 0xf80107c1u;
+    assert(write_fill_color_pixel(view, 0, 0, fill_color));
+    assert(write_fill_color_pixel(view, 1, 0, fill_color));
+
+    // RDRAM byte lanes are word-swizzled on little-endian hosts.
+    // Pixel 0 selects the high half; pixel 1 selects the low half.
+    assert(rdram[0x23] == 0xf8 && rdram[0x22] == 0x01);
+    assert(rdram[0x21] == 0x07 && rdram[0x20] == 0xc1);
+
+    Rgba8 first{}, second{};
+    assert(read_framebuffer_pixel(view, 0, 0, &first));
+    assert(read_framebuffer_pixel(view, 1, 0, &second));
+    assert(first.r == 255 && first.g == 0 && first.b == 8 && first.a == 255);
+    assert(second.r == 0 && second.g == 248 && second.b == 8 && second.a == 255);
+}
+
+void test_framebuffer_fill_color_uses_framebuffer_base_parity() {
+    std::vector<uint8_t> rdram(128, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 2;
+    image.width = 1;
+    image.address = 0x22; // The first framebuffer halfword has odd parity.
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    assert(write_fill_color_pixel(view, 0, 0, 0xf80107c1u));
+    // Odd framebuffer halfword address chooses the low half (0x07c1).
+    assert(rdram[0x21] == 0x07 && rdram[0x20] == 0xc1);
+}
+
+void test_framebuffer_fill_color_rgba32_direct_word() {
+    std::vector<uint8_t> rdram(128, 0);
+    ImageState image{};
+    image.format = 0;
+    image.size = 3;
+    image.width = 2;
+    image.address = 0x20;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    assert(write_fill_color_pixel(view, 1, 0, 0x12345678u));
+    assert(rdram[0x27] == 0x12 && rdram[0x26] == 0x34);
+    assert(rdram[0x25] == 0x56 && rdram[0x24] == 0x78);
+    Rgba8 output{};
+    assert(read_framebuffer_pixel(view, 1, 0, &output));
+    assert(output.r == 0x12 && output.g == 0x34);
+    assert(output.b == 0x56 && output.a == 0x78);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -1288,6 +1349,9 @@ void test_framebuffer_view_rejects_unsupported_images() {
 } // namespace
 
 int main() {
+    test_framebuffer_fill_color_rgba16_alternates_halves();
+    test_framebuffer_fill_color_uses_framebuffer_base_parity();
+    test_framebuffer_fill_color_rgba32_direct_word();
     test_framebuffer_rgba16_roundtrip();
     test_framebuffer_rgba32_stride_and_bounds();
     test_framebuffer_view_rejects_unsupported_images();
