@@ -77,13 +77,15 @@ void test_rdp_state_registers() {
     assert(state.last_rectangle.xh == 12 && state.last_rectangle.yh == 16);
     assert(state.last_rectangle.xl == 200 && state.last_rectangle.yl == 220);
 
-    const uint32_t texture_rectangle[] = {
+    const uint32_t texture_rectangle[4] = {
         0x24000000u | (180u << 12) | 200u,
-        (20u << 12) | 24u
+        (20u << 12) | 24u,
+        0u, 0u
     };
-    const uint32_t flipped_rectangle[] = {
+    const uint32_t flipped_rectangle[4] = {
         0x25000000u | (160u << 12) | 176u,
-        (28u << 12) | 32u
+        (28u << 12) | 32u,
+        0u, 0u
     };
     assert(apply_state_command(CommandView{0x24, texture_rectangle, 4}, &state) ==
            StateCommandResult::Applied);
