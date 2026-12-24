@@ -1,4 +1,5 @@
 #include "rdp_framebuffer.h"
+#include "rdp_triangle.h"
 
 #include <limits>
 
@@ -134,6 +135,66 @@ bool write_fill_color_pixel(const FramebufferView& view, uint32_t x,
                             static_cast<uint8_t>(fill_color >> 8u)) &&
            write_rdram_byte(view, addresses[3],
                             static_cast<uint8_t>(fill_color & 0xffu));
+}
+
+bool rasterize_fill_rectangle(const FramebufferView& view,
+                              const RectangleState& rectangle,
+                              const ScissorState& scissor,
+                              uint32_t fill_color) {
+    if (!valid_view(view) || rectangle.xl >= rectangle.xh ||
+        rectangle.yh > rectangle.yl || scissor.xh >= scissor.xl ||
+        scissor.yh >= scissor.yl)
+        return false;
+
+    // RDP coordinates are 10.2. The fill-cycle lower Y edge is extended
+    // through the final sub-scanline, matching the hardware fill rule.
+    const uint16_t bottom = static_cast<uint16_t>(rectangle.yl | 3u);
+    TriangleEdgeSetup edges{};
+    edges.left_major = false;
+    edges.yh = static_cast<int16_t>(rectangle.yh);
+    edges.ym = static_cast<int16_t>(bottom);
+    edges.yl = static_cast<int16_t>(bottom);
+    edges.xh = static_cast<int32_t>(rectangle.xh) << 14u;
+    edges.xm = static_cast<int32_t>(rectangle.xl) << 14u;
+    edges.xl = edges.xm;
+
+    const int32_t first_row = static_cast<int32_t>(rectangle.yh) / 4;
+    const int32_t last_row = (static_cast<int32_t>(bottom) - 1) / 4;
+    if (last_row < first_row) return true;
+
+    // Preflight all covered pixels first. A framebuffer that reaches beyond
+    // RDRAM must fail without leaving a partially drawn rectangle behind.
+    for (int32_t y = first_row; y <= last_row; ++y) {
+        TriangleSubscanlineSpan spans[4]{};
+        if (!prepare_triangle_coverage_row(edges, static_cast<int16_t>(y),
+                                           scissor, view.width, spans))
+            return false;
+        for (uint32_t x = 0; x < view.width; ++x) {
+            if (triangle_pixel_coverage_value(spans, static_cast<int32_t>(x)) == 0)
+                continue;
+            uint32_t addresses[4] = {};
+            const uint32_t bytes_per_pixel = view.size == 2 ? 2u : 4u;
+            for (uint32_t byte = 0; byte < bytes_per_pixel; ++byte) {
+                if (!pixel_byte_address(view, x, static_cast<uint32_t>(y),
+                                        byte, &addresses[byte]))
+                    return false;
+            }
+        }
+    }
+
+    for (int32_t y = first_row; y <= last_row; ++y) {
+        TriangleSubscanlineSpan spans[4]{};
+        if (!prepare_triangle_coverage_row(edges, static_cast<int16_t>(y),
+                                           scissor, view.width, spans))
+            return false;
+        for (uint32_t x = 0; x < view.width; ++x) {
+            if (triangle_pixel_coverage_value(spans, static_cast<int32_t>(x)) != 0 &&
+                !write_fill_color_pixel(view, x, static_cast<uint32_t>(y),
+                                        fill_color))
+                return false;
+        }
+    }
+    return true;
 }
 
 bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
