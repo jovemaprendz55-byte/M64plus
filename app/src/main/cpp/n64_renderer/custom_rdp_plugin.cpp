@@ -53,10 +53,10 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
             if (!n64vk::rdp::rasterize_fill_rectangle(
                     framebuffer, rdp_state.last_rectangle,
                     rdp_state.scissor, rdp_state.fill_color)) {
-                std::printf("M64PLUS_CUSTOM_RDP fill rectangle rejected: bounds or state invalid.\\n");
+                std::printf("M64PLUS_CUSTOM_RDP fill rectangle rejected: bounds or state invalid.\n");
             }
         } else {
-            std::printf("M64PLUS_CUSTOM_RDP fill rectangle skipped: unsupported color image.\\n");
+            std::printf("M64PLUS_CUSTOM_RDP fill rectangle skipped: unsupported color image.\n");
         }
     }
 
