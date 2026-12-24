@@ -301,13 +301,13 @@ StateCommandResult apply_state_command(const CommandView& command, RdpState* sta
         t.shift_s = static_cast<uint8_t>(field(lo, 0, 15));
         break;
     }
-    case 0x36: // Fill Rectangle
-    case 0x24: // Texture Rectangle
-    case 0x25: // Texture Rectangle Flip
-        state->last_rectangle.xh = static_cast<uint16_t>(field(hi, 12, 0xfff));
-        state->last_rectangle.yh = static_cast<uint16_t>(field(hi, 0, 0xfff));
-        state->last_rectangle.xl = static_cast<uint16_t>(field(lo, 12, 0xfff));
-        state->last_rectangle.yl = static_cast<uint16_t>(field(lo, 0, 0xfff));
+    case 0x36: // Fill Rectangle: first word is XL/YL, second is XH/YH.
+    case 0x24: // Texture Rectangle uses the same rectangle word ordering.
+    case 0x25: // Texture Rectangle Flip uses the same rectangle word ordering.
+        state->last_rectangle.xl = static_cast<uint16_t>(field(hi, 12, 0xfff));
+        state->last_rectangle.yl = static_cast<uint16_t>(field(hi, 0, 0xfff));
+        state->last_rectangle.xh = static_cast<uint16_t>(field(lo, 12, 0xfff));
+        state->last_rectangle.yh = static_cast<uint16_t>(field(lo, 0, 0xfff));
         break;
     case 0x37: state->fill_color = lo; break;
     case 0x38: state->fog_color = lo; break;
