@@ -69,14 +69,31 @@ void test_rdp_state_registers() {
     assert(state.combine_mode.cycle[0].rgb_b == ((0x89abcdefu >> 28) & 0x0fu));
 
     const uint32_t rectangle[] = {
-        0x36000000u | (12u << 12) | 16u,
-        (200u << 12) | 220u
+        0x36000000u | (200u << 12) | 220u, // XL/YL
+        (12u << 12) | 16u                  // XH/YH
     };
     const CommandView rect{0x36, rectangle, 2};
     assert(apply_state_command(rect, &state) == StateCommandResult::Applied);
     assert(state.last_rectangle.xh == 12 && state.last_rectangle.yh == 16);
     assert(state.last_rectangle.xl == 200 && state.last_rectangle.yl == 220);
-    assert(state.commands_applied == 6);
+
+    const uint32_t texture_rectangle[] = {
+        0x24000000u | (180u << 12) | 200u,
+        (20u << 12) | 24u
+    };
+    const uint32_t flipped_rectangle[] = {
+        0x25000000u | (160u << 12) | 176u,
+        (28u << 12) | 32u
+    };
+    assert(apply_state_command(CommandView{0x24, texture_rectangle, 4}, &state) ==
+           StateCommandResult::Applied);
+    assert(state.last_rectangle.xh == 20 && state.last_rectangle.yh == 24);
+    assert(state.last_rectangle.xl == 180 && state.last_rectangle.yl == 200);
+    assert(apply_state_command(CommandView{0x25, flipped_rectangle, 4}, &state) ==
+           StateCommandResult::Applied);
+    assert(state.last_rectangle.xh == 28 && state.last_rectangle.yh == 32);
+    assert(state.last_rectangle.xl == 160 && state.last_rectangle.yl == 176);
+    assert(state.commands_applied == 8);
 }
 
 void test_combine_mode_decode() {
