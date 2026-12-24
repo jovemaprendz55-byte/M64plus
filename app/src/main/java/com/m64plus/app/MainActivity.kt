@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun M64plusApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showRdpDiagnostic by remember { mutableStateOf(false) }
     var scannedRoms by remember { mutableStateOf<List<RomEntry>>(emptyList()) }
     var selectedGame by remember { mutableStateOf<String?>(null) }
     var selectedRomUri by remember { mutableStateOf<String?>(null) }
@@ -172,7 +173,9 @@ private fun M64plusApp() {
 
     Surface(Modifier.fillMaxSize(), color = Night) {
         Column(if (isPlaying) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            if (selectedGame != null) {
+            if (showRdpDiagnostic) {
+                RdpDiagnosticScreen(onBack = { showRdpDiagnostic = false })
+            } else if (selectedGame != null) {
                 if (isPlaying && selectedRomUri != null) {
                     GameScreen(selectedGame!!, selectedRomUri!!, selectedEmulationProfile) {
                         // SAIR deve encerrar a sessão e voltar diretamente à tela inicial.
@@ -220,10 +223,13 @@ private fun M64plusApp() {
                         onRemove = { game -> favorites.remove(game) }
                     )
                     3 -> GameFolderScreen(onRomsFound = { scannedRoms = it })
-                    else -> EmulationSettingsScreen(onBackHome = { selectedTab = 0 })
+                    else -> EmulationSettingsScreen(
+                        onBackHome = { selectedTab = 0 },
+                        onOpenRdpTest = { showRdpDiagnostic = true }
+                    )
                 }
             }
-            if (!isPlaying) {
+            if (!isPlaying && !showRdpDiagnostic) {
                 NavigationBar(containerColor = Color(0xFF0E1525), contentColor = Color.White) {
                     tabs.forEachIndexed { index, title ->
                         NavigationBarItem(
@@ -791,7 +797,7 @@ private fun SimpleSection(title: String, description: String) {
 }
 
 @Composable
-private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
+private fun EmulationSettingsScreen(onBackHome: () -> Unit, onOpenRdpTest: () -> Unit) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences("m64plus", 0) }
     var selectedProfile by remember {
@@ -887,6 +893,15 @@ private fun EmulationSettingsScreen(onBackHome: () -> Unit) {
             color = Muted, fontSize = 11.sp, lineHeight = 17.sp
         )
         Spacer(Modifier.height(20.dp))
+        OutlinedButton(
+            onClick = onOpenRdpTest,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+        ) {
+            Text("TESTAR RENDERIZADOR RDP AUTORAL", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(10.dp))
         Button(
             onClick = onBackHome,
             modifier = Modifier.fillMaxWidth().height(50.dp),
