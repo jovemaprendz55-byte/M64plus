@@ -186,6 +186,20 @@ bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
     return true;
 }
 
+bool convert_triangle_shade_to_rgba8(const int32_t rgba_16_16[4],
+                                     uint8_t rgba8[4]) {
+    if (!rgba_16_16 || !rgba8) return false;
+    uint8_t converted[4]{};
+    for (size_t channel = 0; channel < 4; ++channel) {
+        const int64_t integer = static_cast<int64_t>(rgba_16_16[channel]) / 65536;
+        converted[channel] = integer <= 0 ? 0u :
+            (integer >= 255 ? 255u : static_cast<uint8_t>(integer));
+    }
+    for (size_t channel = 0; channel < 4; ++channel)
+        rgba8[channel] = converted[channel];
+    return true;
+}
+
 bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
                                       int32_t x_offset_pixels, int32_t edge_steps,
                                       int32_t rgba[4]) {
