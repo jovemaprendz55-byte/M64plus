@@ -391,6 +391,30 @@ void test_triangle_attribute_interpolation_16_16() {
         0, 0, 0, 0, 0, nullptr));
 }
 
+void test_triangle_shade_interpolation_16_16() {
+    TriangleShadeCoefficients coefficients{};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = (channel + 1) * 0x00010000;
+        coefficients.drdx[channel] = 0x00001000;
+        coefficients.drde[channel] = -0x00000800;
+    }
+    int32_t rgba[4] = {-1, -1, -1, -1};
+    assert(interpolate_triangle_shade_16_16(coefficients, 4, 2, rgba));
+    assert(rgba[0] == 0x00013800);
+    assert(rgba[1] == 0x00023800);
+    assert(rgba[2] == 0x00033800);
+    assert(rgba[3] == 0x00043800);
+
+    // A failed channel must not partially overwrite the caller's output.
+    coefficients.rgba[2] = INT32_MAX;
+    coefficients.drdx[2] = 1;
+    rgba[0] = 11; rgba[1] = 22; rgba[2] = 33; rgba[3] = 44;
+    assert(!interpolate_triangle_shade_16_16(coefficients, 1, 0, rgba));
+    assert(rgba[0] == 11 && rgba[1] == 22 &&
+           rgba[2] == 33 && rgba[3] == 44);
+    assert(!interpolate_triangle_shade_16_16(coefficients, 0, 0, nullptr));
+}
+
 void test_triangle_shade_coefficient_decode() {
     uint32_t words[16] = {
         0x00010002u, 0x00030004u, 0x00050006u, 0x00070008u,
@@ -1459,6 +1483,7 @@ int main() {
     test_rdp_state_registers();
     test_triangle_packet_sections();
     test_triangle_attribute_interpolation_16_16();
+    test_triangle_shade_interpolation_16_16();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_edge_setup();
