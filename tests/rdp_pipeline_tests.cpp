@@ -391,6 +391,18 @@ void test_triangle_attribute_interpolation_16_16() {
         0, 0, 0, 0, 0, nullptr));
 }
 
+void test_triangle_shade_to_rgba8_conversion() {
+    const int32_t input[4] = {
+        0x00ff8000, 0x00008000, -0x00010000, 0x01000000
+    };
+    uint8_t output[4] = {9, 9, 9, 9};
+    assert(convert_triangle_shade_to_rgba8(input, output));
+    assert(output[0] == 255 && output[1] == 0 &&
+           output[2] == 0 && output[3] == 255);
+    assert(!convert_triangle_shade_to_rgba8(nullptr, output));
+    assert(!convert_triangle_shade_to_rgba8(input, nullptr));
+}
+
 void test_triangle_shade_interpolation_16_16() {
     TriangleShadeCoefficients coefficients{};
     for (int channel = 0; channel < 4; ++channel) {
@@ -1484,6 +1496,7 @@ int main() {
     test_triangle_packet_sections();
     test_triangle_attribute_interpolation_16_16();
     test_triangle_shade_interpolation_16_16();
+    test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_edge_setup();
