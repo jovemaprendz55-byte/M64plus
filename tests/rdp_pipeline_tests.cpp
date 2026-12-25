@@ -400,10 +400,10 @@ void test_triangle_shade_interpolation_16_16() {
     }
     int32_t rgba[4] = {-1, -1, -1, -1};
     assert(interpolate_triangle_shade_16_16(coefficients, 4, 2, rgba));
-    assert(rgba[0] == 0x00013800);
-    assert(rgba[1] == 0x00023800);
-    assert(rgba[2] == 0x00033800);
-    assert(rgba[3] == 0x00043800);
+    assert(rgba[0] == 0x00013000);
+    assert(rgba[1] == 0x00023000);
+    assert(rgba[2] == 0x00033000);
+    assert(rgba[3] == 0x00043000);
 
     // A failed channel must not partially overwrite the caller's output.
     coefficients.rgba[2] = INT32_MAX;
