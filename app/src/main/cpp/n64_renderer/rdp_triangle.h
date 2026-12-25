@@ -187,6 +187,12 @@ bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficie
 bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
                                          int32_t x_offset_pixels, int32_t y_offset_pixels,
                                          int32_t rgba[4]);
+// Evaluates shade at signed 16.16 pixel offsets from a caller-defined origin.
+// Derivatives are 16.16 per pixel; fractional products are truncated toward zero.
+bool interpolate_triangle_shade_subpixel_16_16(const TriangleShadeCoefficients& coefficients,
+                                               int32_t x_offset_16_16,
+                                               int32_t y_offset_16_16,
+                                               int32_t rgba[4]);
 
 bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
                                          TriangleTextureCoefficients* coefficients);
