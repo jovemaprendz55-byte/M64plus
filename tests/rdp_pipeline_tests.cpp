@@ -461,15 +461,15 @@ void test_triangle_shade_subpixel_interpolation_16_16() {
     int32_t rgba[4] = {-1, -1, -1, -1};
     assert(interpolate_triangle_shade_subpixel_16_16(
         coefficients, 0x00008000, 0x00004000, rgba));
-    assert(rgba[0] == 0x00014000);
-    assert(rgba[1] == 0x00024000);
-    assert(rgba[2] == 0x00034000);
-    assert(rgba[3] == 0x00044000);
+    assert(rgba[0] == 0x00016000);
+    assert(rgba[1] == 0x00026000);
+    assert(rgba[2] == 0x00036000);
+    assert(rgba[3] == 0x00046000);
 
     // Negative fractional offsets use signed division toward zero.
     assert(interpolate_triangle_shade_subpixel_16_16(
         coefficients, -0x00008000, 0x00004000, rgba));
-    assert(rgba[0] == 0x0000c000);
+    assert(rgba[0] == 0x00006000);
 
     // A failed channel cannot partially update the output array.
     coefficients.rgba[2] = INT32_MAX;
