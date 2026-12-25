@@ -182,6 +182,11 @@ bool convert_triangle_shade_to_rgba8(const int32_t rgba_16_16[4],
 bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
                                       int32_t x_offset_pixels, int32_t edge_steps,
                                       int32_t rgba[4]);
+// Evaluates a generic shade plane from a caller-defined origin using X/Y
+// pixel offsets. This helper does not choose the RDP triangle's initial anchor.
+bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
+                                         int32_t x_offset_pixels, int32_t y_offset_pixels,
+                                         int32_t rgba[4]);
 
 bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
                                          TriangleTextureCoefficients* coefficients);
