@@ -451,6 +451,37 @@ void test_triangle_shade_xy_interpolation_16_16() {
     assert(!interpolate_triangle_shade_xy_16_16(coefficients, 0, 0, nullptr));
 }
 
+void test_triangle_shade_subpixel_interpolation_16_16() {
+    TriangleShadeCoefficients coefficients{};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = (channel + 1) * 0x00010000;
+        coefficients.drdx[channel] = 0x00010000;
+        coefficients.drdy[channel] = -0x00008000;
+    }
+    int32_t rgba[4] = {-1, -1, -1, -1};
+    assert(interpolate_triangle_shade_subpixel_16_16(
+        coefficients, 0x00008000, 0x00004000, rgba));
+    assert(rgba[0] == 0x00014000);
+    assert(rgba[1] == 0x00024000);
+    assert(rgba[2] == 0x00034000);
+    assert(rgba[3] == 0x00044000);
+
+    // Negative fractional offsets use signed division toward zero.
+    assert(interpolate_triangle_shade_subpixel_16_16(
+        coefficients, -0x00008000, 0x00004000, rgba));
+    assert(rgba[0] == 0x0000c000);
+
+    // A failed channel cannot partially update the output array.
+    coefficients.rgba[2] = INT32_MAX;
+    coefficients.drdx[2] = 0x00010000;
+    rgba[0] = 1; rgba[1] = 2; rgba[2] = 3; rgba[3] = 4;
+    assert(!interpolate_triangle_shade_subpixel_16_16(
+        coefficients, 0x00010000, 0, rgba));
+    assert(rgba[0] == 1 && rgba[1] == 2 && rgba[2] == 3 && rgba[3] == 4);
+    assert(!interpolate_triangle_shade_subpixel_16_16(
+        coefficients, 0, 0, nullptr));
+}
+
 void test_triangle_shade_coefficient_decode() {
     uint32_t words[16] = {
         0x00010002u, 0x00030004u, 0x00050006u, 0x00070008u,
@@ -1521,6 +1552,7 @@ int main() {
     test_triangle_attribute_interpolation_16_16();
     test_triangle_shade_interpolation_16_16();
     test_triangle_shade_xy_interpolation_16_16();
+    test_triangle_shade_subpixel_interpolation_16_16();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
