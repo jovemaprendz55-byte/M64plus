@@ -186,6 +186,23 @@ bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
     return true;
 }
 
+bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
+                                      int32_t x_offset_pixels, int32_t edge_steps,
+                                      int32_t rgba[4]) {
+    if (!rgba) return false;
+    int32_t evaluated[4]{};
+    for (size_t channel = 0; channel < 4; ++channel) {
+        if (!interpolate_triangle_attribute_16_16(
+                coefficients.rgba[channel], coefficients.drdx[channel],
+                coefficients.drde[channel], x_offset_pixels, edge_steps,
+                &evaluated[channel]))
+            return false;
+    }
+    for (size_t channel = 0; channel < 4; ++channel)
+        rgba[channel] = evaluated[channel];
+    return true;
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
