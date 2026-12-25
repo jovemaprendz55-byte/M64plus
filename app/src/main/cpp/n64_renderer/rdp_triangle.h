@@ -174,6 +174,11 @@ bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
                                        TriangleShadeCoefficients* coefficients);
 // Evaluates all four shade channels from the same edge-relative sample.
 // Output is committed only if every channel remains representable in signed 16.16.
+// Converts signed 16.16 shade channels to clamped 8-bit framebuffer color.
+// Fractional bits are discarded after signed range handling.
+bool convert_triangle_shade_to_rgba8(const int32_t rgba_16_16[4],
+                                     uint8_t rgba8[4]);
+
 bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
                                       int32_t x_offset_pixels, int32_t edge_steps,
                                       int32_t rgba[4]);
