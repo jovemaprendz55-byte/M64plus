@@ -234,6 +234,36 @@ bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coeffi
     return true;
 }
 
+bool interpolate_triangle_shade_subpixel_16_16(
+        const TriangleShadeCoefficients& coefficients,
+        int32_t x_offset_16_16, int32_t y_offset_16_16,
+        int32_t rgba[4]) {
+    if (!rgba) return false;
+    int32_t evaluated[4]{};
+    for (size_t channel = 0; channel < 4; ++channel) {
+        const int64_t x_product =
+            static_cast<int64_t>(coefficients.drdx[channel]) * x_offset_16_16;
+        const int64_t y_product =
+            static_cast<int64_t>(coefficients.drdy[channel]) * y_offset_16_16;
+        const int64_t x_delta = x_product / 65536;
+        const int64_t y_delta = y_product / 65536;
+        int64_t value = coefficients.rgba[channel];
+        if ((x_delta > 0 && value > INT64_MAX - x_delta) ||
+            (x_delta < 0 && value < INT64_MIN - x_delta))
+            return false;
+        value += x_delta;
+        if ((y_delta > 0 && value > INT64_MAX - y_delta) ||
+            (y_delta < 0 && value < INT64_MIN - y_delta))
+            return false;
+        value += y_delta;
+        if (value < INT32_MIN || value > INT32_MAX) return false;
+        evaluated[channel] = static_cast<int32_t>(value);
+    }
+    for (size_t channel = 0; channel < 4; ++channel)
+        rgba[channel] = evaluated[channel];
+    return true;
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
