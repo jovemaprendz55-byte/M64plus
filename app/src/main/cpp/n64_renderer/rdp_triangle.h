@@ -172,6 +172,12 @@ bool decode_triangle_command(const CommandView& command, TriangleCommandView* tr
 bool decode_triangle_edge_setup(const TriangleCommandView& triangle, TriangleEdgeSetup* setup);
 bool decode_triangle_shade_coefficients(const TriangleCommandView& triangle,
                                        TriangleShadeCoefficients* coefficients);
+// Evaluates all four shade channels from the same edge-relative sample.
+// Output is committed only if every channel remains representable in signed 16.16.
+bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
+                                      int32_t x_offset_pixels, int32_t edge_steps,
+                                      int32_t rgba[4]);
+
 bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
                                          TriangleTextureCoefficients* coefficients);
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
