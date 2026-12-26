@@ -182,6 +182,14 @@ bool convert_triangle_shade_to_rgba8(const int32_t rgba_16_16[4],
 bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
                                       int32_t x_offset_pixels, int32_t edge_steps,
                                       int32_t rgba[4]);
+// Evaluates a caller-anchored shade sample using three independent gradients:
+// dRdx/dGdx/dBdx/dAdx, along-edge dRde..., and per-Y dRdy....
+// x/y offsets are signed 16.16 pixels; edge_steps is a separate integer count.
+// The helper does not select the RDP command's initial anchor or coverage sample.
+bool interpolate_triangle_shade_sample_16_16(
+        const TriangleShadeCoefficients& coefficients,
+        int32_t x_offset_16_16, int32_t y_offset_16_16,
+        int32_t edge_steps, int32_t rgba[4]);
 // Evaluates a generic shade plane from a caller-defined origin using X/Y
 // pixel offsets. This helper does not choose the RDP triangle's initial anchor.
 bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
