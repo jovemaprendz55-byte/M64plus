@@ -438,10 +438,12 @@ void test_triangle_shade_xy_interpolation_16_16() {
     }
     int32_t rgba[4] = {-1, -1, -1, -1};
     assert(interpolate_triangle_shade_xy_16_16(coefficients, 4, 3, rgba));
-    assert(rgba[0] == 0x00012400);
-    assert(rgba[1] == 0x00022400);
-    assert(rgba[2] == 0x00032400);
-    assert(rgba[3] == 0x00042400);
+    // 4 * 0x1000 horizontal contribution plus 3 * -0x0400
+    // vertical contribution yields a net +0x3400 per channel.
+    assert(rgba[0] == 0x00013400);
+    assert(rgba[1] == 0x00023400);
+    assert(rgba[2] == 0x00033400);
+    assert(rgba[3] == 0x00043400);
 
     // Overflow in any channel leaves all caller outputs unchanged.
     coefficients.rgba[1] = INT32_MAX;
