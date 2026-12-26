@@ -324,6 +324,47 @@ bool evaluate_triangle_shade_at_sample_16_16(
         static_cast<int32_t>(y_offset_16_16), rgba);
 }
 
+
+bool prepare_triangle_shade_inputs_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleShadeCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        const CombineInputs& base_inputs,
+        CombineInputs* pixel_inputs) {
+    if (!spans || framebuffer_width == 0 || !sample_x_16_16 || !pixel_inputs)
+        return false;
+
+    // Validate the row's coverage and sample positions before touching outputs.
+    CombineInputs* evaluated = new (std::nothrow) CombineInputs[framebuffer_width];
+    if (!evaluated) return false;
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        evaluated[x] = base_inputs;
+        if (triangle_pixel_coverage_value(spans, x) == 0) continue;
+
+        int32_t shade_16_16[4]{};
+        uint8_t shade_rgba8[4]{};
+        if (!evaluate_triangle_shade_at_sample_16_16(
+                edges, coefficients, sample_x_16_16[x], sample_y_10_2,
+                shade_16_16) ||
+            !convert_triangle_shade_to_rgba8(shade_16_16, shade_rgba8)) {
+            success = false;
+            break;
+        }
+        evaluated[x].shade = CombineRgba(
+            shade_rgba8[0], shade_rgba8[1], shade_rgba8[2], shade_rgba8[3]);
+    }
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x)
+            pixel_inputs[x] = evaluated[x];
+    }
+    delete[] evaluated;
+    return success;
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
