@@ -838,8 +838,9 @@ void test_triangle_texture_tile_coordinate_processing() {
     bounds.th = 24;
 
     int32_t s = -1, t = -1;
+    // SetTileSize origin is 10.2 fixed point: (4,8) means (1,2) texels.
     assert(process_triangle_texture_coordinates_for_tile_16_16(
-        6 * 65536, 10 * 65536, 2, state, &s, &t));
+        3 * 65536, 4 * 65536, 2, state, &s, &t));
     assert(s == 2 * 65536 && t == 2 * 65536);
 
     tile.clamp_s = true;
@@ -853,12 +854,12 @@ void test_triangle_texture_tile_coordinate_processing() {
     tile.mask_s = 2;
     tile.mask_t = 2;
     assert(process_triangle_texture_coordinates_for_tile_16_16(
-        9 * 65536, 13 * 65536, 2, state, &s, &t));
+        10 * 65536, 11 * 65536, 2, state, &s, &t));
     assert(s == 1 * 65536 && t == 1 * 65536);
 
     tile.mirror_s = true;
     assert(process_triangle_texture_coordinates_for_tile_16_16(
-        9 * 65536, 13 * 65536, 2, state, &s, &t));
+        11 * 65536, 11 * 65536, 2, state, &s, &t));
     assert(s == 2 * 65536 && t == 1 * 65536);
 
     const int32_t old_s = s, old_t = t;
