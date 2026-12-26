@@ -268,6 +268,13 @@ bool prepare_triangle_texture_samples_for_row(
         int16_t sample_y_10_2,
         const int32_t* sample_x_16_16,
         TriangleTextureSample* samples);
+// Applies tile shift, origin, clamp, mask and mirror to perspective-divided
+// signed 16.16 S/T coordinates. This is a bounded coordinate-stage model;
+// exact hardware ordering and edge behavior still require conformance tests.
+bool process_triangle_texture_coordinates_for_tile_16_16(
+        int32_t s_16_16, int32_t t_16_16, uint8_t tile_index,
+        const RdpState& state, int32_t* s_out, int32_t* t_out);
+
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
                                        TriangleDepthCoefficients* coefficients);
 
