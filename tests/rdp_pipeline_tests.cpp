@@ -1937,6 +1937,7 @@ int main() {
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
     test_triangle_texture_perspective_divide();
+    test_triangle_texture_tile_coordinate_processing();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
