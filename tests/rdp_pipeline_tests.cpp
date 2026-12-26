@@ -534,6 +534,60 @@ void test_triangle_shade_sample_major_edge_interpolation_16_16() {
         coefficients, 0, 0, nullptr));
 }
 
+void test_triangle_shade_xh_yh_anchor_evaluation() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;   // YH = 1.0 pixel
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;    // XH = 1.0 pixel at YH
+    edges.dxhdy = 0x00008000; // major edge advances 0.5 px per row
+
+    TriangleShadeCoefficients coefficients{};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = (channel + 1) * 0x00010000;
+        coefficients.drdx[channel] = (channel + 1) * 0x00020000;
+        coefficients.drde[channel] = (channel + 1) * 0x00040000;
+        coefficients.drdy[channel] = 0x7fffffff; // not used by normal interpolation
+    }
+
+    int32_t rgba[4] = {-1, -1, -1, -1};
+    // One row below YH: major X is 1.5 px. The sample is at 2.5 px,
+    // so dx=1 px and dy=1 px from the XH/YH anchor.
+    assert(evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00028000, 8, rgba));
+    assert(rgba[0] == 0x00070000);
+    assert(rgba[1] == 0x000e0000);
+    assert(rgba[2] == 0x00150000);
+    assert(rgba[3] == 0x001c0000);
+
+    // A quarter-pixel Y advance checks the 10.2 -> 16.16 conversion and
+    // the fractional major-edge X position.
+    assert(evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00022000, 5, rgba));
+    assert(rgba[0] == 0x00040000);
+    assert(rgba[1] == 0x00080000);
+    assert(rgba[2] == 0x000c0000);
+    assert(rgba[3] == 0x00100000);
+
+    // Major-edge orientation does not change the XH/YH attribute anchor.
+    edges.left_major = false;
+    assert(evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00028000, 8, rgba));
+    assert(rgba[0] == 0x00070000);
+
+    // YL is exclusive and invalid edge ordering is rejected atomically.
+    rgba[0] = 11; rgba[1] = 22; rgba[2] = 33; rgba[3] = 44;
+    assert(!evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00028000, 20, rgba));
+    assert(rgba[0] == 11 && rgba[1] == 22 &&
+           rgba[2] == 33 && rgba[3] == 44);
+    edges.ym = 21;
+    assert(!evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00028000, 8, rgba));
+    assert(!evaluate_triangle_shade_at_sample_16_16(
+        edges, coefficients, 0x00028000, 8, nullptr));
+}
+
 void test_triangle_shade_coefficient_decode() {
     uint32_t words[16] = {
         0x00010002u, 0x00030004u, 0x00050006u, 0x00070008u,
@@ -1616,6 +1670,7 @@ int main() {
     test_triangle_shade_xy_interpolation_16_16();
     test_triangle_shade_subpixel_interpolation_16_16();
     test_triangle_shade_sample_major_edge_interpolation_16_16();
+    test_triangle_shade_xh_yh_anchor_evaluation();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
