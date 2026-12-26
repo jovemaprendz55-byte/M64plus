@@ -182,17 +182,17 @@ bool convert_triangle_shade_to_rgba8(const int32_t rgba_16_16[4],
 bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficients,
                                       int32_t x_offset_pixels, int32_t edge_steps,
                                       int32_t rgba[4]);
-// Evaluates a caller-anchored shade sample:
-//   base + dRdx*x_offset + dRde*edge_steps + dRdy*y_subpixel_offset.
-// edge_steps counts whole major-edge scanline advances from the base anchor.
-// y_subpixel_offset is only the residual fractional-Y correction (not the total
-// Y distance already represented by edge_steps); all offsets use signed 16.16
-// pixel units. This generic math helper does not choose the RDP command's base
-// anchor, sample position, coverage fixup, or final pixel phase.
+// Evaluates shade from the caller-selected (XH,YH)-relative sample:
+//   base + dRdx*x_offset + dRde*y_edge_offset.
+// Both offsets are signed 16.16 pixel distances. dRde advances the varying
+// along the major edge; dRdy is reserved for subpixel coverage correction and
+// LOD, and is deliberately not added to the regular sample interpolation.
+// The caller must calculate the major-edge X at the sample Y and choose the
+// actual RDP sample phase; this helper does not apply coverage fixups.
 bool interpolate_triangle_shade_sample_16_16(
         const TriangleShadeCoefficients& coefficients,
-        int32_t x_offset_16_16, int32_t y_subpixel_offset_16_16,
-        int32_t edge_steps, int32_t rgba[4]);
+        int32_t x_offset_16_16, int32_t y_edge_offset_16_16,
+        int32_t rgba[4]);
 // Evaluates a generic shade plane from a caller-defined origin using X/Y
 // pixel offsets. This helper does not choose the RDP triangle's initial anchor.
 bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
