@@ -756,6 +756,76 @@ void test_triangle_texture_depth_decode_rejections() {
     assert(!decode_triangle_depth_coefficients(triangle, nullptr));
 }
 
+void test_triangle_texture_sample_interpolation() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00008000;
+
+    TriangleTextureCoefficients coefficients{};
+    coefficients.stw[0] = 10 * 0x00010000;
+    coefficients.stw[1] = 20 * 0x00010000;
+    coefficients.stw[2] = 30 * 0x00010000;
+    coefficients.dstdx[0] = 2 * 0x00010000;
+    coefficients.dstdx[1] = 3 * 0x00010000;
+    coefficients.dstdx[2] = 4 * 0x00010000;
+    coefficients.dstde[0] = 4 * 0x00010000;
+    coefficients.dstde[1] = 5 * 0x00010000;
+    coefficients.dstde[2] = 6 * 0x00010000;
+    // dstdy is retained for later coverage/LOD handling, not added to the
+    // ordinary XH/YH-anchored interpolation path.
+    coefficients.dstdy[0] = INT32_MAX;
+
+    TriangleTextureSample sample{};
+    assert(evaluate_triangle_texture_at_sample_16_16(
+        edges, coefficients, 0x00028000, 8, &sample));
+    // At Y=2 px the major edge is X=1.5 px. The sample is X=2.5 px,
+    // so S/T/W advance by one horizontal pixel and one edge pixel.
+    assert(sample.s == 16 * 0x00010000);
+    assert(sample.t == 28 * 0x00010000);
+    assert(sample.w == 40 * 0x00010000);
+
+    // A quarter-pixel sample checks the conversion from 10.2 Y to 16.16.
+    assert(evaluate_triangle_texture_at_sample_16_16(
+        edges, coefficients, 0x00024000, 5, &sample));
+    assert(sample.s == 0x000d4000); // 13.25
+    assert(sample.t == 0x0018a000); // 24.625
+    assert(sample.w == 0x00240000); // 36.0
+
+    TriangleSubscanlineSpan spans[4]{};
+    spans[0].valid = true;
+    spans[0].y_subscanline = 8;
+    spans[0].left_subpixel = 0;
+    spans[0].right_subpixel = 8;
+    const int32_t sample_x[2] = {0x00028000, 0x00048000};
+    TriangleTextureSample row[2] = {
+        {101, 102, 103}, {201, 202, 203}
+    };
+    assert(prepare_triangle_texture_samples_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, row));
+    assert(row[0].s == 16 * 0x00010000);
+    assert(row[0].t == 28 * 0x00010000);
+    assert(row[0].w == 40 * 0x00010000);
+    // Pixel 1 is outside this coverage span, so its sample is initialized to 0.
+    assert(row[1].s == 0 && row[1].t == 0 && row[1].w == 0);
+
+    // An overflow in any covered sample must not partially update the row.
+    coefficients.stw[2] = INT32_MAX;
+    coefficients.dstdx[2] = 0x00010000;
+    row[0] = TriangleTextureSample{101, 102, 103};
+    row[1] = TriangleTextureSample{201, 202, 203};
+    assert(!prepare_triangle_texture_samples_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, row));
+    assert(row[0].s == 101 && row[0].t == 102 && row[0].w == 103);
+    assert(row[1].s == 201 && row[1].t == 202 && row[1].w == 203);
+    assert(!prepare_triangle_texture_samples_for_row(
+        spans, 2, edges, coefficients, 8, nullptr, row));
+    assert(!evaluate_triangle_texture_at_sample_16_16(
+        edges, coefficients, 0x00028000, 20, &sample));
+}
+
 void test_triangle_edge_setup() {
     // Edge word 0: right-major flag, tile 5, signed YL=-4.
     // Edge word 1: YM=12, YH=20. Remaining words are signed 16.16 values.
@@ -1786,6 +1856,7 @@ int main() {
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
+    test_triangle_texture_sample_interpolation();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
