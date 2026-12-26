@@ -1,5 +1,7 @@
 #include "rdp_triangle.h"
 
+#include <new>
+
 namespace n64vk { namespace rdp {
 namespace {
 inline int32_t sign_extend_14(uint32_t value) {
