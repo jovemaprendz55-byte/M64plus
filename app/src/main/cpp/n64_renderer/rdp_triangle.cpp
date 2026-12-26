@@ -189,6 +189,24 @@ bool interpolate_triangle_texture_sample_16_16(
     return true;
 }
 
+bool perspective_divide_triangle_texture_sample_16_16(
+        const TriangleTextureSample& sample, int32_t* s_out, int32_t* t_out) {
+    if (!s_out || !t_out || sample.w == 0) return false;
+
+    // (S / W) and (T / W) remain 16.16: scale the numerator by 2^16.
+    const int64_t scaled_s = static_cast<int64_t>(sample.s) * 65536;
+    const int64_t scaled_t = static_cast<int64_t>(sample.t) * 65536;
+    const int64_t result_s = scaled_s / sample.w;
+    const int64_t result_t = scaled_t / sample.w;
+    if (result_s < INT32_MIN || result_s > INT32_MAX ||
+        result_t < INT32_MIN || result_t > INT32_MAX)
+        return false;
+
+    *s_out = static_cast<int32_t>(result_s);
+    *t_out = static_cast<int32_t>(result_t);
+    return true;
+}
+
 bool evaluate_triangle_texture_at_sample_16_16(
         const TriangleEdgeSetup& edges,
         const TriangleTextureCoefficients& coefficients,
