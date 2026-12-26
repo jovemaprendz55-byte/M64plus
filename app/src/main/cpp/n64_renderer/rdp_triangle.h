@@ -203,6 +203,20 @@ bool evaluate_triangle_shade_at_sample_16_16(
         const TriangleShadeCoefficients& coefficients,
         int32_t sample_x_16_16, int16_t sample_y_10_2,
         int32_t rgba[4]);
+// Builds per-pixel combiner inputs from caller-selected shade sample X values.
+// The caller chooses the RDP sample phase; this routine only evaluates shade
+// for covered pixels, converts it to 8-bit channels, and preserves other inputs.
+// Output is committed only after every covered sample succeeds.
+bool prepare_triangle_shade_inputs_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleShadeCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        const CombineInputs& base_inputs,
+        CombineInputs* pixel_inputs);
+
 // Evaluates a generic mathematical XY plane from a caller-defined origin.
 // This is not the main RDP shade path: dRdy is reserved for coverage/LOD correction.
 bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
