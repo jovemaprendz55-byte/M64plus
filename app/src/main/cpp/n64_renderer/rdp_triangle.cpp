@@ -219,79 +219,27 @@ bool interpolate_triangle_shade_16_16(const TriangleShadeCoefficients& coefficie
 
 bool interpolate_triangle_shade_sample_16_16(
         const TriangleShadeCoefficients& coefficients,
-        int32_t x_offset_16_16, int32_t y_offset_16_16,
-        int32_t edge_steps, int32_t rgba[4]) {
-    if (!rgba) return false;
-    int32_t evaluated[4]{};
-    for (size_t channel = 0; channel < 4; ++channel) {
-        const int64_t x_product =
-            static_cast<int64_t>(coefficients.drdx[channel]) * x_offset_16_16;
-        const int64_t y_product =
-            static_cast<int64_t>(coefficients.drdy[channel]) * y_offset_16_16;
-        if ((y_product > 0 && x_product > INT64_MAX - y_product) ||
-            (y_product < 0 && x_product < INT64_MIN - y_product))
-            return false;
-        // Sum the two subpixel plane terms before scaling. Signed division
-        // deliberately truncates toward zero for deterministic fixed-point math.
-        const int64_t xy_delta = (x_product + y_product) / 65536;
-        const int64_t edge_delta =
-            static_cast<int64_t>(coefficients.drde[channel]) * edge_steps;
-        int64_t value = coefficients.rgba[channel];
-        if ((edge_delta > 0 && value > INT64_MAX - edge_delta) ||
-            (edge_delta < 0 && value < INT64_MIN - edge_delta))
-            return false;
-        value += edge_delta;
-        if ((xy_delta > 0 && value > INT64_MAX - xy_delta) ||
-            (xy_delta < 0 && value < INT64_MIN - xy_delta))
-            return false;
-        value += xy_delta;
-        if (value < INT32_MIN || value > INT32_MAX) return false;
-        evaluated[channel] = static_cast<int32_t>(value);
-    }
-    for (size_t channel = 0; channel < 4; ++channel)
-        rgba[channel] = evaluated[channel];
-    return true;
-}
-
-bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
-                                         int32_t x_offset_pixels, int32_t y_offset_pixels,
-                                         int32_t rgba[4]) {
-    if (!rgba) return false;
-    int32_t evaluated[4]{};
-    for (size_t channel = 0; channel < 4; ++channel) {
-        if (!interpolate_triangle_attribute_16_16(
-                coefficients.rgba[channel], coefficients.drdx[channel],
-                coefficients.drdy[channel], x_offset_pixels, y_offset_pixels,
-                &evaluated[channel]))
-            return false;
-    }
-    for (size_t channel = 0; channel < 4; ++channel)
-        rgba[channel] = evaluated[channel];
-    return true;
-}
-
-bool interpolate_triangle_shade_subpixel_16_16(
-        const TriangleShadeCoefficients& coefficients,
-        int32_t x_offset_16_16, int32_t y_offset_16_16,
+        int32_t x_offset_16_16, int32_t y_edge_offset_16_16,
         int32_t rgba[4]) {
     if (!rgba) return false;
     int32_t evaluated[4]{};
     for (size_t channel = 0; channel < 4; ++channel) {
         const int64_t x_product =
             static_cast<int64_t>(coefficients.drdx[channel]) * x_offset_16_16;
-        const int64_t y_product =
-            static_cast<int64_t>(coefficients.drdy[channel]) * y_offset_16_16;
-        const int64_t x_delta = x_product / 65536;
-        const int64_t y_delta = y_product / 65536;
+        const int64_t edge_product =
+            static_cast<int64_t>(coefficients.drde[channel]) * y_edge_offset_16_16;
+        if ((edge_product > 0 && x_product > INT64_MAX - edge_product) ||
+            (edge_product < 0 && x_product < INT64_MIN - edge_product))
+            return false;
+
+        // Accumulate horizontal and major-edge terms before scaling. This
+        // keeps one deterministic truncation point for the signed 16.16 sum.
+        const int64_t delta = (x_product + edge_product) / 65536;
         int64_t value = coefficients.rgba[channel];
-        if ((x_delta > 0 && value > INT64_MAX - x_delta) ||
-            (x_delta < 0 && value < INT64_MIN - x_delta))
+        if ((delta > 0 && value > INT64_MAX - delta) ||
+            (delta < 0 && value < INT64_MIN - delta))
             return false;
-        value += x_delta;
-        if ((y_delta > 0 && value > INT64_MAX - y_delta) ||
-            (y_delta < 0 && value < INT64_MIN - y_delta))
-            return false;
-        value += y_delta;
+        value += delta;
         if (value < INT32_MIN || value > INT32_MAX) return false;
         evaluated[channel] = static_cast<int32_t>(value);
     }
