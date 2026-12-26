@@ -562,7 +562,7 @@ void test_triangle_shade_coefficient_decode() {
         decoded, 0x00008000, 0x00004000, 2, sample));
     assert(sample[0] == 0x002ac048);
     assert(sample[1] == 0x002e804c);
-    assert(sample[2] == 0x0032404f);
+    assert(sample[2] == 0x00324050);
     assert(sample[3] == 0x00360054);
 
     // Negative 16.16 values must retain their exact two's-complement bits.
