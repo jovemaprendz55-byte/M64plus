@@ -800,9 +800,9 @@ void test_triangle_texture_sample_interpolation() {
     spans[0].left_subpixel = 0;
     spans[0].right_subpixel = 8;
     const int32_t sample_x[2] = {0x00028000, 0x00048000};
-    TriangleTextureSample row[2] = {
-        {101, 102, 103}, {201, 202, 203}
-    };
+    TriangleTextureSample row[2]{};
+    row[0].s = 101; row[0].t = 102; row[0].w = 103;
+    row[1].s = 201; row[1].t = 202; row[1].w = 203;
     assert(prepare_triangle_texture_samples_for_row(
         spans, 2, edges, coefficients, 8, sample_x, row));
     assert(row[0].s == 16 * 0x00010000);
@@ -814,8 +814,8 @@ void test_triangle_texture_sample_interpolation() {
     // An overflow in any covered sample must not partially update the row.
     coefficients.stw[2] = INT32_MAX;
     coefficients.dstdx[2] = 0x00010000;
-    row[0] = TriangleTextureSample{101, 102, 103};
-    row[1] = TriangleTextureSample{201, 202, 203};
+    row[0].s = 101; row[0].t = 102; row[0].w = 103;
+    row[1].s = 201; row[1].t = 202; row[1].w = 203;
     assert(!prepare_triangle_texture_samples_for_row(
         spans, 2, edges, coefficients, 8, sample_x, row));
     assert(row[0].s == 101 && row[0].t == 102 && row[0].w == 103);
