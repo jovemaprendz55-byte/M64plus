@@ -44,6 +44,15 @@ struct TriangleDepthCoefficients {
     int32_t dzdy = 0;
 };
 
+// Raw perspective texture coordinates at a caller-selected RDP sample.
+// S, T and W remain signed 16.16 values; perspective division, tile
+// addressing, filtering and texel fetch are later stages.
+struct TriangleTextureSample {
+    int32_t s = 0;
+    int32_t t = 0;
+    int32_t w = 0;
+};
+
 // Evaluates a signed 16.16 attribute from an edge-anchored base value.
 // x_offset_pixels is the integer-pixel offset from the current major-edge X;
 // edge_steps is the integer number of major-edge scanline steps from the base.
@@ -231,6 +240,29 @@ bool interpolate_triangle_shade_subpixel_16_16(const TriangleShadeCoefficients& 
 
 bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
                                          TriangleTextureCoefficients* coefficients);
+// Interpolates the decoded S/T/W plane using horizontal and major-edge
+// derivatives. Offsets are signed 16.16 pixel distances from the XH/YH anchor.
+bool interpolate_triangle_texture_sample_16_16(
+        const TriangleTextureCoefficients& coefficients,
+        int32_t x_offset_16_16, int32_t y_edge_offset_16_16,
+        TriangleTextureSample* output);
+// Evaluates S/T/W relative to XH/YH at a caller-selected sample position.
+// This does not perform perspective division or choose a hardware sample phase.
+bool evaluate_triangle_texture_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleTextureCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        TriangleTextureSample* output);
+// Prepares per-pixel S/T/W values only for covered pixels. Uncovered entries
+// are zeroed; output is committed only if all covered samples are representable.
+bool prepare_triangle_texture_samples_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleTextureCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        TriangleTextureSample* samples);
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
                                        TriangleDepthCoefficients* coefficients);
 
