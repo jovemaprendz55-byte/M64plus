@@ -87,6 +87,12 @@ struct CombineRgba {
         : r(red), g(green), b(blue), a(alpha) {}
 };
 
+// Fetches one nearest-neighbour RGBA16 texel from the selected tile's TMEM.
+// Coordinates must already have passed through tile shift/clamp/mask processing.
+bool fetch_tile_texel_rgba16(const RdpState& state, uint8_t tile_index,
+                             int32_t s_16_16, int32_t t_16_16,
+                             CombineRgba* output);
+
 struct CombineInputs {
     CombineRgba combined;
     CombineRgba texel0;

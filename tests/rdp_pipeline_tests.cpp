@@ -1791,6 +1791,34 @@ void test_framebuffer_fill_color_rgba32_direct_word() {
 }
 
 
+void test_fetch_tile_texel_rgba16_from_tmem() {
+    RdpState state{};
+    TileState& tile = state.tiles[0];
+    tile.format = 0;
+    tile.size = 2;
+    tile.line_words = 1;
+    tile.tmem_words = 0;
+    // RGBA16: red=31, green=0, blue=0, alpha=1.
+    state.tmem[0] = 0xf8;
+    state.tmem[1] = 0x01;
+    CombineRgba texel;
+    assert(fetch_tile_texel_rgba16(state, 0, 0, 0, &texel));
+    assert(texel.r == 255 && texel.g == 0 && texel.b == 0 && texel.a == 255);
+
+    // Odd row reverses the two 32-bit halves within the 64-bit TMEM word.
+    state.tmem[12] = 0x07;
+    state.tmem[13] = 0xc1; // blue=31, alpha=1
+    assert(fetch_tile_texel_rgba16(state, 0, 0, 65536, &texel));
+    assert(texel.r == 0 && texel.g == 0 && texel.b == 255 && texel.a == 255);
+
+    const CombineRgba before = texel;
+    assert(!fetch_tile_texel_rgba16(state, 8, 0, 0, &texel));
+    assert(!fetch_tile_texel_rgba16(state, 0, -1, 0, &texel));
+    assert(!fetch_tile_texel_rgba16(state, 0, 8 * 65536, 0, &texel));
+    assert(texel.r == before.r && texel.g == before.g &&
+           texel.b == before.b && texel.a == before.a);
+}
+
 void test_load_tile_rgba16_into_tmem() {
     std::vector<uint8_t> rdram(128, 0);
     RdpState state{};
@@ -1960,6 +1988,7 @@ void test_framebuffer_view_rejects_unsupported_images() {
 
 int main() {
     test_load_tile_rgba16_into_tmem();
+    test_fetch_tile_texel_rgba16_from_tmem();
     test_rdp_fill_rectangle_rasterization();
     test_rdp_fill_rectangle_scissor_and_bounds();
     test_framebuffer_fill_color_rgba16_alternates_halves();

@@ -253,6 +253,44 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
     return true;
 }
 
+bool fetch_tile_texel_rgba16(const RdpState& state, uint8_t tile_index,
+                             int32_t s_16_16, int32_t t_16_16,
+                             CombineRgba* output) {
+    if (!output || tile_index >= 8 || s_16_16 < 0 || t_16_16 < 0)
+        return false;
+    const TileState& tile = state.tiles[tile_index];
+    if (tile.format != 0u || tile.size != 2u || tile.line_words == 0u)
+        return false;
+
+    const uint64_t x = static_cast<uint32_t>(s_16_16) >> 16u;
+    const uint64_t y = static_cast<uint32_t>(t_16_16) >> 16u;
+    const uint64_t stride = static_cast<uint64_t>(tile.line_words) * 8u;
+    const uint64_t base = static_cast<uint64_t>(tile.tmem_words) * 8u;
+    const uint64_t byte_x = x * 2u;
+    if (byte_x + 2u > stride) return false;
+    const uint64_t row = base + y * stride;
+    const uint64_t lane0 = (y & 1u) ? (byte_x ^ 4u) : byte_x;
+    const uint64_t lane1 = (y & 1u) ? ((byte_x + 1u) ^ 4u) : (byte_x + 1u);
+    if (row + lane0 >= sizeof(state.tmem) ||
+        row + lane1 >= sizeof(state.tmem))
+        return false;
+
+    const uint16_t packed = static_cast<uint16_t>(
+        (static_cast<uint16_t>(state.tmem[row + lane0]) << 8u) |
+        state.tmem[row + lane1]);
+    const uint8_t r5 = static_cast<uint8_t>((packed >> 11u) & 31u);
+    const uint8_t g5 = static_cast<uint8_t>((packed >> 6u) & 31u);
+    const uint8_t b5 = static_cast<uint8_t>((packed >> 1u) & 31u);
+    const uint8_t alpha = (packed & 1u) ? 255u : 0u;
+    const CombineRgba texel(
+        static_cast<int32_t>((r5 << 3u) | (r5 >> 2u)),
+        static_cast<int32_t>((g5 << 3u) | (g5 >> 2u)),
+        static_cast<int32_t>((b5 << 3u) | (b5 >> 2u)),
+        static_cast<int32_t>(alpha));
+    *output = texel;
+    return true;
+}
+
 bool load_tile_rgba16(const CommandView& command, const uint8_t* rdram,
                       size_t rdram_size, RdpState* state) {
     if (!state || !rdram || command.opcode != 0x34u ||
