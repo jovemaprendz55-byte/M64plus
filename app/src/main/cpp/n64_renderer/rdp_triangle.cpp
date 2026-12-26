@@ -150,6 +150,108 @@ bool decode_triangle_texture_coefficients(const TriangleCommandView& triangle,
     return true;
 }
 
+bool interpolate_triangle_texture_sample_16_16(
+        const TriangleTextureCoefficients& coefficients,
+        int32_t x_offset_16_16, int32_t y_edge_offset_16_16,
+        TriangleTextureSample* output) {
+    if (!output) return false;
+
+    const int32_t base[3] = {
+        coefficients.stw[0], coefficients.stw[1], coefficients.stw[2]
+    };
+    const int32_t dx[3] = {
+        coefficients.dstdx[0], coefficients.dstdx[1], coefficients.dstdx[2]
+    };
+    const int32_t de[3] = {
+        coefficients.dstde[0], coefficients.dstde[1], coefficients.dstde[2]
+    };
+    int32_t evaluated[3]{};
+    for (size_t channel = 0; channel < 3; ++channel) {
+        const int64_t x_product = static_cast<int64_t>(dx[channel]) * x_offset_16_16;
+        const int64_t edge_product = static_cast<int64_t>(de[channel]) * y_edge_offset_16_16;
+        if ((edge_product > 0 && x_product > INT64_MAX - edge_product) ||
+            (edge_product < 0 && x_product < INT64_MIN - edge_product))
+            return false;
+
+        // Accumulate before scaling so negative values have one deterministic
+        // truncation point, matching the shade interpolation stage.
+        const int64_t delta = (x_product + edge_product) / 65536;
+        const int64_t value = static_cast<int64_t>(base[channel]) + delta;
+        if (value < INT32_MIN || value > INT32_MAX) return false;
+        evaluated[channel] = static_cast<int32_t>(value);
+    }
+
+    TriangleTextureSample result{};
+    result.s = evaluated[0];
+    result.t = evaluated[1];
+    result.w = evaluated[2];
+    *output = result;
+    return true;
+}
+
+bool evaluate_triangle_texture_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleTextureCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        TriangleTextureSample* output) {
+    if (!output || edges.yh > edges.ym || edges.ym > edges.yl ||
+        sample_y_10_2 < edges.yh || sample_y_10_2 >= edges.yl)
+        return false;
+
+    int32_t major_x_16_16 = 0;
+    if (!evaluate_edge(edges.xh, edges.dxhdy, sample_y_10_2,
+                       edges.yh, &major_x_16_16))
+        return false;
+
+    const int64_t x_offset =
+        static_cast<int64_t>(sample_x_16_16) - major_x_16_16;
+    const int64_t y_delta = static_cast<int64_t>(sample_y_10_2) - edges.yh;
+    // Y coordinates arrive in quarter-pixel units; convert them to signed
+    // 16.16 pixel distance before applying the texture edge derivatives.
+    const int64_t y_offset_16_16 = y_delta * 16384;
+    if (x_offset < INT32_MIN || x_offset > INT32_MAX ||
+        y_offset_16_16 < INT32_MIN || y_offset_16_16 > INT32_MAX)
+        return false;
+
+    return interpolate_triangle_texture_sample_16_16(
+        coefficients, static_cast<int32_t>(x_offset),
+        static_cast<int32_t>(y_offset_16_16), output);
+}
+
+bool prepare_triangle_texture_samples_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleTextureCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        TriangleTextureSample* samples) {
+    if (!spans || framebuffer_width == 0 || !sample_x_16_16 || !samples)
+        return false;
+
+    TriangleTextureSample* evaluated =
+        new (std::nothrow) TriangleTextureSample[framebuffer_width]();
+    if (!evaluated) return false;
+
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        if (triangle_pixel_coverage_value(spans, x) == 0) continue;
+        if (!evaluate_triangle_texture_at_sample_16_16(
+                edges, coefficients, sample_x_16_16[x], sample_y_10_2,
+                &evaluated[x])) {
+            success = false;
+            break;
+        }
+    }
+
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x)
+            samples[x] = evaluated[x];
+    }
+    delete[] evaluated;
+    return success;
+}
+
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
                                          TriangleDepthCoefficients* coefficients) {
     if (!coefficients || !triangle.depth || !triangle.depth_words ||
