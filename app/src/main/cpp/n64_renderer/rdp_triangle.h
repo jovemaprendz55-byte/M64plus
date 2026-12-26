@@ -52,6 +52,11 @@ struct TriangleTextureSample {
     int32_t t = 0;
     int32_t w = 0;
 };
+// Converts interpolated homogeneous S/T/W into perspective-correct S/T.
+// Inputs and outputs are signed 16.16. A zero W or out-of-range quotient
+// is rejected without modifying either output.
+bool perspective_divide_triangle_texture_sample_16_16(
+        const TriangleTextureSample& sample, int32_t* s_out, int32_t* t_out);
 
 // Evaluates a signed 16.16 attribute from an edge-anchored base value.
 // x_offset_pixels is the integer-pixel offset from the current major-edge X;
