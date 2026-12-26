@@ -492,36 +492,46 @@ void test_triangle_shade_sample_three_gradients_16_16() {
         coefficients.rgba[channel] = (channel + 1) * 0x00010000;
         coefficients.drdx[channel] = 0x00020000;
         coefficients.drde[channel] = 0x00001000;
+        // dRdy is deliberately nonzero: normal interpolation uses dRde
+        // along the major edge; dRdy belongs to coverage/LOD correction.
         coefficients.drdy[channel] = 0x00040000;
     }
 
     int32_t rgba[4] = {-1, -1, -1, -1};
-    // Half-pixel X (+0x10000), quarter-pixel Y (+0x10000),
-    // and three independent edge steps (+0x3000) total +0x23000.
+    // Half-pixel X contributes +1.0; quarter-pixel edge travel contributes
+    // +0.015625. The dRdy values must not contaminate this ordinary sample.
     assert(interpolate_triangle_shade_sample_16_16(
-        coefficients, 0x00008000, 0x00004000, 3, rgba));
-    assert(rgba[0] == 0x00033000);
-    assert(rgba[1] == 0x00043000);
-    assert(rgba[2] == 0x00053000);
-    assert(rgba[3] == 0x00063000);
+        coefficients, 0x00008000, 0x00004000, rgba));
+    assert(rgba[0] == 0x00020400);
+    assert(rgba[1] == 0x00030400);
+    assert(rgba[2] == 0x00040400);
+    assert(rgba[3] == 0x00050400);
 
-    // Negative Y and negative edge movement are applied independently.
+    // Negative edge travel is applied using the signed dRde coefficient.
     assert(interpolate_triangle_shade_sample_16_16(
-        coefficients, 0, -0x00004000, -2, rgba));
-    assert(rgba[0] == -0x00002000);
-    assert(rgba[1] == 0x0000e000);
-    assert(rgba[2] == 0x0001e000);
-    assert(rgba[3] == 0x0002e000);
+        coefficients, 0, -0x00008000, rgba));
+    assert(rgba[0] == 0x0000f800);
+    assert(rgba[1] == 0x0001f800);
+    assert(rgba[2] == 0x0002f800);
+    assert(rgba[3] == 0x0003f800);
 
-    // Overflow in one channel leaves the complete output array untouched.
+    // Negative horizontal and vertical gradients remain signed.
+    coefficients.drdx[0] = -0x00020000;
+    coefficients.drde[0] = -0x00001000;
+    assert(interpolate_triangle_shade_sample_16_16(
+        coefficients, 0x00008000, 0x00004000, rgba));
+    assert(rgba[0] == -0x00020400);
+
+    // A failed channel leaves all caller outputs unchanged.
     coefficients.rgba[2] = INT32_MAX;
+    coefficients.drdx[2] = 0x00020000;
     rgba[0] = 11; rgba[1] = 22; rgba[2] = 33; rgba[3] = 44;
     assert(!interpolate_triangle_shade_sample_16_16(
-        coefficients, 0x00008000, 0, 0, rgba));
+        coefficients, 0x00010000, 0, rgba));
     assert(rgba[0] == 11 && rgba[1] == 22 &&
            rgba[2] == 33 && rgba[3] == 44);
     assert(!interpolate_triangle_shade_sample_16_16(
-        coefficients, 0, 0, 0, nullptr));
+        coefficients, 0, 0, nullptr));
 }
 
 void test_triangle_shade_coefficient_decode() {
@@ -556,14 +566,14 @@ void test_triangle_shade_coefficient_decode() {
     assert(decoded.drdy[3] == 0x00180020);
 
     // End-to-end coefficient decode -> caller-anchored interpolation.
-    // X=1/2 px, residual Y=1/4 px, and two whole edge advances.
+    // X=1/2 px from XH and Y=1/4 px along the major edge.
     int32_t sample[4] = {};
     assert(interpolate_triangle_shade_sample_16_16(
-        decoded, 0x00008000, 0x00004000, 2, sample));
-    assert(sample[0] == 0x002ac048);
-    assert(sample[1] == 0x002e804c);
-    assert(sample[2] == 0x00324050);
-    assert(sample[3] == 0x00360054);
+        decoded, 0x00008000, 0x00004000, sample));
+    assert(sample[0] == 0x0007c015);
+    assert(sample[1] == 0x00098017);
+    assert(sample[2] == 0x000b4019);
+    assert(sample[3] == 0x000d001b);
 
     // Negative 16.16 values must retain their exact two's-complement bits.
     words[0] = 0xffff0000u;
