@@ -193,8 +193,18 @@ bool interpolate_triangle_shade_sample_16_16(
         const TriangleShadeCoefficients& coefficients,
         int32_t x_offset_16_16, int32_t y_edge_offset_16_16,
         int32_t rgba[4]);
-// Evaluates a generic shade plane from a caller-defined origin using X/Y
-// pixel offsets. This helper does not choose the RDP triangle's initial anchor.
+// Evaluates a pixel/sample relative to the triangle's documented (XH,YH)
+// shade anchor. The major-edge X is first evaluated at sample_y_10_2; the
+// caller supplies sample_x_16_16 and the desired Y sub-scanline. This computes
+// base + dRdx*(sample_x - XH(sample_y)) + dRde*(sample_y - YH).
+// It does not apply dRdy-based coverage correction or final shade clamping.
+bool evaluate_triangle_shade_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleShadeCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        int32_t rgba[4]);
+// Evaluates a generic mathematical XY plane from a caller-defined origin.
+// This is not the main RDP shade path: dRdy is reserved for coverage/LOD correction.
 bool interpolate_triangle_shade_xy_16_16(const TriangleShadeCoefficients& coefficients,
                                          int32_t x_offset_pixels, int32_t y_offset_pixels,
                                          int32_t rgba[4]);
