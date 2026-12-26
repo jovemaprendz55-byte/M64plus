@@ -1816,7 +1816,7 @@ void test_load_tile_rgba16_into_tmem() {
 
     const uint32_t two_rows[2] = {
         0x00000000u,
-        (3u << 12u) | 4u
+        (12u << 12u) | 4u
     };
     const CommandView full_tile{0x34u, two_rows, 2u};
     assert(load_tile_rgba16(full_tile, rdram.data(), rdram.size(), &state));
@@ -1830,7 +1830,7 @@ void test_load_tile_rgba16_into_tmem() {
 
     const uint8_t before[16] = {};
     (void)before;
-    const uint32_t out_of_range[2] = {0u, (3u << 12u) | (7u << 0u)};
+    const uint32_t out_of_range[2] = {0u, (16u << 12u)};
     const CommandView invalid{0x34u, out_of_range, 2u};
     const uint8_t snapshot[16] = {
         state.tmem[0],state.tmem[1],state.tmem[2],state.tmem[3],
