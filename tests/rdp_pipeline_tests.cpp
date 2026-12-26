@@ -826,6 +826,36 @@ void test_triangle_texture_sample_interpolation() {
         edges, coefficients, 0x00028000, 20, &sample));
 }
 
+void test_triangle_texture_perspective_divide() {
+    int32_t s = 111;
+    int32_t t = 222;
+    TriangleTextureSample sample{};
+    sample.s = 2 * 0x00010000;
+    sample.t = 3 * 0x00010000;
+    sample.w = 2 * 0x00010000;
+    assert(perspective_divide_triangle_texture_sample_16_16(sample, &s, &t));
+    assert(s == 0x00010000);
+    assert(t == 0x00018000);
+
+    // Signed division truncates toward zero and supports negative W.
+    sample.s = -3 * 0x00010000;
+    sample.t = 1 * 0x00010000;
+    sample.w = 2 * 0x00010000;
+    assert(perspective_divide_triangle_texture_sample_16_16(sample, &s, &t));
+    assert(s == -0x00018000);
+    assert(t == 0x00008000);
+
+    // Invalid W and overflow must leave both outputs unchanged.
+    s = 111; t = 222; sample.w = 0;
+    assert(!perspective_divide_triangle_texture_sample_16_16(sample, &s, &t));
+    assert(s == 111 && t == 222);
+    sample.w = 1;
+    sample.s = INT32_MAX;
+    assert(!perspective_divide_triangle_texture_sample_16_16(sample, &s, &t));
+    assert(s == 111 && t == 222);
+    assert(!perspective_divide_triangle_texture_sample_16_16(sample, nullptr, &t));
+}
+
 void test_triangle_edge_setup() {
     // Edge word 0: right-major flag, tile 5, signed YL=-4.
     // Edge word 1: YM=12, YH=20. Remaining words are signed 16.16 values.
@@ -1857,6 +1887,7 @@ int main() {
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
+    test_triangle_texture_perspective_divide();
     test_triangle_edge_setup();
     test_triangle_edge_evaluation();
     test_triangle_scissor_clipping();
