@@ -1085,6 +1085,62 @@ void test_triangle_pixel_row_per_pixel_inputs() {
     assert(!evaluate_triangle_pixel_row_with_inputs(spans, 2, state, false, inputs, nullptr));
 }
 
+
+void test_triangle_shade_to_combiner_row_integration() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00008000;
+
+    TriangleShadeCoefficients coefficients{};
+    const int32_t base[4] = {10, 20, 30, 40};
+    const int32_t dx[4] = {2, 2, 2, 2};
+    const int32_t de[4] = {4, 4, 4, 4};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = base[channel] * 0x00010000;
+        coefficients.drdx[channel] = dx[channel] * 0x00010000;
+        coefficients.drde[channel] = de[channel] * 0x00010000;
+    }
+
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8; // Only pixel zero receives coverage.
+    }
+    const int32_t sample_x[2] = {0x00028000, 0x00038000};
+
+    CombineInputs base_inputs{};
+    base_inputs.texel0 = CombineRgba(5, 6, 7, 8);
+    base_inputs.scale = CombineRgba(256, 256, 256, 0);
+    base_inputs.lod_fraction = 256;
+    CombineInputs pixel_inputs[2]{};
+    assert(prepare_triangle_shade_inputs_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, base_inputs, pixel_inputs));
+
+    RdpState state{};
+    const uint32_t primitive[] = {0x3a000000u, 0x20406080u};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) ==
+           StateCommandResult::Applied);
+    CombineCycleSelectors& cycle = state.combine_mode.cycle[1];
+    cycle.rgb_a = 4; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
+    cycle.alpha_a = 4; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
+
+    RdpPixelResult pixels[2]{};
+    assert(evaluate_triangle_pixel_row_with_inputs(
+        spans, 2, state, false, pixel_inputs, pixels));
+    // The interpolated shade reaches the combiner as the covered pixel's color.
+    assert(pixels[0].covered && pixels[0].color.r == 16 &&
+           pixels[0].color.g == 26 && pixels[0].color.b == 36 &&
+           pixels[0].color.a == 46);
+    // Uncovered pixels are not shaded or emitted by the combiner.
+    assert(!pixels[1].covered && pixels[1].coverage == 0);
+    // Per-pixel setup preserves unrelated texture inputs.
+    assert(pixel_inputs[0].texel0.r == 5 && pixel_inputs[0].texel0.a == 8);
+}
+
 void test_triangle_coverage_row_rasterization() {
     TriangleSubscanlineSpan spans[4]{};
     uint8_t coverage[3] = {99, 99, 99};
@@ -1726,6 +1782,7 @@ int main() {
     test_triangle_shade_sample_major_edge_interpolation_16_16();
     test_triangle_shade_xh_yh_anchor_evaluation();
     test_triangle_shade_inputs_per_pixel_row();
+    test_triangle_shade_to_combiner_row_integration();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
