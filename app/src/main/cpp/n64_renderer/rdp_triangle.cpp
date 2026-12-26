@@ -270,6 +270,94 @@ bool prepare_triangle_texture_samples_for_row(
     return success;
 }
 
+
+namespace {
+bool floor_divide_power_of_two(int64_t value, unsigned shift, int64_t* output) {
+    if (!output || shift > 30) return false;
+    const int64_t divisor = static_cast<int64_t>(1) << shift;
+    const int64_t quotient = value / divisor;
+    const int64_t remainder = value % divisor;
+    *output = quotient - ((remainder != 0 && value < 0) ? 1 : 0);
+    return true;
+}
+
+bool shift_texture_coordinate_16_16(int32_t value, uint8_t shift,
+                                    int32_t* output) {
+    if (!output || shift > 15) return false;
+    int64_t shifted = 0;
+    if (shift <= 10) {
+        if (!floor_divide_power_of_two(value, shift, &shifted)) return false;
+    } else {
+        const unsigned left = 16u - shift;
+        shifted = static_cast<int64_t>(value) * (static_cast<int64_t>(1) << left);
+    }
+    if (shifted < INT32_MIN || shifted > INT32_MAX) return false;
+    *output = static_cast<int32_t>(shifted);
+    return true;
+}
+
+int64_t positive_modulo(int64_t value, int64_t modulus) {
+    const int64_t remainder = value % modulus;
+    return remainder < 0 ? remainder + modulus : remainder;
+}
+
+bool process_one_tile_coordinate_16_16(
+        int32_t input, const TileState& tile, const TileBounds& bounds,
+        bool is_s, int32_t* output) {
+    if (!output) return false;
+    const uint8_t shift = is_s ? tile.shift_s : tile.shift_t;
+    const uint8_t mask = is_s ? tile.mask_s : tile.mask_t;
+    const bool clamp = is_s ? tile.clamp_s : tile.clamp_t;
+    const bool mirror = is_s ? tile.mirror_s : tile.mirror_t;
+    const uint16_t lower = is_s ? bounds.sl : bounds.tl;
+    const uint16_t upper = is_s ? bounds.sh : bounds.th;
+    if (upper < lower) return false;
+
+    int32_t shifted = 0;
+    if (!shift_texture_coordinate_16_16(input, shift, &shifted)) return false;
+
+    // SetTileSize coordinates are 10.2; convert the tile origin and extent
+    // into 16.16 texel coordinates without floating-point rounding.
+    const int64_t origin = static_cast<int64_t>(lower) * 16384;
+    int64_t local = static_cast<int64_t>(shifted) - origin;
+    const int64_t maximum = static_cast<int64_t>(upper - lower) * 16384;
+
+    if (clamp) {
+        if (local < 0) local = 0;
+        if (local > maximum) local = maximum;
+    } else if (mask != 0) {
+        const int64_t period = (static_cast<int64_t>(1) << mask) * 65536;
+        if (mirror) {
+            const int64_t mirrored = positive_modulo(local, period * 2);
+            local = mirrored < period ? mirrored : (period - 65536) - (mirrored - period);
+        } else {
+            local = positive_modulo(local, period);
+        }
+    }
+
+    if (local < INT32_MIN || local > INT32_MAX) return false;
+    *output = static_cast<int32_t>(local);
+    return true;
+}
+} // namespace
+
+bool process_triangle_texture_coordinates_for_tile_16_16(
+        int32_t s_16_16, int32_t t_16_16, uint8_t tile_index,
+        const RdpState& state, int32_t* s_out, int32_t* t_out) {
+    if (!s_out || !t_out || tile_index >= 8) return false;
+    int32_t s = 0, t = 0;
+    if (!process_one_tile_coordinate_16_16(
+            s_16_16, state.tiles[tile_index], state.tile_bounds[tile_index],
+            true, &s) ||
+        !process_one_tile_coordinate_16_16(
+            t_16_16, state.tiles[tile_index], state.tile_bounds[tile_index],
+            false, &t))
+        return false;
+    *s_out = s;
+    *t_out = t;
+    return true;
+}
+
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
                                          TriangleDepthCoefficients* coefficients) {
     if (!coefficients || !triangle.depth || !triangle.depth_words ||
