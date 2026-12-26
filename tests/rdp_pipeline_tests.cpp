@@ -534,6 +534,60 @@ void test_triangle_shade_sample_major_edge_interpolation_16_16() {
         coefficients, 0, 0, nullptr));
 }
 
+void test_triangle_shade_inputs_per_pixel_row() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00008000;
+
+    TriangleShadeCoefficients coefficients{};
+    const int32_t base[4] = {10, 20, 30, 40};
+    const int32_t dx[4] = {2, 2, 2, 2};
+    const int32_t de[4] = {4, 4, 4, 4};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = base[channel] * 0x00010000;
+        coefficients.drdx[channel] = dx[channel] * 0x00010000;
+        coefficients.drde[channel] = de[channel] * 0x00010000;
+    }
+
+    TriangleSubscanlineSpan spans[4]{};
+    spans[0].valid = true;
+    spans[0].y_subscanline = 8;
+    spans[0].left_subpixel = 0;
+    spans[0].right_subpixel = 8;
+    const int32_t sample_x[2] = {0x00028000, 0x00038000};
+    CombineInputs base_inputs{};
+    base_inputs.shade = CombineRgba(1, 2, 3, 4);
+    base_inputs.texel0 = CombineRgba(5, 6, 7, 8);
+    CombineInputs output[2]{};
+    output[0].shade = CombineRgba(91, 92, 93, 94);
+    output[1].shade = CombineRgba(81, 82, 83, 84);
+
+    assert(prepare_triangle_shade_inputs_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, base_inputs, output));
+    // At y=2 px, XH=1.5 px; first sample x=2.5 px.
+    // Shade = base + 2*1px + 4*1px = base + 6.
+    assert(output[0].shade.r == 16 && output[0].shade.g == 26 &&
+           output[0].shade.b == 36 && output[0].shade.a == 46);
+    // Uncovered pixels retain the supplied base shade and all other inputs.
+    assert(output[1].shade.r == 1 && output[1].shade.g == 2 &&
+           output[1].shade.b == 3 && output[1].shade.a == 4);
+    assert(output[0].texel0.r == 5 && output[1].texel0.a == 8);
+
+    // Overflow in one covered sample must leave the entire output row unchanged.
+    coefficients.rgba[3] = INT32_MAX;
+    coefficients.drdx[3] = 0x00010000;
+    output[0].shade = CombineRgba(91, 92, 93, 94);
+    output[1].shade = CombineRgba(81, 82, 83, 84);
+    assert(!prepare_triangle_shade_inputs_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, base_inputs, output));
+    assert(output[0].shade.r == 91 && output[0].shade.a == 94);
+    assert(output[1].shade.r == 81 && output[1].shade.a == 84);
+    assert(!prepare_triangle_shade_inputs_for_row(
+        spans, 2, edges, coefficients, 8, nullptr, base_inputs, output));
+}
 void test_triangle_shade_xh_yh_anchor_evaluation() {
     TriangleEdgeSetup edges{};
     edges.yh = 4;   // YH = 1.0 pixel
@@ -1671,6 +1725,7 @@ int main() {
     test_triangle_shade_subpixel_interpolation_16_16();
     test_triangle_shade_sample_major_edge_interpolation_16_16();
     test_triangle_shade_xh_yh_anchor_evaluation();
+    test_triangle_shade_inputs_per_pixel_row();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
