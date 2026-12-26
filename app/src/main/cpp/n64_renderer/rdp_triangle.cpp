@@ -248,6 +248,35 @@ bool interpolate_triangle_shade_sample_16_16(
     return true;
 }
 
+bool evaluate_triangle_shade_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleShadeCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        int32_t rgba[4]) {
+    if (!rgba || edges.yh > edges.ym || edges.ym > edges.yl ||
+        sample_y_10_2 < edges.yh || sample_y_10_2 >= edges.yl)
+        return false;
+
+    int32_t major_x_16_16 = 0;
+    if (!evaluate_edge(edges.xh, edges.dxhdy, sample_y_10_2,
+                       edges.yh, &major_x_16_16))
+        return false;
+
+    const int64_t x_offset =
+        static_cast<int64_t>(sample_x_16_16) - major_x_16_16;
+    const int64_t y_delta = static_cast<int64_t>(sample_y_10_2) - edges.yh;
+    // Y command coordinates are 10.2, while shade derivatives use pixels.
+    // Convert quarter-pixel coordinate distance to signed 16.16 pixels.
+    const int64_t y_offset_16_16 = y_delta * 16384;
+    if (x_offset < INT32_MIN || x_offset > INT32_MAX ||
+        y_offset_16_16 < INT32_MIN || y_offset_16_16 > INT32_MAX)
+        return false;
+
+    return interpolate_triangle_shade_sample_16_16(
+        coefficients, static_cast<int32_t>(x_offset),
+        static_cast<int32_t>(y_offset_16_16), rgba);
+}
+
 bool clip_triangle_span_to_scissor(const TriangleSpan& input, int16_t sample_y,
                                    const ScissorState& scissor, TriangleSpan* output) {
     if (!output || scissor.xh >= scissor.xl || scissor.yh >= scissor.yl ||
