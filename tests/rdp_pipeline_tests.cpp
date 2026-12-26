@@ -555,6 +555,16 @@ void test_triangle_shade_coefficient_decode() {
     assert(decoded.drdy[2] == 0x0017001f);
     assert(decoded.drdy[3] == 0x00180020);
 
+    // End-to-end coefficient decode -> caller-anchored interpolation.
+    // X=1/2 px, residual Y=1/4 px, and two whole edge advances.
+    int32_t sample[4] = {};
+    assert(interpolate_triangle_shade_sample_16_16(
+        decoded, 0x00008000, 0x00004000, 2, sample));
+    assert(sample[0] == 0x002ac048);
+    assert(sample[1] == 0x002e804c);
+    assert(sample[2] == 0x0032404f);
+    assert(sample[3] == 0x00360054);
+
     // Negative 16.16 values must retain their exact two's-complement bits.
     words[0] = 0xffff0000u;
     words[4] = 0x80000000u;
