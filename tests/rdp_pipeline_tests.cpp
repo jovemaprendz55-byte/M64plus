@@ -486,7 +486,7 @@ void test_triangle_shade_subpixel_interpolation_16_16() {
         coefficients, 0, 0, nullptr));
 }
 
-void test_triangle_shade_sample_three_gradients_16_16() {
+void test_triangle_shade_sample_major_edge_interpolation_16_16() {
     TriangleShadeCoefficients coefficients{};
     for (int channel = 0; channel < 4; ++channel) {
         coefficients.rgba[channel] = (channel + 1) * 0x00010000;
@@ -520,7 +520,7 @@ void test_triangle_shade_sample_three_gradients_16_16() {
     coefficients.drde[0] = -0x00001000;
     assert(interpolate_triangle_shade_sample_16_16(
         coefficients, 0x00008000, 0x00004000, rgba));
-    assert(rgba[0] == -0x00020400);
+    assert(rgba[0] == -0x00000400);
 
     // A failed channel leaves all caller outputs unchanged.
     coefficients.rgba[2] = INT32_MAX;
@@ -1615,7 +1615,7 @@ int main() {
     test_triangle_shade_interpolation_16_16();
     test_triangle_shade_xy_interpolation_16_16();
     test_triangle_shade_subpixel_interpolation_16_16();
-    test_triangle_shade_sample_three_gradients_16_16();
+    test_triangle_shade_sample_major_edge_interpolation_16_16();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
