@@ -1806,8 +1806,8 @@ void test_fetch_tile_texel_rgba16_from_tmem() {
     assert(texel.r == 255 && texel.g == 0 && texel.b == 0 && texel.a == 255);
 
     // Odd row reverses the two 32-bit halves within the 64-bit TMEM word.
-    state.tmem[4] = 0x00;
-    state.tmem[5] = 0x3f; // blue=31, alpha=1
+    state.tmem[12] = 0x00;
+    state.tmem[13] = 0x3f; // blue=31, alpha=1
     assert(fetch_tile_texel_rgba16(state, 0, 0, 65536, &texel));
     assert(texel.r == 0 && texel.g == 0 && texel.b == 255 && texel.a == 255);
 
