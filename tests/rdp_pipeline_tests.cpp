@@ -826,6 +826,55 @@ void test_triangle_texture_sample_interpolation() {
         edges, coefficients, 0x00028000, 20, &sample));
 }
 
+void test_triangle_texture_tile_coordinate_processing() {
+    RdpState state{};
+    TileState& tile = state.tiles[2];
+    TileBounds& bounds = state.tile_bounds[2];
+    tile.shift_s = 0;
+    tile.shift_t = 0;
+    bounds.sl = 4;
+    bounds.tl = 8;
+    bounds.sh = 20;
+    bounds.th = 24;
+
+    int32_t s = -1, t = -1;
+    assert(process_triangle_texture_coordinates_for_tile_16_16(
+        6 * 65536, 10 * 65536, 2, state, &s, &t));
+    assert(s == 2 * 65536 && t == 2 * 65536);
+
+    tile.clamp_s = true;
+    tile.clamp_t = true;
+    assert(process_triangle_texture_coordinates_for_tile_16_16(
+        30 * 65536, 1 * 65536, 2, state, &s, &t));
+    assert(s == 4 * 65536 && t == 0);
+
+    tile.clamp_s = false;
+    tile.clamp_t = false;
+    tile.mask_s = 2;
+    tile.mask_t = 2;
+    assert(process_triangle_texture_coordinates_for_tile_16_16(
+        9 * 65536, 13 * 65536, 2, state, &s, &t));
+    assert(s == 1 * 65536 && t == 1 * 65536);
+
+    tile.mirror_s = true;
+    assert(process_triangle_texture_coordinates_for_tile_16_16(
+        9 * 65536, 13 * 65536, 2, state, &s, &t));
+    assert(s == 2 * 65536 && t == 1 * 65536);
+
+    const int32_t old_s = s, old_t = t;
+    assert(!process_triangle_texture_coordinates_for_tile_16_16(
+        0, 0, 8, state, &s, &t));
+    assert(s == old_s && t == old_t);
+    assert(!process_triangle_texture_coordinates_for_tile_16_16(
+        0, 0, 2, state, nullptr, &t));
+    assert(!process_triangle_texture_coordinates_for_tile_16_16(
+        0, 0, 2, state, &s, nullptr));
+
+    bounds.sh = 3;
+    assert(!process_triangle_texture_coordinates_for_tile_16_16(
+        0, 0, 2, state, &s, &t));
+}
+
 void test_triangle_texture_perspective_divide() {
     int32_t s = 111;
     int32_t t = 222;
