@@ -89,6 +89,15 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
         return true;
     }
 
+    if (command.opcode == 0x34u) {
+        if (!n64vk::rdp::load_tile_rgba16(
+                command, reinterpret_cast<const uint8_t*>(gfx_info.RDRAM),
+                static_cast<size_t>(*gfx_info.RDRAM_SIZE), &rdp_state)) {
+            // Unsupported texture formats remain on the reference renderer;
+            // the custom prototype never corrupts TMEM on a rejected upload.
+        }
+    }
+
     const auto state_result = n64vk::rdp::apply_state_command(command, &rdp_state);
     if (state_result == n64vk::rdp::StateCommandResult::InvalidCommand) return false;
 

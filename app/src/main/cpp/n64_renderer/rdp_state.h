@@ -45,6 +45,8 @@ struct RectangleState {
 };
 
 struct RdpState {
+    // 4 KiB RDP texture memory; byte layout follows the renderer's TMEM loader.
+    uint8_t tmem[4096] = {};
     CombineModeState combine_mode;
     ImageState color_image;
     ImageState texture_image;
@@ -138,6 +140,11 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output);
 
+
+// Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.
+// Returns false for unsupported formats, invalid coordinates, or out-of-range memory.
+bool load_tile_rgba16(const CommandView& command, const uint8_t* rdram,
+                      size_t rdram_size, RdpState* state);
 
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
 

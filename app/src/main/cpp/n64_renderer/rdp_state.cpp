@@ -253,6 +253,76 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
     return true;
 }
 
+bool load_tile_rgba16(const CommandView& command, const uint8_t* rdram,
+                      size_t rdram_size, RdpState* state) {
+    if (!state || !rdram || command.opcode != 0x34u ||
+        !command.words || command.word_count < 2u)
+        return false;
+
+    const uint32_t hi = command.words[0];
+    const uint32_t lo = command.words[1];
+    const uint8_t tile_index = static_cast<uint8_t>((lo >> 24u) & 7u);
+    const TileState& tile = state->tiles[tile_index];
+    const ImageState& image = state->texture_image;
+
+    // First supported upload path: RGBA16 source into an RGBA16 tile.
+    if (image.format != 0u || image.size != 2u ||
+        tile.format != 0u || tile.size != 2u || image.width == 0u ||
+        tile.line_words == 0u)
+        return false;
+
+    const uint32_t sl = (hi >> 12u) & 0xfffu;
+    const uint32_t tl = hi & 0xfffu;
+    const uint32_t sh = (lo >> 12u) & 0xfffu;
+    const uint32_t th = lo & 0xfffu;
+    if (sh < sl || th < tl) return false;
+
+    const uint32_t source_x = sl >> 2u;
+    const uint32_t source_y = tl >> 2u;
+    const uint32_t last_x = sh >> 2u;
+    const uint32_t last_y = th >> 2u;
+    const uint64_t width = static_cast<uint64_t>(last_x) - source_x + 1u;
+    const uint64_t height = static_cast<uint64_t>(last_y) - source_y + 1u;
+    const uint64_t row_bytes = width * 2u;
+    const uint64_t destination_stride = static_cast<uint64_t>(tile.line_words) * 8u;
+    const uint64_t destination_base = static_cast<uint64_t>(tile.tmem_words) * 8u;
+
+    if (last_x >= image.width || row_bytes > destination_stride ||
+        destination_base >= sizeof(state->tmem))
+        return false;
+
+    // Validate every source and destination byte before changing TMEM.
+    for (uint64_t y = 0; y < height; ++y) {
+        const uint64_t source_row =
+            static_cast<uint64_t>(image.address) +
+            ((static_cast<uint64_t>(source_y) + y) * image.width + source_x) * 2u;
+        const uint64_t destination_row = destination_base + y * destination_stride;
+        if (source_row > rdram_size || row_bytes > rdram_size - source_row)
+            return false;
+        for (uint64_t x = 0; x < row_bytes; ++x) {
+            const uint64_t lane = (y & 1u) ? (x ^ 4u) : x;
+            if (destination_row + lane >= sizeof(state->tmem))
+                return false;
+        }
+    }
+
+    for (uint64_t y = 0; y < height; ++y) {
+        const uint64_t source_row =
+            static_cast<uint64_t>(image.address) +
+            ((static_cast<uint64_t>(source_y) + y) * image.width + source_x) * 2u;
+        const uint64_t destination_row = destination_base + y * destination_stride;
+        for (uint64_t x = 0; x < row_bytes; ++x) {
+            const uint64_t source_address = source_row + x;
+            const uint64_t destination_lane = (y & 1u) ? (x ^ 4u) : x;
+            // RDRAM is word-byte-swizzled on little-endian hosts; TMEM stores
+            // the logical byte sequence, with odd rows swapping 32-bit halves.
+            state->tmem[destination_row + destination_lane] =
+                rdram[source_address ^ 3u];
+        }
+    }
+    return true;
+}
+
 StateCommandResult apply_state_command(const CommandView& command, RdpState* state) {
     if (!state || !command.words || command.word_count < 2 || command.opcode >= 64)
         return StateCommandResult::InvalidCommand;

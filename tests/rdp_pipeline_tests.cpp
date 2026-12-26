@@ -1790,6 +1790,58 @@ void test_framebuffer_fill_color_rgba32_direct_word() {
 }
 
 
+void test_load_tile_rgba16_into_tmem() {
+    std::vector<uint8_t> rdram(128, 0);
+    RdpState state{};
+    state.texture_image.format = 0;
+    state.texture_image.size = 2;
+    state.texture_image.width = 4;
+    state.texture_image.address = 0x20;
+    state.tiles[0].format = 0;
+    state.tiles[0].size = 2;
+    state.tiles[0].line_words = 1;
+    state.tiles[0].tmem_words = 0;
+
+    // Two rows of four RGBA16 texels. Populate logical RDRAM byte lanes.
+    for (uint32_t i = 0; i < 16; ++i)
+        rdram[(0x20u + i) ^ 3u] = static_cast<uint8_t>(0x40u + i);
+
+    const uint32_t packet[2] = {
+        0x00000000u, // SL=0, TL=0
+        0x00000000u  // tile 0, SH=0, TH=0 (single texel)
+    };
+    const CommandView one_pixel{0x34u, packet, 2u};
+    assert(load_tile_rgba16(one_pixel, rdram.data(), rdram.size(), &state));
+    assert(state.tmem[0] == 0x40u && state.tmem[1] == 0x41u);
+
+    const uint32_t two_rows[2] = {
+        0x00000000u,
+        (3u << 12u) | 4u
+    };
+    const CommandView full_tile{0x34u, two_rows, 2u};
+    assert(load_tile_rgba16(full_tile, rdram.data(), rdram.size(), &state));
+    for (uint32_t i = 0; i < 8; ++i)
+        assert(state.tmem[i] == static_cast<uint8_t>(0x40u + i));
+    // Odd TMEM rows swap the two 32-bit halves of each 64-bit word.
+    assert(state.tmem[8] == 0x4cu && state.tmem[9] == 0x4du);
+    assert(state.tmem[10] == 0x4eu && state.tmem[11] == 0x4fu);
+    assert(state.tmem[12] == 0x48u && state.tmem[13] == 0x49u);
+    assert(state.tmem[14] == 0x4au && state.tmem[15] == 0x4bu);
+
+    const uint8_t before[16] = {};
+    (void)before;
+    const uint32_t out_of_range[2] = {0u, (3u << 12u) | (7u << 0u)};
+    const CommandView invalid{0x34u, out_of_range, 2u};
+    const uint8_t snapshot[16] = {
+        state.tmem[0],state.tmem[1],state.tmem[2],state.tmem[3],
+        state.tmem[4],state.tmem[5],state.tmem[6],state.tmem[7],
+        state.tmem[8],state.tmem[9],state.tmem[10],state.tmem[11],
+        state.tmem[12],state.tmem[13],state.tmem[14],state.tmem[15]
+    };
+    assert(!load_tile_rgba16(invalid, rdram.data(), rdram.size(), &state));
+    for (uint32_t i = 0; i < 16; ++i) assert(state.tmem[i] == snapshot[i]);
+}
+
 void test_rdp_fill_rectangle_rasterization() {
     std::vector<uint8_t> rdram(4096, 0);
     ImageState image{};
@@ -1906,6 +1958,7 @@ void test_framebuffer_view_rejects_unsupported_images() {
 } // namespace
 
 int main() {
+    test_load_tile_rgba16_into_tmem();
     test_rdp_fill_rectangle_rasterization();
     test_rdp_fill_rectangle_scissor_and_bounds();
     test_framebuffer_fill_color_rgba16_alternates_halves();
