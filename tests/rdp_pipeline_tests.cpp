@@ -486,6 +486,44 @@ void test_triangle_shade_subpixel_interpolation_16_16() {
         coefficients, 0, 0, nullptr));
 }
 
+void test_triangle_shade_sample_three_gradients_16_16() {
+    TriangleShadeCoefficients coefficients{};
+    for (int channel = 0; channel < 4; ++channel) {
+        coefficients.rgba[channel] = (channel + 1) * 0x00010000;
+        coefficients.drdx[channel] = 0x00020000;
+        coefficients.drde[channel] = 0x00001000;
+        coefficients.drdy[channel] = 0x00040000;
+    }
+
+    int32_t rgba[4] = {-1, -1, -1, -1};
+    // Half-pixel X (+0x10000), quarter-pixel Y (+0x10000),
+    // and three independent edge steps (+0x3000) total +0x23000.
+    assert(interpolate_triangle_shade_sample_16_16(
+        coefficients, 0x00008000, 0x00004000, 3, rgba));
+    assert(rgba[0] == 0x00033000);
+    assert(rgba[1] == 0x00043000);
+    assert(rgba[2] == 0x00053000);
+    assert(rgba[3] == 0x00063000);
+
+    // Negative Y and negative edge movement are applied independently.
+    assert(interpolate_triangle_shade_sample_16_16(
+        coefficients, 0, -0x00004000, -2, rgba));
+    assert(rgba[0] == -0x00002000);
+    assert(rgba[1] == 0x0000e000);
+    assert(rgba[2] == 0x0001e000);
+    assert(rgba[3] == 0x0002e000);
+
+    // Overflow in one channel leaves the complete output array untouched.
+    coefficients.rgba[2] = INT32_MAX;
+    rgba[0] = 11; rgba[1] = 22; rgba[2] = 33; rgba[3] = 44;
+    assert(!interpolate_triangle_shade_sample_16_16(
+        coefficients, 0x00008000, 0, 0, rgba));
+    assert(rgba[0] == 11 && rgba[1] == 22 &&
+           rgba[2] == 33 && rgba[3] == 44);
+    assert(!interpolate_triangle_shade_sample_16_16(
+        coefficients, 0, 0, 0, nullptr));
+}
+
 void test_triangle_shade_coefficient_decode() {
     uint32_t words[16] = {
         0x00010002u, 0x00030004u, 0x00050006u, 0x00070008u,
@@ -1557,6 +1595,7 @@ int main() {
     test_triangle_shade_interpolation_16_16();
     test_triangle_shade_xy_interpolation_16_16();
     test_triangle_shade_subpixel_interpolation_16_16();
+    test_triangle_shade_sample_three_gradients_16_16();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
