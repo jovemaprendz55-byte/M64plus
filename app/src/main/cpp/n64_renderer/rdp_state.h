@@ -40,7 +40,14 @@ struct CombineModeState {
     CombineCycleSelectors cycle[2];
 };
 
-struct RdpDepthModeState {\n    uint8_t z_mode = 0;\n    bool z_update_enable = false;\n    bool z_compare_enable = false;\n    bool z_source_primitive = false;\n};\n\nstruct RectangleState {
+struct RdpDepthModeState {
+    uint8_t z_mode = 0;
+    bool z_update_enable = false;
+    bool z_compare_enable = false;
+    bool z_source_primitive = false;
+};
+
+struct RectangleState {
     uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
 };
 
@@ -50,7 +57,10 @@ struct RdpState {
     CombineModeState combine_mode;
     ImageState color_image;
     ImageState texture_image;
-    uint32_t depth_address = 0;\n    uint16_t primitive_z_15 = 0;\n    uint16_t primitive_delta_z = 0;\n    RdpDepthModeState depth_mode;
+    uint32_t depth_address = 0;
+    uint16_t primitive_z_15 = 0;
+    uint16_t primitive_delta_z = 0;
+    RdpDepthModeState depth_mode;
     ScissorState scissor;
     TileState tiles[8] = {};
     TileBounds tile_bounds[8] = {};
