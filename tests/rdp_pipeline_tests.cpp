@@ -2152,9 +2152,55 @@ void test_rdp_hidden_bits_and_z_word_layout() {
     assert(!rdp_z_unpack_word(0u, 0u, nullptr, &dz));
 }
 
+
+
+void test_rdp_depth_memory_rdram_access() {
+    std::vector<uint8_t> rdram(64u, 0xa5u);
+    const std::vector<uint8_t> initial = rdram;
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+
+    // Write two adjacent Z words and ensure their hidden bits do not alias.
+    assert(memory.write_z(4u, 0x12340u, 0x0120u));
+    assert(memory.write_z(6u, 0x3ffffu, 0x8000u));
+    uint32_t z = 0;
+    uint16_t dz = 0;
+    assert(memory.read_z(4u, &z, &dz));
+    assert(z == 0x12340u);
+    assert(dz == 0x0100u);
+    assert(memory.read_z(6u, &z, &dz));
+    assert(z == 0x3ffffu);
+    assert(dz == 0x8000u);
+
+    const size_t byte_a = rdram_host_byte_offset(4u);
+    const size_t byte_b = rdram_host_byte_offset(5u);
+    const size_t byte_c = rdram_host_byte_offset(6u);
+    const size_t byte_d = rdram_host_byte_offset(7u);
+    for (size_t i = 0; i < rdram.size(); ++i) {
+        if (i == byte_a || i == byte_b || i == byte_c || i == byte_d) continue;
+        assert(rdram[i] == initial[i]);
+    }
+
+    z = 0xabcdefu;
+    dz = 0x4321u;
+    assert(!memory.read_z(5u, &z, &dz)); // halfword alignment required
+    assert(z == 0xabcdefu && dz == 0x4321u);
+    assert(!memory.read_z(64u, &z, &dz));
+    assert(z == 0xabcdefu && dz == 0x4321u);
+    assert(!memory.read_z(4u, nullptr, &dz));
+    assert(!memory.write_z(5u, 1u, 1u));
+    assert(!memory.write_z(64u, 1u, 1u));
+    assert(!memory.write_z(4u, 0x40000u, 1u));
+
+    RdpDepthMemory invalid;
+    assert(!invalid.initialize(nullptr, 64u));
+    assert(!invalid.initialize(rdram.data(), 3u));
+}
+
 int main() {
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
+    test_rdp_depth_memory_rdram_access();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
