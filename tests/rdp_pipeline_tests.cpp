@@ -2197,10 +2197,95 @@ void test_rdp_depth_memory_rdram_access() {
     assert(!invalid.initialize(rdram.data(), 3u));
 }
 
+
+
+void test_rdp_delta_z_normalization() {
+    assert(rdp_normalize_delta_z(0u) == 1u);
+    assert(rdp_normalize_delta_z(1u) == 3u);
+    assert(rdp_normalize_delta_z(2u) == 4u);
+    assert(rdp_normalize_delta_z(3u) == 4u);
+    assert(rdp_normalize_delta_z(0x20u) == 0x40u);
+    assert(rdp_normalize_delta_z(0x2000u) == 0x4000u);
+    assert(rdp_normalize_delta_z(0x3fffu) == 0x4000u);
+    assert(rdp_normalize_delta_z(0x4000u) == 0x8000u);
+    assert(rdp_normalize_delta_z(0xffffu) == 0x8000u);
+}
+
+void test_rdp_z_compare_modes() {
+    RdpZCompareInput input{};
+    RdpZCompareResult result{};
+
+    // Opaque: a close depth can pass without overflow, but overflow demands
+    // that the new pixel be strictly in front of the stored one.
+    input.pixel_z = 105u; input.memory_z = 100u;
+    input.pixel_delta_z = 8u; input.memory_delta_z = 8u;
+    input.mode = RdpZMode::Opaque; input.pixel_coverage = 4u;
+    input.memory_coverage = 2u;
+    assert(rdp_evaluate_z_compare(input, &result));
+    assert(result.nearer && result.farther && !result.coverage_overflow);
+    assert(result.passed);
+    input.memory_coverage = 4u;
+    assert(rdp_evaluate_z_compare(input, &result));
+    assert(result.coverage_overflow && !result.in_front && !result.passed);
+
+    // Transparent mode rejects even close/overlapping pixels unless they are
+    // strictly in front (or the stored depth is the clear/max value).
+    input.mode = RdpZMode::Transparent;
+    input.pixel_z = 99u; input.memory_z = 100u;
+    input.pixel_coverage = 4u; input.memory_coverage = 0u;
+    assert(rdp_evaluate_z_compare(input, &result) && result.passed);
+    input.pixel_z = 101u;
+    assert(rdp_evaluate_z_compare(input, &result) && !result.passed);
+    input.memory_z = kRdpZMax;
+    assert(rdp_evaluate_z_compare(input, &result) && result.passed);
+
+    // Decal mode requires the depth interval to cross the stored surface and
+    // refuses the max-depth sentinel.
+    input.mode = RdpZMode::Decal;
+    input.pixel_z = 100u; input.memory_z = 100u;
+    input.pixel_delta_z = 8u; input.memory_delta_z = 8u;
+    assert(rdp_evaluate_z_compare(input, &result) && result.passed);
+    input.pixel_z = 300u;
+    assert(rdp_evaluate_z_compare(input, &result) && !result.passed);
+    input.pixel_z = 100u; input.memory_z = kRdpZMax;
+    assert(rdp_evaluate_z_compare(input, &result) && !result.passed);
+
+    // Interpenetrating mode adjusts coverage only when front, far-reaching,
+    // and coverage overflow all coincide.
+    input.mode = RdpZMode::Interpenetrating;
+    input.pixel_z = 80u; input.memory_z = 100u;
+    input.pixel_delta_z = 8u; input.memory_delta_z = 1u;
+    input.pixel_coverage = 8u; input.memory_coverage = 1u;
+    assert(rdp_evaluate_z_compare(input, &result));
+    assert(result.in_front && result.farther && result.coverage_overflow);
+    assert(result.passed && result.pixel_coverage == 1u);
+
+    // Max depth is always accepted by opaque/interpenetrating/transparent,
+    // while compare-disabled mode never rejects and still reports AA blend.
+    input.mode = RdpZMode::Opaque;
+    input.memory_z = kRdpZMax;
+    assert(rdp_evaluate_z_compare(input, &result) && result.passed);
+    input.compare_enable = false;
+    input.antialias_enable = true;
+    input.force_blend = false;
+    input.pixel_coverage = 3u; input.memory_coverage = 1u;
+    assert(rdp_evaluate_z_compare(input, &result));
+    assert(result.passed && !result.coverage_overflow && result.blend_enable);
+
+    RdpZCompareInput invalid = input;
+    invalid.pixel_delta_z = 2u; // not an RDP-normalized Delta-Z value
+    assert(!rdp_evaluate_z_compare(invalid, &result));
+    invalid = input; invalid.mode = static_cast<RdpZMode>(4u);
+    assert(!rdp_evaluate_z_compare(invalid, &result));
+    assert(!rdp_evaluate_z_compare(input, nullptr));
+}
+
 int main() {
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();
+    test_rdp_delta_z_normalization();
+    test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
