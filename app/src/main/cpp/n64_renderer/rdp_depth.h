@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <limits>
+#include <vector>
 
 namespace n64vk { namespace rdp {
 
@@ -16,5 +19,59 @@ bool rdp_z_decode_14(uint16_t encoded, uint32_t* z_0_15_3);
 // Zero follows the RDP reference behavior and maps to code zero.
 uint8_t rdp_dz_encode_4(uint16_t delta_z);
 uint16_t rdp_dz_decode_4(uint8_t encoded);
+
+
+// RDRAM hidden bits: two sideband bits for every 16-bit memory word.
+// These bits are deliberately kept outside the ordinary byte-addressable RAM.
+class RdpHiddenBitStore {
+public:
+    bool initialize(size_t word_count) {
+        if (word_count > (std::numeric_limits<size_t>::max() - 7u) / 2u)
+            return false;
+        const size_t bit_count = word_count * 2u;
+        const size_t byte_count = (bit_count + 7u) / 8u;
+        try {
+            bits_.assign(byte_count, 0u);
+        } catch (...) {
+            return false;
+        }
+        word_count_ = word_count;
+        return true;
+    }
+
+    size_t word_count() const { return word_count_; }
+
+    bool read(size_t word_index, uint8_t* value) const {
+        if (!value || word_index >= word_count_) return false;
+        const size_t bit_index = word_index * 2u;
+        const size_t byte_index = bit_index >> 3u;
+        const uint32_t shift = static_cast<uint32_t>(bit_index & 7u);
+        *value = static_cast<uint8_t>((bits_[byte_index] >> shift) & 3u);
+        return true;
+    }
+
+    bool write(size_t word_index, uint8_t value) {
+        if (word_index >= word_count_ || value > 3u) return false;
+        const size_t bit_index = word_index * 2u;
+        const size_t byte_index = bit_index >> 3u;
+        const uint32_t shift = static_cast<uint32_t>(bit_index & 7u);
+        const uint8_t mask = static_cast<uint8_t>(3u << shift);
+        bits_[byte_index] = static_cast<uint8_t>(
+            (bits_[byte_index] & static_cast<uint8_t>(~mask)) |
+            static_cast<uint8_t>(value << shift));
+        return true;
+    }
+
+private:
+    std::vector<uint8_t> bits_;
+    size_t word_count_ = 0;
+};
+
+// The visible halfword stores Z[13:0] in bits 15:2 and Delta-Z[3:2]
+// in bits 1:0. Delta-Z[1:0] live in the RDRAM hidden-bit sideband.
+bool rdp_z_pack_word(uint32_t z_0_15_3, uint16_t delta_z,
+                     uint16_t* visible_word, uint8_t* hidden_bits);
+bool rdp_z_unpack_word(uint16_t visible_word, uint8_t hidden_bits,
+                       uint32_t* z_0_15_3, uint16_t* delta_z);
 
 } } // namespace n64vk::rdp
