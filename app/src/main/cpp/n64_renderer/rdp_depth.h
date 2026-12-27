@@ -95,4 +95,47 @@ private:
     RdpHiddenBitStore hidden_bits_;
 };
 
+
+enum class RdpZMode : uint8_t {
+    Opaque = 0,
+    Interpenetrating = 1,
+    Transparent = 2,
+    Decal = 3,
+};
+
+struct RdpZCompareInput {
+    uint32_t pixel_z = 0;
+    uint16_t pixel_delta_z = 1; // normalized RDP Delta-Z, not the raw derivative sum
+    uint32_t memory_z = 0;
+    uint16_t memory_delta_z = 1; // decompressed 1 << stored exponent
+    RdpZMode mode = RdpZMode::Opaque;
+    uint8_t pixel_coverage = 8;
+    uint8_t memory_coverage = 0;
+    bool compare_enable = true;
+    bool antialias_enable = true;
+    bool force_blend = false;
+};
+
+struct RdpZCompareResult {
+    bool passed = false;
+    bool farther = false;
+    bool nearer = false;
+    bool in_front = false;
+    bool coverage_overflow = false;
+    bool blend_enable = false;
+    bool prewrap = false;
+    bool force_coplanar = false;
+    uint8_t pixel_coverage = 0;
+    uint32_t delta_z_compare = 0;
+};
+
+// Convert the interpolated derivative sum into the normalized power-of-two
+// Delta-Z representation consumed by the RDP comparator.
+uint16_t rdp_normalize_delta_z(uint16_t derivative_sum);
+
+// Mathematical Z/coverage decision model for the four RDP modes. Blender
+// shifts, cycle timing and full memory-interface arbitration remain separate.
+bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
+                            RdpZCompareResult* output);
+
 } } // namespace n64vk::rdp
