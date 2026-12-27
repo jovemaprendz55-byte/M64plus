@@ -2045,7 +2045,8 @@ void test_rdp_depth_state_commands() {
     assert(state.depth_mode.z_source_primitive);
     assert(state.other_modes_low == modes[1]);
 }
-\n
+
+
 void test_rdp_depth_codec() {
     uint16_t encoded = 0xffffu;
     uint32_t decoded = 0;
@@ -2109,7 +2110,8 @@ void test_rdp_depth_codec() {
 }
 
 int main() {
-    test_rdp_depth_codec();\n    test_rdp_depth_state_commands();\n    test_rdp_depth_codec();
+    test_rdp_depth_codec();
+    test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
     test_rdp_fill_rectangle_rasterization();
