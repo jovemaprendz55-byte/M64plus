@@ -2329,7 +2329,7 @@ int main() {
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();
-    test_rdp_depth_test_and_update_pipeline();
+    test_rdp_depth_test_and_update_pipeline();\n    test_triangle_depth_sample_to_z_compare_bridge();
     test_rdp_delta_z_normalization();
     test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();

@@ -1,4 +1,4 @@
-#include "rdp_triangle.h"
+#include "rdp_triangle.h"\n#include "rdp_depth.h"
 
 #include <new>
 
