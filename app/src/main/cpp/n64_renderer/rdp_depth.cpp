@@ -168,4 +168,119 @@ bool RdpDepthMemory::write_z(uint32_t address, uint32_t z,
     return true;
 }
 
+
+namespace {
+uint32_t highest_power_of_two(uint32_t value) {
+    if (value == 0u) return 0u;
+    uint32_t result = 1u;
+    while (value >>= 1u) result <<= 1u;
+    return result;
+}
+
+bool valid_normalized_delta_z(uint16_t value) {
+    return value == 1u || value == 3u ||
+        (value >= 4u && (value & static_cast<uint16_t>(value - 1u)) == 0u &&
+         value <= 0x8000u);
+}
+} // namespace
+
+uint16_t rdp_normalize_delta_z(uint16_t sum) {
+    if ((sum & 0xc000u) != 0u) return 0x8000u;
+    if (sum == 0u) return 1u;
+    if (sum == 1u) return 3u;
+    for (uint32_t bit = 0x2000u; bit != 0u; bit >>= 1u) {
+        if ((sum & bit) != 0u)
+            return static_cast<uint16_t>(bit << 1u);
+    }
+    return 0u;
+}
+
+bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
+                            RdpZCompareResult* output) {
+    if (!output || input.pixel_z > kRdpZMax || input.memory_z > kRdpZMax ||
+        !valid_normalized_delta_z(input.pixel_delta_z) ||
+        input.memory_delta_z == 0u || input.memory_delta_z > 0x8000u ||
+        (input.memory_delta_z & static_cast<uint16_t>(input.memory_delta_z - 1u)) != 0u ||
+        static_cast<uint8_t>(input.mode) > 3u ||
+        input.pixel_coverage > 8u || input.memory_coverage > 8u)
+        return false;
+
+    RdpZCompareResult result{};
+    result.pixel_coverage = input.pixel_coverage;
+    result.coverage_overflow =
+        ((static_cast<uint32_t>(input.pixel_coverage) + input.memory_coverage) & 8u) != 0u;
+    result.prewrap = result.coverage_overflow;
+
+    if (!input.compare_enable) {
+        result.passed = true;
+        result.blend_enable = input.force_blend ||
+            (!result.coverage_overflow && input.antialias_enable);
+        *output = result;
+        return true;
+    }
+
+    uint16_t memory_z_code = 0;
+    if (!rdp_z_encode_14(input.memory_z, &memory_z_code)) return false;
+    uint32_t memory_delta_z = input.memory_delta_z;
+    const uint32_t precision_factor = (memory_z_code >> 11u) & 7u;
+    if (precision_factor < 3u) {
+        if (memory_delta_z != 0x8000u) {
+            memory_delta_z <<= 1u;
+            const uint32_t minimum_delta_z = 16u >> precision_factor;
+            if (memory_delta_z < minimum_delta_z)
+                memory_delta_z = minimum_delta_z;
+        } else {
+            result.force_coplanar = true;
+            memory_delta_z = 0xffffu;
+        }
+    }
+
+    // Hardware selects the leading-one power from the OR of the two
+    // normalized Delta-Z values; for normalized powers of two this is max().
+    result.delta_z_compare = highest_power_of_two(
+        static_cast<uint32_t>(input.pixel_delta_z) | memory_delta_z);
+    const uint64_t delta_z_fixed =
+        static_cast<uint64_t>(result.delta_z_compare) << 3u;
+    result.farther = result.force_coplanar ||
+        (static_cast<uint64_t>(input.pixel_z) + delta_z_fixed >= input.memory_z);
+    result.nearer = result.force_coplanar ||
+        (static_cast<int64_t>(input.pixel_z) -
+         static_cast<int64_t>(delta_z_fixed) <= input.memory_z);
+    result.in_front = input.pixel_z < input.memory_z;
+    result.blend_enable = input.force_blend ||
+        (!result.coverage_overflow && input.antialias_enable && result.farther);
+
+    const bool memory_at_max_z = input.memory_z == kRdpZMax;
+    const bool opaque_pass = memory_at_max_z ||
+        (result.coverage_overflow ? result.in_front : result.nearer);
+    switch (input.mode) {
+    case RdpZMode::Opaque:
+        result.passed = opaque_pass;
+        break;
+    case RdpZMode::Interpenetrating:
+        if (result.in_front && result.farther && result.coverage_overflow) {
+            const uint8_t delta_z_exponent = rdp_dz_encode_4(
+                static_cast<uint16_t>(result.delta_z_compare & 0xffffu));
+            const uint32_t coverage_coefficient =
+                ((input.memory_z >> delta_z_exponent) -
+                 (input.pixel_z >> delta_z_exponent)) & 0x0fu;
+            result.pixel_coverage = static_cast<uint8_t>(
+                ((coverage_coefficient * input.pixel_coverage) >> 3u) & 0x0fu);
+            result.passed = true;
+        } else {
+            result.passed = opaque_pass;
+        }
+        break;
+    case RdpZMode::Transparent:
+        result.passed = result.in_front || memory_at_max_z;
+        break;
+    case RdpZMode::Decal:
+        result.passed = result.farther && result.nearer && !memory_at_max_z;
+        break;
+    }
+
+    *output = result;
+    return true;
+}
+
 } } // namespace n64vk::rdp
