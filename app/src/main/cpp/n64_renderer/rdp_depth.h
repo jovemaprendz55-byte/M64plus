@@ -138,4 +138,12 @@ uint16_t rdp_normalize_delta_z(uint16_t derivative_sum);
 bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
                             RdpZCompareResult* output);
 
+// Reads the stored Z/Delta-Z, evaluates one pixel, and conditionally commits
+// the new depth only when both the comparison and Z-update enable permit it.
+// Pixel Z and Delta-Z must already be in the RDP's normalized internal units.
+bool rdp_depth_test_and_update(RdpDepthMemory* memory, uint32_t n64_byte_address,
+                               const RdpZCompareInput& pixel,
+                               bool z_update_enable,
+                               RdpZCompareResult* output);
+
 } } // namespace n64vk::rdp
