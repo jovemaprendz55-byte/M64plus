@@ -2199,6 +2199,51 @@ void test_rdp_depth_memory_rdram_access() {
 
 
 
+void test_rdp_depth_test_and_update_pipeline() {
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 1000u, 8u));
+
+    RdpZCompareInput pixel{};
+    pixel.pixel_z = 995u;
+    pixel.pixel_delta_z = 8u;
+    pixel.mode = RdpZMode::Opaque;
+    pixel.pixel_coverage = 8u;
+    pixel.memory_coverage = 0u;
+    pixel.compare_enable = true;
+
+    RdpZCompareResult result{};
+    assert(rdp_depth_test_and_update(&memory, 8u, pixel, false, &result));
+    assert(result.passed);
+    uint32_t stored_z = 0;
+    uint16_t stored_dz = 0;
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z == 960u); // compressed storage quantizes downward
+    assert(stored_dz == 8u);
+
+    assert(rdp_depth_test_and_update(&memory, 8u, pixel, true, &result));
+    assert(result.passed);
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z <= pixel.pixel_z && stored_z >= 992u);
+    assert(stored_dz == 8u);
+
+    // A farther opaque pixel must fail and must not overwrite the stored Z.
+    pixel.pixel_z = 2000u;
+    assert(rdp_depth_test_and_update(&memory, 8u, pixel, true, &result));
+    assert(!result.passed);
+    const uint32_t after_reject = stored_z;
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z == after_reject);
+
+    RdpZCompareResult untouched{};
+    untouched.passed = true;
+    assert(!rdp_depth_test_and_update(&memory, 9u, pixel, true, &untouched));
+    assert(untouched.passed); // invalid address leaves caller output unchanged
+}
+
+
+
 void test_rdp_delta_z_normalization() {
     assert(rdp_normalize_delta_z(0u) == 1u);
     assert(rdp_normalize_delta_z(1u) == 3u);
@@ -2284,6 +2329,7 @@ int main() {
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();
+    test_rdp_depth_test_and_update_pipeline();
     test_rdp_delta_z_normalization();
     test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();
