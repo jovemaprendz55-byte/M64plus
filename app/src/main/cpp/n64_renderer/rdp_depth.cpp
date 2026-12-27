@@ -32,7 +32,7 @@ bool rdp_z_encode_14(uint32_t z, uint16_t* encoded) {
         mantissa = z & 0x7ffu;
     } else {
         exponent = 7;
-        mantissa = (z << 2u) & 0x7ffu;
+        mantissa = z & 0x7ffu;
     }
 
     *encoded = static_cast<uint16_t>((exponent << 11u) | mantissa);
