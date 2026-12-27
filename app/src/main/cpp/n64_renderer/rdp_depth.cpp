@@ -11,25 +11,25 @@ bool rdp_z_encode_14(uint32_t z, uint16_t* encoded) {
 
     if (segment < 0x40u) {
         exponent = 0;
-        mantissa = (z >> 4u) & 0x7ffu;
+        mantissa = (z >> 6u) & 0x7ffu;
     } else if (segment < 0x60u) {
         exponent = 1;
-        mantissa = (z >> 3u) & 0x7ffu;
+        mantissa = (z >> 5u) & 0x7ffu;
     } else if (segment < 0x70u) {
         exponent = 2;
-        mantissa = (z >> 2u) & 0x7ffu;
+        mantissa = (z >> 4u) & 0x7ffu;
     } else if (segment < 0x78u) {
         exponent = 3;
-        mantissa = (z >> 1u) & 0x7ffu;
+        mantissa = (z >> 3u) & 0x7ffu;
     } else if (segment < 0x7cu) {
         exponent = 4;
-        mantissa = z & 0x7ffu;
+        mantissa = (z >> 2u) & 0x7ffu;
     } else if (segment < 0x7eu) {
         exponent = 5;
-        mantissa = (z << 1u) & 0x7ffu;
+        mantissa = (z >> 1u) & 0x7ffu;
     } else if (segment == 0x7eu) {
         exponent = 6;
-        mantissa = (z << 2u) & 0x7ffu;
+        mantissa = z & 0x7ffu;
     } else {
         exponent = 7;
         mantissa = (z << 2u) & 0x7ffu;
