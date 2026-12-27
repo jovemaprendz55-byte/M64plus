@@ -283,4 +283,31 @@ bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
     return true;
 }
 
+
+bool rdp_depth_test_and_update(RdpDepthMemory* memory, uint32_t address,
+                               const RdpZCompareInput& pixel,
+                               bool z_update_enable,
+                               RdpZCompareResult* output) {
+    if (!memory || !output) return false;
+
+    uint32_t memory_z = 0;
+    uint16_t memory_delta_z = 0;
+    if (!memory->read_z(address, &memory_z, &memory_delta_z)) return false;
+
+    RdpZCompareInput input = pixel;
+    input.memory_z = memory_z;
+    input.memory_delta_z = memory_delta_z;
+    RdpZCompareResult result{};
+    if (!rdp_evaluate_z_compare(input, &result)) return false;
+
+    // Keep the stored depth unchanged on a failed comparison or when the
+    // command stream has Z updates disabled. Commit only after all validation.
+    if (result.passed && z_update_enable &&
+        !memory->write_z(address, pixel.pixel_z, pixel.pixel_delta_z))
+        return false;
+
+    *output = result;
+    return true;
+}
+
 } } // namespace n64vk::rdp
