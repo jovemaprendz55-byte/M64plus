@@ -26,15 +26,18 @@ bool draw_textured_triangle_rgba16(
     const n64vk::rdp::TriangleCommandView& triangle,
     const n64vk::rdp::TriangleEdgeSetup& edge) {
     using namespace n64vk::rdp;
-    // Deliberately narrow first integration: one-cycle, RGBA16, textured,
-    // unshaded and without Z. Other modes remain on the reference renderer.
-    if (!triangle.texture || triangle.shade || triangle.depth ||
+    // Deliberately narrow integration: one-cycle, RGBA16, textured,
+    // optional interpolated shade, and no Z. Other modes remain on reference.
+    if (!triangle.texture || triangle.depth ||
         ((rdp_state.other_modes_low >> 20u) & 0x3u) != 0u ||
         !gfx_info.RDRAM || !gfx_info.RDRAM_SIZE)
         return false;
 
     TriangleTextureCoefficients texture{};
     if (!decode_triangle_texture_coefficients(triangle, &texture)) return false;
+    TriangleShadeCoefficients shade{};
+    if (triangle.shade && !decode_triangle_shade_coefficients(triangle, &shade))
+        return false;
     const uint8_t tile_index = edge.tile;
     if (tile_index >= 8u || rdp_state.tiles[tile_index].format != 0u ||
         rdp_state.tiles[tile_index].size != 2u ||
@@ -101,6 +104,17 @@ bool draw_textured_triangle_rgba16(
             if (!fetch_tile_texel_rgba16(rdp_state, tile_index,
                     tile_s, tile_t, &inputs.texel0))
                 return false;
+            if (triangle.shade) {
+                int32_t shade_16_16[4]{};
+                uint8_t shade_rgba8[4]{};
+                if (!evaluate_triangle_shade_at_sample_16_16(
+                        edge, shade, static_cast<int32_t>(sample_x64),
+                        sample_y, shade_16_16) ||
+                    !convert_triangle_shade_to_rgba8(shade_16_16, shade_rgba8))
+                    return false;
+                inputs.shade = CombineRgba(shade_rgba8[0], shade_rgba8[1],
+                                           shade_rgba8[2], shade_rgba8[3]);
+            }
 
             RdpPixelResult pixel{};
             if (!evaluate_rdp_pixel(rdp_state, false, coverage, inputs, &pixel))
@@ -142,11 +156,9 @@ bool accept_command(const n64vk::rdp::CommandView& command, void*) {
         if (!n64vk::rdp::decode_triangle_command(command, &triangle) ||
             !n64vk::rdp::decode_triangle_edge_setup(triangle, &edge)) return false;
         // Edge setup is decoded into signed fixed-point coordinates. The
-        // first conservative execution path is deliberately restricted to
-        // flat, untextured, non-depth triangles. Shaded/textured/depth triangles
-        // are accepted by the decoder but not drawn until their pixel pipeline
-        // stages are implemented.
-        if (triangle.texture && !triangle.shade && !triangle.depth) {
+        // custom path below is still restricted to a narrow RGBA16 texture
+        // pipeline; unsupported formats/modes are left for the reference RDP.
+        if (triangle.texture && !triangle.depth) {
             // This narrow RGBA16/one-cycle path uses the original renderer's
             // texture-coordinate, TMEM-fetch and combiner stages. A rejected
             // state is skipped; gameplay remains routed through the reference
