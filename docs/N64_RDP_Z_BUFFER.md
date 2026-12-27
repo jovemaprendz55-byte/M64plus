@@ -79,3 +79,13 @@ This is a hardware-research note, not a claim of complete cycle-accurate emulati
 ## Hidden-bit storage and Z-word layout
 
 The custom renderer now has an isolated sideband store with two hidden bits per 16-bit RDRAM word. The store is bounds-checked and does not place hidden bits into ordinary RDRAM bytes. Z-word pack/unpack helpers encode the 14-bit Z value into visible bits 15:2, place Delta-Z bits 3:2 into visible bits 1:0, and keep Delta-Z bits 1:0 in the sideband. Unit tests cover neighboring hidden-bit entries, invalid indexes/values, maximum Z, and packed Delta-Z reconstruction. This is still a codec/storage primitive: it is not yet connected to the live RDP Z-image read/write path or triangle depth compare/commit.
+
+
+## RDRAM access and comparison model (2026-12-27)
+
+- Delta-Z normalization now has its own helper. It rounds the derivative sum to the RDP's normalized power-of-two representation, including the special zero and one cases, before 4-bit storage encoding.
+- `RdpDepthMemory` wraps the core's word-swizzled RDRAM byte view. It reads/writes aligned 16-bit Z words, preserves unrelated RDRAM bytes, and stores the two hidden bits in an independent sideband entry for each halfword. All address, alignment, and sideband bounds are checked before a write.
+- `rdp_evaluate_z_compare` now models the opaque, interpenetrating, transparent, and decal decisions, including stored-Z precision adjustment, the Delta-Z comparison interval, coverage overflow, interpenetrating coverage adjustment, and compare-disabled blending flags.
+- CI tests exercise the memory path and each comparison mode. The helper remains isolated: the custom triangle rasterizer does not yet feed its interpolated depth and coverage through this comparator, and the frame-buffer/blender commit sequence is not integrated. No game is routed through this path.
+
+The remaining work is to connect triangle Z/Delta-Z interpolation to this memory/comparator API, port the full blender-related Delta-Z shifters and coverage/framebuffer read-modify-write behavior, then compare rendered output against established RDP references and test ROMs. Only after that validation should the custom path be considered for normal game loading.
