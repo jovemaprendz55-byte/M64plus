@@ -2070,7 +2070,7 @@ void test_rdp_depth_codec() {
         previous_code = encoded;
         assert(rdp_z_decode_14(encoded, &decoded));
         const uint32_t exponent = (encoded >> 11u) & 7u;
-        const uint32_t max_step = 64u >> exponent;
+        const uint32_t max_step = exponent >= 6u ? 1u : (64u >> exponent);
         assert(decoded <= z);
         assert((z - decoded) < max_step);
     }
