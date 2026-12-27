@@ -2206,7 +2206,7 @@ void test_rdp_depth_test_and_update_pipeline() {
     assert(memory.write_z(8u, 1000u, 8u));
 
     RdpZCompareInput pixel{};
-    pixel.pixel_z = 995u;
+    pixel.pixel_z = 900u;
     pixel.pixel_delta_z = 8u;
     pixel.mode = RdpZMode::Opaque;
     pixel.pixel_coverage = 8u;
