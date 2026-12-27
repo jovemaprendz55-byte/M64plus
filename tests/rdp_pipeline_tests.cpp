@@ -2225,7 +2225,7 @@ void test_rdp_depth_test_and_update_pipeline() {
     assert(rdp_depth_test_and_update(&memory, 8u, pixel, true, &result));
     assert(result.passed);
     assert(memory.read_z(8u, &stored_z, &stored_dz));
-    assert(stored_z <= pixel.pixel_z && stored_z >= 992u);
+    assert(stored_z <= pixel.pixel_z && (pixel.pixel_z - stored_z) < 64u);
     assert(stored_dz == 8u);
 
     // A farther opaque pixel must fail and must not overwrite the stored Z.
