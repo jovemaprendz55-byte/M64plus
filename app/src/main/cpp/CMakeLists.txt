@@ -16,6 +16,7 @@ add_library(m64plus_libretro SHARED
     n64_renderer/rdp_dma_pipeline.cpp
     n64_renderer/rdp_state.cpp
     n64_renderer/rdp_triangle.cpp
+    n64_renderer/rdp_depth.cpp
     n64_renderer/rdp_framebuffer.cpp
 )
 target_include_directories(m64plus_libretro PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -31,6 +32,7 @@ add_library(m64plus_rdp_diagnostic SHARED
     n64_renderer/rdp_command_stream.cpp
     n64_renderer/rdp_state.cpp
     n64_renderer/rdp_triangle.cpp
+    n64_renderer/rdp_depth.cpp
     n64_renderer/rdp_framebuffer.cpp
 )
 target_include_directories(m64plus_rdp_diagnostic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

@@ -4,6 +4,7 @@
 #include "n64_renderer/rdp_state.h"
 #include "n64_renderer/rdp_framebuffer.h"
 #include "n64_renderer/rdp_triangle.h"
+#include "n64_renderer/rdp_depth.h"
 
 #include <cassert>
 #include <cstdint>
@@ -2025,7 +2026,7 @@ void test_framebuffer_view_rejects_unsupported_images() {
 
 } // namespace
 
-int main() {
+int main() {\n    test_rdp_depth_codec();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
     test_rdp_fill_rectangle_rasterization();
