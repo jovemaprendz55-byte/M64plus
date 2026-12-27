@@ -2045,7 +2045,71 @@ void test_rdp_depth_state_commands() {
     assert(state.depth_mode.z_source_primitive);
     assert(state.other_modes_low == modes[1]);
 }
-\nint main() {\n    test_rdp_depth_state_commands();\n    test_rdp_depth_codec();
+\n
+void test_rdp_depth_codec() {
+    uint16_t encoded = 0xffffu;
+    uint32_t decoded = 0;
+    const uint32_t samples[] = {
+        0x00000u, 0x007ffu, 0x1ffffu, 0x20000u,
+        0x2ffffu, 0x30000u, 0x37fffu, 0x38000u,
+        0x3bfffu, 0x3c000u, 0x3dfffu, 0x3e000u,
+        0x3efffu, 0x3f000u, 0x3f7ffu, 0x3f800u, 0x3ffffu
+    };
+    for (uint32_t z : samples) {
+        assert(rdp_z_encode_14(z, &encoded));
+        assert(encoded <= kRdpZStoredMax);
+        assert(rdp_z_decode_14(encoded, &decoded));
+        assert(decoded <= z);
+    }
+
+    uint16_t previous_code = 0;
+    for (uint32_t z = 0; z <= kRdpZMax; ++z) {
+        assert(rdp_z_encode_14(z, &encoded));
+        assert(encoded >= previous_code);
+        previous_code = encoded;
+        assert(rdp_z_decode_14(encoded, &decoded));
+        const uint32_t exponent = (encoded >> 11u) & 7u;
+        const uint32_t max_step = 64u >> exponent;
+        assert(decoded <= z);
+        assert((z - decoded) < max_step);
+    }
+    assert(rdp_z_encode_14(0x3ffffu, &encoded));
+    assert(encoded == 0x3fffu);
+    assert(rdp_z_decode_14(encoded, &decoded));
+    assert(decoded == 0x3ffffu);
+
+    encoded = 0x1234u;
+    assert(!rdp_z_encode_14(0x40000u, &encoded));
+    assert(encoded == 0x1234u);
+    decoded = 0x123456u;
+    assert(!rdp_z_decode_14(0x4000u, &decoded));
+    assert(decoded == 0x123456u);
+    assert(!rdp_z_encode_14(1u, nullptr));
+    assert(!rdp_z_decode_14(0u, nullptr));
+
+    assert(rdp_dz_encode_4(0u) == 0u);
+    assert(rdp_dz_encode_4(1u) == 0u);
+    assert(rdp_dz_encode_4(2u) == 1u);
+    assert(rdp_dz_encode_4(3u) == 1u);
+    assert(rdp_dz_encode_4(4u) == 2u);
+    assert(rdp_dz_encode_4(0x8000u) == 15u);
+    assert(rdp_dz_encode_4(0xffffu) == 15u);
+    for (uint32_t value = 0; value <= 0xffffu; ++value) {
+        uint8_t expected = 0;
+        uint32_t remaining = value;
+        while (remaining > 1u) {
+            remaining >>= 1u;
+            ++expected;
+        }
+        assert(rdp_dz_encode_4(static_cast<uint16_t>(value)) == expected);
+    }
+    for (uint8_t code = 0; code < 16; ++code)
+        assert(rdp_dz_decode_4(code) == static_cast<uint16_t>(1u << code));
+    assert(rdp_dz_decode_4(16u) == 0u);
+}
+
+int main() {
+    test_rdp_depth_codec();\n    test_rdp_depth_state_commands();\n    test_rdp_depth_codec();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
     test_rdp_fill_rectangle_rasterization();
