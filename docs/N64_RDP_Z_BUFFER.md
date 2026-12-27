@@ -75,3 +75,7 @@ This is a hardware-research note, not a claim of complete cycle-accurate emulati
 - Added typed state for Set Primitive Depth and the Z-related Set Other Modes fields.
 - CI now compiles the codec in the independent RDP test executable and includes the new source in the custom renderer build.
 - This is still a codec/state milestone only: depth interpolation units, hidden-bit memory, Z compare modes, and actual framebuffer/Z-buffer commit are not complete.
+
+## Hidden-bit storage and Z-word layout
+
+The custom renderer now has an isolated sideband store with two hidden bits per 16-bit RDRAM word. The store is bounds-checked and does not place hidden bits into ordinary RDRAM bytes. Z-word pack/unpack helpers encode the 14-bit Z value into visible bits 15:2, place Delta-Z bits 3:2 into visible bits 1:0, and keep Delta-Z bits 1:0 in the sideband. Unit tests cover neighboring hidden-bit entries, invalid indexes/values, maximum Z, and packed Delta-Z reconstruction. This is still a codec/storage primitive: it is not yet connected to the live RDP Z-image read/write path or triangle depth compare/commit.
