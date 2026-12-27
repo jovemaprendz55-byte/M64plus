@@ -404,6 +404,42 @@ bool evaluate_triangle_depth_at_sample_16_16(
     return true;
 }
 
+
+bool prepare_triangle_depth_samples_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        int32_t* depth_samples_16_16) {
+    if (!spans || framebuffer_width == 0 || !sample_x_16_16 ||
+        !depth_samples_16_16)
+        return false;
+
+    int32_t* evaluated = new (std::nothrow) int32_t[framebuffer_width]();
+    if (!evaluated) return false;
+
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        if (triangle_pixel_coverage_value(spans, x) == 0) continue;
+        if (!evaluate_triangle_depth_at_sample_16_16(
+                edges, coefficients, sample_x_16_16[x], sample_y_10_2,
+                &evaluated[x])) {
+            success = false;
+            break;
+        }
+    }
+
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x)
+            depth_samples_16_16[x] = evaluated[x];
+    }
+    delete[] evaluated;
+    return success;
+}
+
+
 bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
                                            int32_t d_de, int32_t x_offset_pixels,
                                            int32_t edge_steps, int32_t* output) {

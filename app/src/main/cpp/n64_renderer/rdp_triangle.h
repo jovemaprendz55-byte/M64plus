@@ -281,6 +281,19 @@ bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
 // derivatives are signed 16.16; offsets are pixel distances. This is only
 // arithmetic interpolation: N64 Z encoding, precision, compression, compare,
 // and hidden-bit behavior are deliberately not implied by this helper.
+
+// Prepares raw signed 16.16 Z samples only for pixels with nonzero RDP
+// coverage. Uncovered entries are zeroed; no conversion to internal RDP Z,
+// Delta-Z calculation, comparison, or framebuffer update is performed.
+bool prepare_triangle_depth_samples_for_row(
+        const TriangleSubscanlineSpan spans[4],
+        uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges,
+        const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2,
+        const int32_t* sample_x_16_16,
+        int32_t* depth_samples_16_16);
+
 bool evaluate_triangle_depth_at_sample_16_16(
         const TriangleEdgeSetup& edges,
         const TriangleDepthCoefficients& coefficients,

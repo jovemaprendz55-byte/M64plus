@@ -740,6 +740,55 @@ void test_triangle_depth_sample_interpolation_16_16() {
         edges, depth, 0x00028000, 8, nullptr));
 }
 
+
+void test_triangle_depth_samples_per_pixel_row() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00008000;
+
+    TriangleDepthCoefficients coefficients{};
+    coefficients.z = 0x00100000;
+    coefficients.dzdx = 0x00020000;
+    coefficients.dzde = 0x00040000;
+    coefficients.dzdy = INT32_MAX; // reserved; ordinary interpolation ignores it
+
+    TriangleSubscanlineSpan spans[4]{};
+    spans[0].valid = true;
+    spans[0].y_subscanline = 8;
+    spans[0].left_subpixel = 0;
+    spans[0].right_subpixel = 8;
+    const int32_t sample_x[2] = {0x00028000, 0x00048000};
+    int32_t row[2] = {111, 222};
+
+    assert(prepare_triangle_depth_samples_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, row));
+    // Pixel 0 is covered: Z = base + 2*1 px + 4*1 px.
+    assert(row[0] == 0x00160000);
+    // Pixel 1 is uncovered and is explicitly initialized to zero.
+    assert(row[1] == 0);
+
+    // A failure in any covered sample must leave the complete output row intact.
+    coefficients.z = INT32_MAX;
+    coefficients.dzdx = 0x00010000;
+    row[0] = 111;
+    row[1] = 222;
+    assert(!prepare_triangle_depth_samples_for_row(
+        spans, 2, edges, coefficients, 8, sample_x, row));
+    assert(row[0] == 111 && row[1] == 222);
+
+    assert(!prepare_triangle_depth_samples_for_row(
+        spans, 2, edges, coefficients, 8, nullptr, row));
+    assert(!prepare_triangle_depth_samples_for_row(
+        spans, 0, edges, coefficients, 8, sample_x, row));
+    assert(!prepare_triangle_depth_samples_for_row(
+        nullptr, 2, edges, coefficients, 8, sample_x, row));
+    assert(!prepare_triangle_depth_samples_for_row(
+        spans, 2, edges, coefficients, 20, sample_x, row));
+}
+
 void test_triangle_depth_coefficient_decode() {
     TriangleCommandView triangle{};
     TriangleDepthCoefficients decoded{};
@@ -2393,6 +2442,7 @@ int main() {
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_depth_sample_interpolation_16_16();
+    test_triangle_depth_samples_per_pixel_row();
     test_triangle_depth_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
