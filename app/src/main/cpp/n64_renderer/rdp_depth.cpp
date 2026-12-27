@@ -66,4 +66,32 @@ uint16_t rdp_dz_decode_4(uint8_t encoded) {
     return static_cast<uint16_t>(1u << encoded);
 }
 
+
+bool rdp_z_pack_word(uint32_t z, uint16_t delta_z,
+                     uint16_t* visible_word, uint8_t* hidden_bits) {
+    if (!visible_word || !hidden_bits) return false;
+    uint16_t z_code = 0;
+    if (!rdp_z_encode_14(z, &z_code)) return false;
+    const uint8_t dz_code = rdp_dz_encode_4(delta_z);
+    *visible_word = static_cast<uint16_t>(
+        (static_cast<uint16_t>(z_code << 2u)) | (dz_code >> 2u));
+    *hidden_bits = static_cast<uint8_t>(dz_code & 3u);
+    return true;
+}
+
+bool rdp_z_unpack_word(uint16_t visible_word, uint8_t hidden_bits,
+                       uint32_t* z, uint16_t* delta_z) {
+    if (!z || !delta_z || hidden_bits > 3u) return false;
+    const uint16_t z_code = static_cast<uint16_t>(visible_word >> 2u);
+    const uint8_t dz_code = static_cast<uint8_t>(
+        ((visible_word & 3u) << 2u) | hidden_bits);
+    uint32_t decoded_z = 0;
+    if (!rdp_z_decode_14(z_code, &decoded_z)) return false;
+    const uint16_t decoded_dz = rdp_dz_decode_4(dz_code);
+    if (decoded_dz == 0u) return false;
+    *z = decoded_z;
+    *delta_z = decoded_dz;
+    return true;
+}
+
 } } // namespace n64vk::rdp
