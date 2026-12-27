@@ -44,9 +44,11 @@ These predicates feed the mode-specific Z/coverage/blender behavior; they are no
 At the audited branch revision:
 - Set Z Image opcode 0x3e is recognized only to latch depth_address.
 - Set Other Modes (0x2f) is retained as raw high/low words; Z source, Z compare enable, Z update enable, and Z mode are not yet decoded into typed state.
-- Set Primitive Depth (0x2e) is not yet decoded into primitive Z / Delta Z state.
+- Set Primitive Depth (0x2e) now latches its 15-bit integer Z and 16-bit Delta Z fields; conversion to internal 0.15.3 is still a later pipeline step.
 - Triangle depth coefficients are decoded and a bounded mathematical interpolation helper exists, but its signed 16.16 arithmetic is not the hardware 0.15.3 compare representation.
-- There is no Z memory read/write path or RDRAM hidden-bit backing store in the custom renderer yet.
+- The standalone 18-bit-to-14-bit Z codec and 16-bit-to-4-bit Delta-Z priority codec are implemented in rdp_depth.cpp; the 14-bit decode table follows the manual's shift/add representation.
+- Set Other Modes now decodes Z mode, Z update enable, Z compare enable, and primitive-depth source selection.
+- There is still no Z memory read/write path or RDRAM hidden-bit backing store in the custom renderer.
 
 ## Implementation sequence (do not skip)
 
@@ -66,3 +68,10 @@ At the audited branch revision:
 - Angrylion RDP comments, “Z Comparison”: https://emudev.org/2021/09/21/Angrylion_RDP_Comments
 
 This is a hardware-research note, not a claim of complete cycle-accurate emulation. Verify edge cases against an established RDP implementation and test ROMs before treating the behavior as conformant.
+## Implementation progress (2026-12-27)
+
+- Added rdp_depth.h/.cpp with bounded Z encode/decode and Delta-Z encode/decode helpers.
+- Added exhaustive tests across all 262,144 internal Z values and all 65,536 Delta-Z inputs. The tests verify monotonic encoding, quantization direction, per-exponent precision step, and priority-code behavior.
+- Added typed state for Set Primitive Depth and the Z-related Set Other Modes fields.
+- CI now compiles the codec in the independent RDP test executable and includes the new source in the custom renderer build.
+- This is still a codec/state milestone only: depth interpolation units, hidden-bit memory, Z compare modes, and actual framebuffer/Z-buffer commit are not complete.
