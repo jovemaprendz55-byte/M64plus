@@ -2026,7 +2026,26 @@ void test_framebuffer_view_rejects_unsupported_images() {
 
 } // namespace
 
-int main() {\n    test_rdp_depth_codec();
+
+void test_rdp_depth_state_commands() {
+    RdpState state{};
+    const uint32_t primitive_depth[] = {0x2e000000u, 0x92345678u};
+    assert(apply_state_command(CommandView{0x2e, primitive_depth, 2}, &state) ==
+           StateCommandResult::Applied);
+    assert(state.primitive_z_15 == 0x1234u);
+    assert(state.primitive_delta_z == 0x5678u);
+
+    const uint32_t modes[] = {0x2f000000u, (2u << 10u) | (1u << 5u) |
+                                                (1u << 4u) | (1u << 2u)};
+    assert(apply_state_command(CommandView{0x2f, modes, 2}, &state) ==
+           StateCommandResult::Applied);
+    assert(state.depth_mode.z_mode == 2u);
+    assert(state.depth_mode.z_update_enable);
+    assert(state.depth_mode.z_compare_enable);
+    assert(state.depth_mode.z_source_primitive);
+    assert(state.other_modes_low == modes[1]);
+}
+\nint main() {\n    test_rdp_depth_state_commands();\n    test_rdp_depth_codec();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
     test_rdp_fill_rectangle_rasterization();
