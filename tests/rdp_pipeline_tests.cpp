@@ -740,6 +740,35 @@ void test_triangle_depth_sample_interpolation_16_16() {
         edges, depth, 0x00028000, 8, nullptr));
 }
 
+void test_triangle_depth_coefficient_decode() {
+    TriangleCommandView triangle{};
+    TriangleDepthCoefficients decoded{};
+    uint32_t words[4] = {
+        0x00012345u, 0xffff0001u, 0x00020003u, 0x80000000u
+    };
+
+    triangle.depth = true;
+    triangle.depth_words = words;
+    triangle.depth_word_count = 4;
+    assert(decode_triangle_depth_coefficients(triangle, &decoded));
+    assert(decoded.z == 0x00012345);
+    assert(decoded.dzdx == -65535);
+    assert(decoded.dzde == 0x00020003);
+    assert(decoded.dzdy == INT32_MIN);
+
+    triangle.depth_word_count = 3;
+    TriangleDepthCoefficients unchanged{};
+    unchanged.z = 77;
+    assert(!decode_triangle_depth_coefficients(triangle, &unchanged));
+    assert(unchanged.z == 77);
+
+    triangle.depth_word_count = 4;
+    triangle.depth = false;
+    assert(!decode_triangle_depth_coefficients(triangle, &unchanged));
+    assert(unchanged.z == 77);
+    assert(!decode_triangle_depth_coefficients(triangle, nullptr));
+}
+
 void test_triangle_texture_depth_decode_rejections() {
     TriangleCommandView triangle{};
     TriangleTextureCoefficients texture{};
@@ -2364,6 +2393,7 @@ int main() {
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
     test_triangle_depth_sample_interpolation_16_16();
+    test_triangle_depth_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
     test_triangle_texture_perspective_divide();
