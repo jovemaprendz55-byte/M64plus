@@ -376,9 +376,17 @@ StateCommandResult apply_state_command(const CommandView& command, RdpState* sta
         state->scissor.xl = static_cast<uint16_t>(field(lo, 12, 0xfff));
         state->scissor.yl = static_cast<uint16_t>(field(lo, 0, 0xfff));
         break;
-    case 0x2f: // Set Other Modes: preserve the complete hardware registers.
+    case 0x2e: // Set Primitive Depth: 15-bit integer Z plus 16-bit Delta Z.
+        state->primitive_z_15 = static_cast<uint16_t>((lo >> 16u) & 0x7fffu);
+        state->primitive_delta_z = static_cast<uint16_t>(lo & 0xffffu);
+        break;
+    case 0x2f: // Preserve raw Other Modes and decode the Z controls.
         state->other_modes_high = hi & 0x00ffffffu;
         state->other_modes_low = lo;
+        state->depth_mode.z_mode = static_cast<uint8_t>((lo >> 10u) & 3u);
+        state->depth_mode.z_update_enable = (lo & (1u << 5u)) != 0;
+        state->depth_mode.z_compare_enable = (lo & (1u << 4u)) != 0;
+        state->depth_mode.z_source_primitive = (lo & (1u << 2u)) != 0;
         break;
     case 0x32: { // Set Tile Size
         const uint8_t tile = static_cast<uint8_t>(field(lo, 24, 7));
