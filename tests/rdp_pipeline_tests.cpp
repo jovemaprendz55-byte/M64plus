@@ -700,6 +700,45 @@ void test_triangle_shade_coefficient_decode() {
     assert(!decode_triangle_shade_coefficients(triangle, nullptr));
 }
 
+void test_triangle_depth_sample_interpolation_16_16() {
+    TriangleEdgeSetup edges{};
+    edges.yh = 4;
+    edges.ym = 8;
+    edges.yl = 20;
+    edges.xh = 0x00010000;
+    edges.dxhdy = 0x00008000;
+
+    TriangleDepthCoefficients depth{};
+    depth.z = 0x00100000;
+    depth.dzdx = 0x00020000;
+    depth.dzde = 0x00040000;
+    depth.dzdy = INT32_MAX; // reserved for later hardware-specific correction
+
+    int32_t z = -1;
+    // At Y=2 px, the major edge is X=1.5 px; sample X=2.5 px.
+    // Z = base + 2*1 px + 4*1 px = base + 6.
+    assert(evaluate_triangle_depth_at_sample_16_16(
+        edges, depth, 0x00028000, 8, &z));
+    assert(z == 0x00160000);
+
+    // Quarter-pixel Y offset and half-pixel X offset.
+    assert(evaluate_triangle_depth_at_sample_16_16(
+        edges, depth, 0x00022000, 5, &z));
+    assert(z == 0x00130000);
+
+    depth.z = INT32_MAX;
+    depth.dzdx = INT32_MAX;
+    z = 12345;
+    assert(!evaluate_triangle_depth_at_sample_16_16(
+        edges, depth, 0x00028000, 8, &z));
+    assert(z == 12345); // failure leaves output untouched
+
+    assert(!evaluate_triangle_depth_at_sample_16_16(
+        edges, depth, 0x00028000, 20, &z)); // YL is exclusive
+    assert(!evaluate_triangle_depth_at_sample_16_16(
+        edges, depth, 0x00028000, 8, nullptr));
+}
+
 void test_triangle_texture_depth_decode_rejections() {
     TriangleCommandView triangle{};
     TriangleTextureCoefficients texture{};
@@ -2017,6 +2056,7 @@ int main() {
     test_triangle_shade_to_combiner_row_integration();
     test_triangle_shade_to_rgba8_conversion();
     test_triangle_shade_coefficient_decode();
+    test_triangle_depth_sample_interpolation_16_16();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
     test_triangle_texture_perspective_divide();

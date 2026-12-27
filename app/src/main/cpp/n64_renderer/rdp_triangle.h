@@ -277,5 +277,14 @@ bool process_triangle_texture_coordinates_for_tile_16_16(
 
 bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
                                        TriangleDepthCoefficients* coefficients);
+// Evaluates Z from the XH/YH anchor at a caller-selected sample. Values and
+// derivatives are signed 16.16; offsets are pixel distances. This is only
+// arithmetic interpolation: N64 Z encoding, precision, compression, compare,
+// and hidden-bit behavior are deliberately not implied by this helper.
+bool evaluate_triangle_depth_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleDepthCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        int32_t* z_out);
 
 } } // namespace n64vk::rdp

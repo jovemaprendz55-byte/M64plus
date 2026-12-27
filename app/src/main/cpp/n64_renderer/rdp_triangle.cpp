@@ -371,6 +371,38 @@ bool decode_triangle_depth_coefficients(const TriangleCommandView& triangle,
     return true;
 }
 
+bool evaluate_triangle_depth_at_sample_16_16(
+        const TriangleEdgeSetup& edges,
+        const TriangleDepthCoefficients& coefficients,
+        int32_t sample_x_16_16, int16_t sample_y_10_2,
+        int32_t* z_out) {
+    if (!z_out || edges.yh > edges.ym || edges.ym > edges.yl ||
+        sample_y_10_2 < edges.yh || sample_y_10_2 >= edges.yl)
+        return false;
+
+    int32_t major_x_16_16 = 0;
+    if (!evaluate_edge(edges.xh, edges.dxhdy, sample_y_10_2,
+                       edges.yh, &major_x_16_16))
+        return false;
+
+    const int64_t x_offset =
+        static_cast<int64_t>(sample_x_16_16) - major_x_16_16;
+    const int64_t y_offset =
+        (static_cast<int64_t>(sample_y_10_2) - edges.yh) * 16384;
+    if (x_offset < INT32_MIN || x_offset > INT32_MAX ||
+        y_offset < INT32_MIN || y_offset > INT32_MAX)
+        return false;
+
+    // Derivatives are 16.16 per pixel. Divide each 64-bit product by
+    // 65536 using C++ signed division (truncate toward zero), then range-check.
+    const int64_t dx = (static_cast<int64_t>(coefficients.dzdx) * x_offset) / 65536;
+    const int64_t de = (static_cast<int64_t>(coefficients.dzde) * y_offset) / 65536;
+    const int64_t value = static_cast<int64_t>(coefficients.z) + dx + de;
+    if (value < INT32_MIN || value > INT32_MAX) return false;
+    *z_out = static_cast<int32_t>(value);
+    return true;
+}
+
 bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
                                            int32_t d_de, int32_t x_offset_pixels,
                                            int32_t edge_steps, int32_t* output) {
