@@ -1,0 +1,68 @@
+# N64 RDP Z-buffer: verified hardware model
+
+Status: research note for the custom RDP renderer. This document records the hardware representation that must be implemented before enabling Z compare/write. It does not claim that the renderer currently implements Z buffering.
+
+## Hardware representation
+
+The Nintendo 64 Programming Manual, Chapter 15, sections 15.5.8 and 15.5.9, specifies:
+
+- The blender performs depth calculations with an 18-bit fixed-point Z value in 0.15.3 format.
+- Delta Z is a 16-bit quantity (described as an s15 value in the manual).
+- The linear 18-bit Z value is compressed to a 14-bit floating-point-like representation for storage: 11 mantissa bits and 3 exponent bits.
+- The stored exponent/mantissa uses the inverted leading-bit representation shown in Figure 15-12. Decode uses these shift/add pairs:
+
+| Exponent | Shift | Add |
+|---:|---:|---:|
+| 0 | 6 | 0x00000 |
+| 1 | 5 | 0x20000 |
+| 2 | 4 | 0x30000 |
+| 3 | 3 | 0x38000 |
+| 4 | 2 | 0x3c000 |
+| 5 | 1 | 0x3e000 |
+| 6 | 0 | 0x3f000 |
+| 7 | 0 | 0x3f800 |
+
+  Decoded Z is (mantissa << shift) + add.
+- Delta Z is compressed to a 4-bit priority code representing the most-significant set-bit position. Zero handling must follow the reference implementation.
+- The 16-bit stored halfword contains the 14-bit compressed Z in bits 15:2 and the high two bits of compressed Delta Z in bits 1:0. The low two Delta Z bits are stored in RDRAM hidden bits.
+- RDRAM hidden bits are accessed by the RDP memory interface and are logically the low bits associated with each 16-bit word. A normal byte array alone cannot represent this behavior faithfully.
+
+## Compare model
+
+The manual specifies:
+- DeltaZpix = |dZdx| + |dZdy|.
+- DeltaZmax = MAX(DeltaZpix, DeltaZmem).
+- MaxZ = (MemZ == MAXZ).
+- Farther = (PixZ + DeltaZmax) >= MemZ.
+- Nearer = (PixZ - DeltaZmax) <= MemZ.
+- InFront = PixZ < MemZ.
+
+These predicates feed the mode-specific Z/coverage/blender behavior; they are not a complete substitute for the four Z modes (opaque, interpenetrating, transparent, decal).
+
+## Current custom-renderer audit
+
+At the audited branch revision:
+- Set Z Image opcode 0x3e is recognized only to latch depth_address.
+- Set Other Modes (0x2f) is retained as raw high/low words; Z source, Z compare enable, Z update enable, and Z mode are not yet decoded into typed state.
+- Set Primitive Depth (0x2e) is not yet decoded into primitive Z / Delta Z state.
+- Triangle depth coefficients are decoded and a bounded mathematical interpolation helper exists, but its signed 16.16 arithmetic is not the hardware 0.15.3 compare representation.
+- There is no Z memory read/write path or RDRAM hidden-bit backing store in the custom renderer yet.
+
+## Implementation sequence (do not skip)
+
+1. Add a typed, independently tested 18-bit 0.15.3 Z representation and exact encode/decode helpers for the 14-bit stored Z.
+2. Add Delta Z compression/decompression, including zero, minimum, maximum, and saturation test vectors.
+3. Extend the RDRAM abstraction with hidden-bit read/write for each 16-bit word. Do not fake these bits in ordinary color RAM bytes.
+4. Add bounded Z-word load/store helpers that preserve neighboring memory and hidden bits.
+5. Decode Set Z Image, Set Primitive Depth, and the relevant Set Other Modes fields.
+6. Implement the documented compare predicates and then the four mode-specific decisions, using coverage and blender reference behavior.
+7. Keep the custom renderer disabled for normal game loading until conformance tests pass.
+
+## Primary references
+
+- Nintendo 64 Programming Manual, Chapter 15, section 15.5.8 “Z Calculation” and section 15.5.9 “Z Image Format”: https://jrra.zone/n64/doc/pro-man/pro15/15-05.htm
+- Nintendo 64 SDK gDPSetPrimDepth: https://jrra.zone/n64/doc/n64man/gdp/gDPSetPrimDepth.htm
+- Nintendo 64 SDK gDPSetDepthSource: https://jrra.zone/n64/doc/n64man/gdp/gDPSetDepthSource.htm
+- Angrylion RDP comments, “Z Comparison”: https://emudev.org/2021/09/21/Angrylion_RDP_Comments
+
+This is a hardware-research note, not a claim of complete cycle-accurate emulation. Verify edge cases against an established RDP implementation and test ROMs before treating the behavior as conformant.
