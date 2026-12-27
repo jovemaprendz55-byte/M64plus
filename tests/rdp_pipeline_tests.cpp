@@ -2125,6 +2125,20 @@ void test_rdp_depth_state_commands() {
 }
 
 
+void test_rdp_primitive_z_conversion() {
+    uint32_t z = 123u;
+    assert(rdp_primitive_z_to_internal_0_15_3(0u, &z));
+    assert(z == 0u);
+    assert(rdp_primitive_z_to_internal_0_15_3(1u, &z));
+    assert(z == 8u); // primitive fractional bits are zero
+    assert(rdp_primitive_z_to_internal_0_15_3(0x7fffu, &z));
+    assert(z == 0x3fff8u);
+    z = 123u;
+    assert(!rdp_primitive_z_to_internal_0_15_3(0x8000u, &z));
+    assert(z == 123u);
+    assert(!rdp_primitive_z_to_internal_0_15_3(0u, nullptr));
+}
+
 void test_rdp_depth_codec() {
     uint16_t encoded = 0xffffu;
     uint32_t decoded = 0;
@@ -2404,6 +2418,7 @@ void test_rdp_z_compare_modes() {
 }
 
 int main() {
+    test_rdp_primitive_z_conversion();
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();

@@ -2,6 +2,13 @@
 
 namespace n64vk { namespace rdp {
 
+bool rdp_primitive_z_to_internal_0_15_3(uint16_t primitive_z_15,
+                                        uint32_t* z_0_15_3) {
+    if (!z_0_15_3 || primitive_z_15 > 0x7fffu) return false;
+    *z_0_15_3 = static_cast<uint32_t>(primitive_z_15) << 3u;
+    return true;
+}
+
 bool rdp_z_encode_14(uint32_t z, uint16_t* encoded) {
     if (!encoded || z > kRdpZMax) return false;
 

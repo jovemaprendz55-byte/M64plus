@@ -12,6 +12,11 @@ namespace n64vk { namespace rdp {
 constexpr uint32_t kRdpZMax = 0x3ffffu;
 constexpr uint16_t kRdpZStoredMax = 0x3fffu;
 
+// Primitive Z is a 15-bit integer in the command register. The blender
+// consumes 15.3 fixed-point Z, with the three fractional bits set to zero.
+bool rdp_primitive_z_to_internal_0_15_3(uint16_t primitive_z_15,
+                                        uint32_t* z_0_15_3);
+
 bool rdp_z_encode_14(uint32_t z_0_15_3, uint16_t* encoded);
 bool rdp_z_decode_14(uint16_t encoded, uint32_t* z_0_15_3);
 
