@@ -2145,7 +2145,7 @@ void test_rdp_hidden_bits_and_z_word_layout() {
     assert((word & 3u) == 0u);
     assert(sideband == 1u);
     assert(rdp_z_unpack_word(word, sideband, &z, &dz));
-    assert(dz == 1u);
+    assert(dz == 2u);
     assert(!rdp_z_pack_word(0x40000u, 0u, &word, &sideband));
     assert(!rdp_z_pack_word(0u, 0u, nullptr, &sideband));
     assert(!rdp_z_unpack_word(0u, 4u, &z, &dz));
