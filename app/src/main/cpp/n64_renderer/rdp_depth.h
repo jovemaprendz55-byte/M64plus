@@ -74,4 +74,25 @@ bool rdp_z_pack_word(uint32_t z_0_15_3, uint16_t delta_z,
 bool rdp_z_unpack_word(uint16_t visible_word, uint8_t hidden_bits,
                        uint32_t* z_0_15_3, uint16_t* delta_z);
 
+
+// Bounded Z-image access over the core's word-swizzled RDRAM byte view.
+// Hidden bits remain sideband state and never overwrite ordinary RDRAM bytes.
+class RdpDepthMemory {
+public:
+    bool initialize(uint8_t* rdram, size_t rdram_size);
+    bool read_z(uint32_t n64_byte_address, uint32_t* z_0_15_3,
+                uint16_t* delta_z) const;
+    bool write_z(uint32_t n64_byte_address, uint32_t z_0_15_3,
+                 uint16_t delta_z);
+
+private:
+    bool valid_word_address(uint32_t n64_byte_address) const;
+    bool read_visible_word(uint32_t n64_byte_address,
+                           uint16_t* visible_word) const;
+
+    uint8_t* rdram_ = nullptr;
+    size_t rdram_size_ = 0;
+    RdpHiddenBitStore hidden_bits_;
+};
+
 } } // namespace n64vk::rdp
