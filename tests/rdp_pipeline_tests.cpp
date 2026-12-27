@@ -2109,8 +2109,52 @@ void test_rdp_depth_codec() {
     assert(rdp_dz_decode_4(16u) == 0u);
 }
 
+
+void test_rdp_hidden_bits_and_z_word_layout() {
+    RdpHiddenBitStore hidden;
+    assert(hidden.initialize(5));
+    assert(hidden.word_count() == 5);
+    uint8_t bits = 0xffu;
+    assert(hidden.read(0, &bits) && bits == 0u);
+    assert(hidden.write(0, 1u));
+    assert(hidden.write(1, 2u));
+    assert(hidden.write(2, 3u));
+    assert(hidden.write(3, 0u));
+    assert(hidden.write(4, 2u));
+    assert(hidden.read(0, &bits) && bits == 1u);
+    assert(hidden.read(1, &bits) && bits == 2u);
+    assert(hidden.read(2, &bits) && bits == 3u);
+    assert(hidden.read(3, &bits) && bits == 0u);
+    assert(hidden.read(4, &bits) && bits == 2u);
+    assert(!hidden.write(5, 1u));
+    assert(!hidden.write(0, 4u));
+    assert(!hidden.read(5, &bits));
+    assert(!hidden.read(0, nullptr));
+
+    uint16_t word = 0;
+    uint8_t sideband = 0;
+    uint32_t z = 0;
+    uint16_t dz = 0;
+    assert(rdp_z_pack_word(0x3ffffu, 0xffffu, &word, &sideband));
+    assert(word == 0xffffu);
+    assert(sideband == 3u);
+    assert(rdp_z_unpack_word(word, sideband, &z, &dz));
+    assert(z == 0x3ffffu);
+    assert(dz == 0x8000u);
+    assert(rdp_z_pack_word(0x12345u, 0x0003u, &word, &sideband));
+    assert((word & 3u) == 0u);
+    assert(sideband == 1u);
+    assert(rdp_z_unpack_word(word, sideband, &z, &dz));
+    assert(dz == 1u);
+    assert(!rdp_z_pack_word(0x40000u, 0u, &word, &sideband));
+    assert(!rdp_z_pack_word(0u, 0u, nullptr, &sideband));
+    assert(!rdp_z_unpack_word(0u, 4u, &z, &dz));
+    assert(!rdp_z_unpack_word(0u, 0u, nullptr, &dz));
+}
+
 int main() {
     test_rdp_depth_codec();
+    test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();
     test_fetch_tile_texel_rgba16_from_tmem();
