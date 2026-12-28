@@ -2473,6 +2473,30 @@ void test_rdp_delta_z_normalization() {
     assert(rdp_normalize_delta_z(0xffffu) == 0x8000u);
 }
 
+void test_rdp_triangle_delta_z_from_gradients() {
+    uint16_t delta_z = 0xbeefu;
+    assert(rdp_compute_triangle_delta_z_16_16(0, 0, &delta_z));
+    assert(delta_z == 1u); // zero gradients still have the RDP minimum
+
+    assert(rdp_compute_triangle_delta_z_16_16(0x00010000, 0, &delta_z));
+    assert(delta_z == 3u); // sum == 1 special case
+    assert(rdp_compute_triangle_delta_z_16_16(0x00020000, 0, &delta_z));
+    assert(delta_z == 4u);
+    assert(rdp_compute_triangle_delta_z_16_16(0x00010000, 0x00020000, &delta_z));
+    assert(delta_z == 4u); // |dx| + |dy| == 3
+
+    assert(rdp_compute_triangle_delta_z_16_16(-0x00010000, 0, &delta_z));
+    assert(delta_z == 1u); // abs15(-1) == 0
+    assert(rdp_compute_triangle_delta_z_16_16(-0x00020000, 0, &delta_z));
+    assert(delta_z == 3u); // abs15(-2) == 1
+    assert(rdp_compute_triangle_delta_z_16_16(0x7fff0000, 0x7fff0000, &delta_z));
+    assert(delta_z == 0x8000u); // 16-bit sum wraps into saturation class
+
+    delta_z = 0xbeefu;
+    assert(!rdp_compute_triangle_delta_z_16_16(0, 0, nullptr));
+    assert(delta_z == 0xbeefu);
+}
+
 void test_rdp_z_compare_modes() {
     RdpZCompareInput input{};
     RdpZCompareResult result{};
@@ -2551,6 +2575,7 @@ int main() {
     test_rdp_depth_memory_rdram_access();
     test_rdp_depth_test_and_update_pipeline();
     test_rdp_delta_z_normalization();
+    test_rdp_triangle_delta_z_from_gradients();
     test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();

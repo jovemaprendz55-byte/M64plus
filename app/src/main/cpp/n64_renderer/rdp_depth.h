@@ -154,6 +154,13 @@ struct RdpZCompareResult {
 // Delta-Z representation consumed by the RDP comparator.
 uint16_t rdp_normalize_delta_z(uint16_t derivative_sum);
 
+// Reproduces the RDP span setup for pixel Delta-Z from signed 16.16
+// triangle gradients. The result is normalized to the hardware power-of-two
+// representation and is suitable for comparison and 4-bit Z-memory encoding.
+bool rdp_compute_triangle_delta_z_16_16(int32_t dzdx_16_16,
+                                        int32_t dzdy_16_16,
+                                        uint16_t* normalized_delta_z);
+
 // Mathematical Z/coverage decision model for the four RDP modes. Blender
 // shifts, cycle timing and full memory-interface arbitration remain separate.
 bool rdp_evaluate_z_compare(const RdpZCompareInput& input,

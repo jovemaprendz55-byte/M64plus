@@ -266,6 +266,35 @@ uint16_t rdp_normalize_delta_z(uint16_t sum) {
     return 0u;
 }
 
+bool rdp_compute_triangle_delta_z_16_16(int32_t dzdx_16_16,
+                                        int32_t dzdy_16_16,
+                                        uint16_t* normalized_delta_z) {
+    if (!normalized_delta_z) return false;
+
+    // Angrylion forms each component from the signed 16.16 gradient's
+    // upper 16 bits, then applies abs15: negative values use one's
+    // complement of the low 15 bits, not two's-complement absolute value.
+    const auto gradient_component = [](int32_t gradient) -> uint16_t {
+        const int64_t value = static_cast<int64_t>(gradient);
+        const int64_t shifted = value >= 0 ? value / 65536 :
+            -(((-value) + 65535) / 65536);
+        return static_cast<uint16_t>(static_cast<uint64_t>(shifted) & 0xffffu);
+    };
+    const auto abs15 = [](uint16_t value) -> uint32_t {
+        return (value & 0x8000u) != 0u
+            ? static_cast<uint32_t>((~value) & 0x7fffu)
+            : static_cast<uint32_t>(value);
+    };
+
+    const uint16_t dx = gradient_component(dzdx_16_16);
+    const uint16_t dy = gradient_component(dzdy_16_16);
+    const uint16_t sum = static_cast<uint16_t>((abs15(dx) + abs15(dy)) & 0xffffu);
+    const uint16_t result = rdp_normalize_delta_z(sum);
+    if (!valid_normalized_delta_z(result)) return false;
+    *normalized_delta_z = result;
+    return true;
+}
+
 bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
                             RdpZCompareResult* output) {
     if (!output || input.pixel_z > kRdpZMax || input.memory_z > kRdpZMax ||

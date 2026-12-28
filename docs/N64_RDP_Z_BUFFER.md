@@ -108,3 +108,12 @@ The remaining work is to connect triangle Z/Delta-Z interpolation to this memory
 - Signed fixed-point shifts are implemented with explicit floor division to avoid relying on host signed-right-shift behavior. Output is committed only after validation.
 - This helper is not yet connected to triangle row generation because the current coverage rasterizer does not yet expose the RDP's exact `offx/offy` derivatives for each sample. It also does not calculate Delta-Z or perform Z compare/write.
 - Reference implementation inspected: Angrylion RDP `rasterizer.c` (`z_correct` and per-pixel `sz` formation): https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/rasterizer.c
+
+## Triangle-gradient Delta-Z (2026-12-28)
+
+- Added `rdp_compute_triangle_delta_z_16_16`, which reproduces Angrylion's span-setup calculation from the signed 16.16 `dzdx` and `dzdy` gradients.
+- Each gradient is reduced to its upper 16 bits. The RDP's `abs15` operation is reproduced exactly: if bit 15 is set, use `(~value) & 0x7fff`; otherwise use the value unchanged.
+- The two components are added, truncated to 16 bits, then passed through the existing `normalize_dzpix` behavior (including zero -> 1, one -> 3, and saturation -> 0x8000).
+- This produces the normalized per-triangle Delta-Z consumed by the comparator and the 4-bit Z-memory encoder. Primitive-Z mode remains separate and must use the 16-bit primitive Delta-Z register instead of these gradients.
+- Unit tests cover zero, positive and negative gradients, both axes, the one-value special case, saturation, and invalid output pointers.
+- Reference: Angrylion's `edgewalker_for_prims` gradient setup and `normalize_dzpix` in `rasterizer.c`: https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/rasterizer.c
