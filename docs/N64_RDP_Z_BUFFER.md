@@ -117,3 +117,12 @@ The remaining work is to connect triangle Z/Delta-Z interpolation to this memory
 - This produces the normalized per-triangle Delta-Z consumed by the comparator and the 4-bit Z-memory encoder. Primitive-Z mode remains separate and must use the 16-bit primitive Delta-Z register instead of these gradients.
 - Unit tests cover zero, positive and negative gradients, both axes, the one-value special case, saturation, and invalid output pointers.
 - Reference: Angrylion's `edgewalker_for_prims` gradient setup and `normalize_dzpix` in `rasterizer.c`: https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/rasterizer.c
+
+## Primitive and pixel Delta-Z source selection (2026-12-28)
+
+- Added `rdp_select_pixel_delta_z_source` to keep the two RDP sources distinct.
+- Pixel-Z mode derives Delta-Z from the triangle gradients and uses the normalized `spans_dzpix` value.
+- Primitive-Z mode preserves the complete 16-bit `SetPrimDepth` Delta-Z register. It must not be rounded to a power of two before the comparator.
+- Corrected the comparator input contract: pixel Delta-Z is raw RDP data, while memory Delta-Z is the decompressed power-of-two value from the Z image. The comparator selects the leading-one bit from the bitwise OR of these values, matching Angrylion's `deltaz_comparator_lut[dzpix | dzmem]`.
+- Updated tests to cover non-power-of-two and zero primitive Delta-Z values, as well as source selection and comparator acceptance.
+- Reference: Angrylion RDP `zbuffer.c`, particularly `z_compare`, `dz_compress`, and the Delta-Z comparator LUT initialization: https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/zbuffer.c

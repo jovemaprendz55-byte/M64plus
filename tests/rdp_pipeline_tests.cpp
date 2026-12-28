@@ -2497,6 +2497,26 @@ void test_rdp_triangle_delta_z_from_gradients() {
     assert(delta_z == 0xbeefu);
 }
 
+void test_rdp_pixel_delta_z_source_selection() {
+    uint16_t delta_z = 0xbeefu;
+    // Primitive mode preserves the raw 16-bit register, including values
+    // which are not powers of two and zero.
+    assert(rdp_select_pixel_delta_z_source(true, 0x1235u, 0x7fff0000,
+                                           0x7fff0000, &delta_z));
+    assert(delta_z == 0x1235u);
+    assert(rdp_select_pixel_delta_z_source(true, 0u, 0, 0, &delta_z));
+    assert(delta_z == 0u);
+
+    // Pixel mode ignores primitive Delta-Z and uses normalized gradients.
+    assert(rdp_select_pixel_delta_z_source(false, 0xffffu, 0x00020000,
+                                           0x00010000, &delta_z));
+    assert(delta_z == 4u);
+
+    delta_z = 0xbeefu;
+    assert(!rdp_select_pixel_delta_z_source(false, 0, 0, 0, nullptr));
+    assert(delta_z == 0xbeefu);
+}
+
 void test_rdp_z_compare_modes() {
     RdpZCompareInput input{};
     RdpZCompareResult result{};
@@ -2559,8 +2579,8 @@ void test_rdp_z_compare_modes() {
     assert(result.passed && !result.coverage_overflow && result.blend_enable);
 
     RdpZCompareInput invalid = input;
-    invalid.pixel_delta_z = 2u; // not an RDP-normalized Delta-Z value
-    assert(!rdp_evaluate_z_compare(invalid, &result));
+    invalid.pixel_delta_z = 0x1235u; // primitive Delta-Z may be any 16-bit value
+    assert(rdp_evaluate_z_compare(invalid, &result));
     invalid = input; invalid.mode = static_cast<RdpZMode>(4u);
     assert(!rdp_evaluate_z_compare(invalid, &result));
     assert(!rdp_evaluate_z_compare(input, nullptr));
@@ -2576,6 +2596,7 @@ int main() {
     test_rdp_depth_test_and_update_pipeline();
     test_rdp_delta_z_normalization();
     test_rdp_triangle_delta_z_from_gradients();
+    test_rdp_pixel_delta_z_source_selection();
     test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();

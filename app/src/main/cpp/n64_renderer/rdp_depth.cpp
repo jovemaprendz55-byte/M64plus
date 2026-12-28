@@ -295,10 +295,26 @@ bool rdp_compute_triangle_delta_z_16_16(int32_t dzdx_16_16,
     return true;
 }
 
+bool rdp_select_pixel_delta_z_source(bool primitive_source,
+                                     uint16_t primitive_delta_z,
+                                     int32_t dzdx_16_16,
+                                     int32_t dzdy_16_16,
+                                     uint16_t* pixel_delta_z) {
+    if (!pixel_delta_z) return false;
+
+    uint16_t selected = primitive_delta_z;
+    if (!primitive_source &&
+        !rdp_compute_triangle_delta_z_16_16(
+            dzdx_16_16, dzdy_16_16, &selected))
+        return false;
+
+    *pixel_delta_z = selected;
+    return true;
+}
+
 bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
                             RdpZCompareResult* output) {
     if (!output || input.pixel_z > kRdpZMax || input.memory_z > kRdpZMax ||
-        !valid_normalized_delta_z(input.pixel_delta_z) ||
         input.memory_delta_z == 0u || input.memory_delta_z > 0x8000u ||
         (input.memory_delta_z & static_cast<uint16_t>(input.memory_delta_z - 1u)) != 0u ||
         static_cast<uint8_t>(input.mode) > 3u ||
@@ -335,8 +351,9 @@ bool rdp_evaluate_z_compare(const RdpZCompareInput& input,
         }
     }
 
-    // Hardware selects the leading-one power from the OR of the two
-    // normalized Delta-Z values; for normalized powers of two this is max().
+    // Hardware's comparator LUT selects the leading-one bit from the bitwise
+    // OR of raw pixel Delta-Z and decompressed memory Delta-Z. Primitive
+    // Delta-Z is not necessarily a power of two, so do not replace this with max().
     result.delta_z_compare = highest_power_of_two(
         static_cast<uint32_t>(input.pixel_delta_z) | memory_delta_z);
     const uint64_t delta_z_fixed =

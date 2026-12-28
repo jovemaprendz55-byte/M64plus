@@ -126,7 +126,7 @@ enum class RdpZMode : uint8_t {
 
 struct RdpZCompareInput {
     uint32_t pixel_z = 0;
-    uint16_t pixel_delta_z = 1; // normalized RDP Delta-Z, not the raw derivative sum
+    uint16_t pixel_delta_z = 1; // raw RDP Delta-Z; primitive mode may be non-power-of-two
     uint32_t memory_z = 0;
     uint16_t memory_delta_z = 1; // decompressed 1 << stored exponent
     RdpZMode mode = RdpZMode::Opaque;
@@ -153,6 +153,15 @@ struct RdpZCompareResult {
 // Convert the interpolated derivative sum into the normalized power-of-two
 // Delta-Z representation consumed by the RDP comparator.
 uint16_t rdp_normalize_delta_z(uint16_t derivative_sum);
+
+// Selects the RDP's raw per-pixel Delta-Z source. Pixel mode uses the
+// normalized triangle-gradient result; primitive mode preserves the full
+// 16-bit SetPrimDepth Delta-Z register value without normalizing it.
+bool rdp_select_pixel_delta_z_source(bool primitive_source,
+                                     uint16_t primitive_delta_z,
+                                     int32_t dzdx_16_16,
+                                     int32_t dzdy_16_16,
+                                     uint16_t* pixel_delta_z);
 
 // Reproduces the RDP span setup for pixel Delta-Z from signed 16.16
 // triangle gradients. The result is normalized to the hardware power-of-two
