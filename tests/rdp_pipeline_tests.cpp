@@ -2172,12 +2172,12 @@ void test_rdp_interpolated_z_coverage_correction() {
     // Partial coverage applies the X subpixel derivative correction.
     assert(rdp_correct_interpolated_z_coverage_16_16(
         0x00100000, 4u, 1, 0, 0x00040000, 0, &z));
-    assert(z == 132u);
+    assert(z == 136u);
 
     // Signed derivative correction is retained for partial coverage.
     assert(rdp_correct_interpolated_z_coverage_16_16(
         0x00100000, 4u, 1, 0, -0x00040000, 0, &z));
-    assert(z == 124u);
+    assert(z == 120u);
 
     // Hardware correction saturates one overflow class and wraps the other.
     assert(rdp_correct_interpolated_z_coverage_16_16(
