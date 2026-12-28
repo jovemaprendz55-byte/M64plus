@@ -1,0 +1,167 @@
+#pragma once
+
+#include "rdp_command_stream.h"
+
+namespace n64vk { namespace rdp {
+
+struct ImageState {
+    uint8_t format = 0;
+    uint8_t size = 0;
+    uint16_t width = 0;
+    uint32_t address = 0;
+};
+
+struct ScissorState {
+    uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
+    bool field_enable = false;
+    bool odd_line = false;
+};
+
+struct TileState {
+    uint8_t format = 0, size = 0, tile = 0, palette = 0;
+    uint16_t line_words = 0, tmem_words = 0;
+    bool clamp_t = false, mirror_t = false, clamp_s = false, mirror_s = false;
+    uint8_t mask_t = 0, shift_t = 0, mask_s = 0, shift_s = 0;
+};
+
+struct TileBounds {
+    uint8_t tile = 0;
+    uint16_t sl = 0, tl = 0, sh = 0, th = 0;
+};
+
+// Raw N64 RDP color-combiner mux selectors, decoded per cycle.
+// These are selector indices only; evaluation of the selected inputs is a later stage.
+struct CombineCycleSelectors {
+    uint8_t rgb_a = 0, rgb_b = 0, rgb_c = 0, rgb_d = 0;
+    uint8_t alpha_a = 0, alpha_b = 0, alpha_c = 0, alpha_d = 0;
+};
+
+struct CombineModeState {
+    CombineCycleSelectors cycle[2];
+};
+
+struct RdpDepthModeState {
+    uint8_t z_mode = 0;
+    bool z_update_enable = false;
+    bool z_compare_enable = false;
+    bool z_source_primitive = false;
+};
+
+struct RectangleState {
+    uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
+};
+
+struct RdpState {
+    // 4 KiB RDP texture memory; byte layout follows the renderer's TMEM loader.
+    uint8_t tmem[4096] = {};
+    CombineModeState combine_mode;
+    ImageState color_image;
+    ImageState texture_image;
+    uint32_t depth_address = 0;
+    uint16_t primitive_z_15 = 0;
+    uint16_t primitive_delta_z = 0;
+    RdpDepthModeState depth_mode;
+    ScissorState scissor;
+    TileState tiles[8] = {};
+    TileBounds tile_bounds[8] = {};
+    uint32_t fill_color = 0, fog_color = 0, blend_color = 0;
+    uint32_t primitive_color = 0, environment_color = 0;
+    uint32_t other_modes_high = 0, other_modes_low = 0;
+    uint32_t combine_high = 0, combine_low = 0;
+    RectangleState last_rectangle;
+    uint32_t commands_applied = 0;
+};
+
+enum class StateCommandResult : uint8_t {
+    Applied,
+    Unsupported,
+    InvalidCommand
+};
+
+// Applies state-setting commands using the original 64-bit RDP word layout.
+// Coordinates remain in unsigned 10.2 fixed-point units; conversion belongs
+// to the rasterizer so no precision is lost here.
+// Decodes the two-cycle SetCombine mux fields without evaluating colors.
+bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
+
+// Evaluates one RDP combiner channel using the asymmetric 9-bit A/B/D
+// expansion, 9-bit C multiplier, rounding, and unscaled D add. The result
+// remains unclamped so cycle 0 can feed cycle 1.
+bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
+                               int32_t d, int32_t* output);
+
+struct CombineRgba {
+    int32_t r, g, b, a;
+    CombineRgba() : r(0), g(0), b(0), a(0) {}
+    CombineRgba(int32_t red, int32_t green, int32_t blue, int32_t alpha)
+        : r(red), g(green), b(blue), a(alpha) {}
+};
+
+// Fetches one nearest-neighbour RGBA16 texel from the selected tile's TMEM.
+// Coordinates must already have passed through tile shift/clamp/mask processing.
+bool fetch_tile_texel_rgba16(const RdpState& state, uint8_t tile_index,
+                             int32_t s_16_16, int32_t t_16_16,
+                             CombineRgba* output);
+
+struct CombineInputs {
+    CombineRgba combined;
+    CombineRgba texel0;
+    CombineRgba texel1;
+    CombineRgba primitive;
+    CombineRgba shade;
+    CombineRgba environment;
+    CombineRgba center;
+    CombineRgba scale;
+    int32_t k4 = 0, k5 = 0;
+    int32_t noise = 0, lod_fraction = 0, primitive_lod_fraction = 0;
+};
+
+// Resolves one selector into a channel value. RGB channels are 0=R, 1=G,
+// 2=B; alpha is selected independently. Values use the RDP 9-bit domain.
+enum class CombineRgbCoefficient : uint8_t { A, B, C, D };
+bool resolve_combine_rgb_input(CombineRgbCoefficient coefficient, uint8_t mux,
+                               uint8_t channel, int32_t* output,
+                               const CombineInputs& inputs);
+bool resolve_combine_alpha_input(uint8_t mux, bool coefficient_c,
+                                 int32_t* output, const CombineInputs& inputs);
+
+// Copies RDP primitive/environment registers into the corresponding combiner inputs.
+// Dynamic inputs (texels, shade, combined, LOD and noise) are left untouched.
+bool load_combine_state_colors(const RdpState& state, CombineInputs* inputs);
+
+struct CombineCycleResult {
+    int32_t r, g, b, a;
+};
+bool evaluate_combine_cycle(const CombineCycleSelectors& selectors,
+                            const CombineInputs& inputs,
+                            CombineCycleResult* output);
+bool evaluate_combine_pipeline(const CombineModeState& mode, bool two_cycle,
+                               const CombineInputs& inputs,
+                               CombineCycleResult* output);
+
+// Loads primitive/environment registers and evaluates the state's decoded combiner.
+// Caller supplies per-pixel/dynamic inputs and the already-decoded cycle count.
+bool evaluate_combine_state(const RdpState& state, bool two_cycle,
+                            const CombineInputs& dynamic_inputs,
+                            CombineCycleResult* output);
+
+// Result of evaluating one covered RDP pixel. Color remains in the combiner's
+// signed intermediate domain; final blender/framebuffer conversion is separate.
+struct RdpPixelResult {
+    CombineCycleResult color;
+    uint8_t coverage;
+    bool covered;
+};
+bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
+                        uint8_t coverage, const CombineInputs& dynamic_inputs,
+                        RdpPixelResult* output);
+
+
+// Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.
+// Returns false for unsupported formats, invalid coordinates, or out-of-range memory.
+bool load_tile_rgba16(const CommandView& command, const uint8_t* rdram,
+                      size_t rdram_size, RdpState* state);
+
+StateCommandResult apply_state_command(const CommandView& command, RdpState* state);
+
+} } // namespace n64vk::rdp

@@ -1,0 +1,47 @@
+#pragma once
+
+#include "rdp_state.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace n64vk { namespace rdp {
+
+// The core exposes N64 RDRAM through a host-endian word-swizzled byte view.
+// This view deliberately supports only RGBA16 and RGBA32 color images;
+// unsupported image formats are rejected instead of being written incorrectly.
+struct FramebufferView {
+    uint8_t* rdram;
+    size_t rdram_size;
+    uint32_t address;
+    uint16_t width;
+    uint8_t format;
+    uint8_t size;
+};
+
+struct Rgba8 {
+    uint8_t r, g, b, a;
+};
+
+bool create_framebuffer_view(uint8_t* rdram, size_t rdram_size,
+                            const ImageState& image, FramebufferView* output);
+bool write_framebuffer_pixel(const FramebufferView& view, uint32_t x,
+                             uint32_t y, const Rgba8& color);
+// Writes the RDP fill-color register exactly as the fill cycle does. In
+// RGBA16 mode, adjacent pixels select alternating 16-bit halves, with parity
+// including the framebuffer base address.
+bool write_fill_color_pixel(const FramebufferView& view, uint32_t x,
+                            uint32_t y, uint32_t fill_color);
+// Rasterizes the RDP fill-cycle rectangle into the currently selected color
+// image. Copy/one-cycle/two-cycle modes are intentionally not handled here.
+bool rasterize_fill_rectangle(const FramebufferView& view,
+                              const RectangleState& rectangle,
+                              const ScissorState& scissor,
+                              uint32_t fill_color);
+bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
+                            uint32_t y, Rgba8* output);
+
+// Exposed for deterministic endian tests and diagnostics.
+size_t rdram_host_byte_offset(uint32_t n64_byte_address);
+
+} } // namespace n64vk::rdp
