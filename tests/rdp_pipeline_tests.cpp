@@ -2182,10 +2182,10 @@ void test_rdp_interpolated_z_coverage_correction() {
     // Hardware correction saturates one overflow class and wraps the other.
     assert(rdp_correct_interpolated_z_coverage_16_16(
         0x80000000, 8u, 0, 0, 0, 0, &z));
-    assert(z <= kRdpZMax);
+    assert(z == kRdpZMax);
     assert(rdp_correct_interpolated_z_coverage_16_16(
         0x40000000, 8u, 0, 0, 0, 0, &z));
-    assert(z <= kRdpZMax);
+    assert(z == 0x20000u);
 
     z = 0xdeadbeefu;
     assert(!rdp_correct_interpolated_z_coverage_16_16(

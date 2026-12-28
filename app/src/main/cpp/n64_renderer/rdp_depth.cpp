@@ -55,10 +55,11 @@ bool rdp_correct_interpolated_z_coverage_16_16(
         const int64_t dzdy = static_cast<int64_t>(dzdy_16_16) >= 0
             ? static_cast<int64_t>(dzdy_16_16) / 1024
             : -((-(static_cast<int64_t>(dzdy_16_16)) + 1023) / 1024);
-        const int64_t corrected =
-            (static_cast<int64_t>(sz) * 4 +
-             static_cast<int64_t>(offset_x) * dzdx +
-             static_cast<int64_t>(offset_y) * dzdy) / 32;
+        const int64_t numerator = static_cast<int64_t>(sz) * 4 +
+            static_cast<int64_t>(offset_x) * dzdx +
+            static_cast<int64_t>(offset_y) * dzdy;
+        const int64_t corrected = numerator >= 0 ? numerator / 32 :
+            -(((-numerator) + 31) / 32);
         sz = static_cast<uint32_t>(corrected);
     }
 
