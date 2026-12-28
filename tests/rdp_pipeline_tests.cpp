@@ -2578,6 +2578,7 @@ int main() {
     test_triangle_coverage_row_scissor_and_framebuffer();
     test_triangle_coverage_scanline_integration();
     test_triangle_subpixel_coverage_value();
+    test_triangle_pixel_coverage_derivatives();
     test_triangle_four_subscanline_setup();
     test_command_decoder();
     test_split_command_accumulation();
