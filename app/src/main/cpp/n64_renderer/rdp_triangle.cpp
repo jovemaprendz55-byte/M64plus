@@ -897,6 +897,44 @@ uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
         triangle_subpixel_mask_for_pixel(spans, pixel_x));
 }
 
+bool triangle_pixel_coverage_derivatives(const TriangleSubscanlineSpan spans[4],
+                                         int32_t pixel_x,
+                                         uint8_t* offset_x, uint8_t* offset_y) {
+    if (!offset_x || !offset_y) return false;
+
+    const uint16_t mask = triangle_subpixel_mask_for_pixel(spans, pixel_x);
+    // Convert the row-major 4x4 mask into Angrylion's packed 8-sample byte.
+    // The active checkerboard positions are bits 0,2 / 5,7 / 8,10 / 13,15.
+    static const uint8_t mask_bits[8] = {0, 2, 5, 7, 8, 10, 13, 15};
+    uint8_t packed = 0;
+    for (uint8_t bit = 0; bit < 8; ++bit)
+        if (mask & static_cast<uint16_t>(1u << mask_bits[bit]))
+            packed = static_cast<uint8_t>(packed | (1u << bit));
+
+    static const uint8_t yarray[16] = {
+        0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0
+    };
+    static const uint8_t xarray[16] = {
+        0, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0
+    };
+    uint16_t expanded = static_cast<uint16_t>(
+        (packed & 0x05u) | ((packed & 0x5au) << 4u) |
+        ((packed & 0xa0u) << 8u));
+    uint16_t row_presence = 0;
+    for (uint8_t row = 0; row < 4; ++row)
+        row_presence |= static_cast<uint16_t>(
+            ((expanded & (0xf000u >> (row * 4u))) != 0u) << row);
+
+    const uint8_t oy = yarray[row_presence];
+    const uint16_t selected_row = static_cast<uint16_t>(
+        (expanded & (0xf000u >> (oy * 4u))) >> ((oy ^ 3u) * 4u));
+    const uint8_t ox = xarray[selected_row];
+
+    *offset_x = ox;
+    *offset_y = oy;
+    return true;
+}
+
 
 bool evaluate_triangle_pixel_row(const TriangleSubscanlineSpan spans[4],
                                  uint16_t framebuffer_width, const RdpState& state,

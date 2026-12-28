@@ -1295,6 +1295,41 @@ void test_triangle_subpixel_mask_for_pixel() {
 
 
 
+void test_triangle_pixel_coverage_derivatives() {
+    TriangleSubscanlineSpan spans[4]{};
+    uint8_t ox = 0xffu, oy = 0xffu;
+
+    // The complete checkerboard maps to the zero derivative origin.
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+    assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
+    assert(ox == 0u && oy == 0u);
+
+    // Each partial mask is looked up from its actual sample positions,
+    // not from the coverage count alone.
+    for (int row = 0; row < 4; ++row)
+        spans[row].right_subpixel = 4;
+    assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
+    assert(ox == 3u && oy == 0u);
+
+    for (int row = 0; row < 4; ++row) {
+        spans[row].left_subpixel = 4;
+        spans[row].right_subpixel = 8;
+    }
+    assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
+    assert(ox == 0u && oy == 0u);
+
+    for (int row = 0; row < 4; ++row) spans[row].valid = false;
+    ox = 0xffu; oy = 0xffu;
+    assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
+    assert(ox == 0u && oy == 0u);
+    assert(!triangle_pixel_coverage_derivatives(spans, 0, nullptr, &oy));
+    assert(!triangle_pixel_coverage_derivatives(spans, 0, &ox, nullptr));
+}
+
 void test_triangle_pixel_row_combiner_integration() {
     TriangleSubscanlineSpan spans[4]{};
     for (int row = 0; row < 4; ++row) {

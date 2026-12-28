@@ -125,6 +125,11 @@ uint16_t triangle_subpixel_mask_for_pixel(const TriangleSubscanlineSpan spans[4]
 // Returns the 0..8 selected-sample coverage count for one pixel.
 uint8_t triangle_pixel_coverage_value(const TriangleSubscanlineSpan spans[4],
                                       int32_t pixel_x);
+// Reproduces the RDP coverage-mask derivative lookup. Offsets are the
+// hardware 0..3 subpixel correction coordinates used by Z/shade correction.
+bool triangle_pixel_coverage_derivatives(const TriangleSubscanlineSpan spans[4],
+                                         int32_t pixel_x,
+                                         uint8_t* offset_x, uint8_t* offset_y);
 
 // Evaluates every pixel in a prepared row: coverage comes from the triangle
 // sampler and covered pixels pass through the current RDP combiner. This is an
