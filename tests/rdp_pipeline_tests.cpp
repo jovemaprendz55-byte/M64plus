@@ -1313,7 +1313,7 @@ void test_triangle_pixel_coverage_derivatives() {
     for (int row = 0; row < 4; ++row)
         spans[row].right_subpixel = 4;
     assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
-    assert(ox == 3u && oy == 0u);
+    assert(ox == 2u && oy == 0u);
 
     for (int row = 0; row < 4; ++row) {
         spans[row].left_subpixel = 4;
@@ -1321,6 +1321,14 @@ void test_triangle_pixel_coverage_derivatives() {
     }
     assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
     assert(ox == 0u && oy == 0u);
+
+    // A single selected sample uses the far corner derivative lookup.
+    for (int row = 0; row < 4; ++row) spans[row].valid = false;
+    spans[0].valid = true;
+    spans[0].left_subpixel = 0;
+    spans[0].right_subpixel = 2;
+    assert(triangle_pixel_coverage_derivatives(spans, 0, &ox, &oy));
+    assert(ox == 3u && oy == 3u);
 
     for (int row = 0; row < 4; ++row) spans[row].valid = false;
     ox = 0xffu; oy = 0xffu;

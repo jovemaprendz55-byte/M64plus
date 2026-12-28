@@ -905,7 +905,7 @@ bool triangle_pixel_coverage_derivatives(const TriangleSubscanlineSpan spans[4],
     const uint16_t mask = triangle_subpixel_mask_for_pixel(spans, pixel_x);
     // Convert the row-major 4x4 mask into Angrylion's packed 8-sample byte.
     // The active checkerboard positions are bits 0,2 / 5,7 / 8,10 / 13,15.
-    static const uint8_t mask_bits[8] = {0, 2, 5, 7, 8, 10, 13, 15};
+    static const uint8_t mask_bits[8] = {0, 5, 2, 7, 8, 13, 10, 15};
     uint8_t packed = 0;
     for (uint8_t bit = 0; bit < 8; ++bit)
         if (mask & static_cast<uint16_t>(1u << mask_bits[bit]))
