@@ -25,6 +25,14 @@ bool rdp_select_pixel_z_source(bool primitive_source, uint16_t primitive_z_15,
                                bool interpolated_z_valid,
                                uint32_t* selected_z_0_15_3);
 
+// Converts the RDP's signed 16.16 triangle Z accumulator to its 22-bit
+// pre-correction sample, then applies the coverage-dependent subpixel
+// correction and 18-bit saturation/wrap behavior used by the RDP span path.
+// dzdx/dzdy are signed 16.16 derivatives; offset_x/y are coverage offsets.
+bool rdp_correct_interpolated_z_coverage_16_16(
+        int32_t z_16_16, uint8_t coverage, int32_t offset_x, int32_t offset_y,
+        int32_t dzdx_16_16, int32_t dzdy_16_16, uint32_t* z_0_15_3);
+
 bool rdp_z_encode_14(uint32_t z_0_15_3, uint16_t* encoded);
 bool rdp_z_decode_14(uint16_t encoded, uint32_t* z_0_15_3);
 

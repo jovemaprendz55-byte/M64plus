@@ -98,3 +98,13 @@ The remaining work is to connect triangle Z/Delta-Z interpolation to this memory
 - Pixel mode accepts only a value explicitly marked valid and within the 18-bit 0.15.3 range. This is an intentional guard: the current triangle interpolation helper still outputs signed 16.16 raw samples, so those samples cannot be silently treated as blender Z.
 - The helper does not normalize primitive Delta-Z or connect the comparator to coverage. Primitive Delta-Z remains a separate 16-bit input requiring its own verified pipeline treatment.
 - Tests cover both source branches, invalid/unconverted triangle data, out-of-range values, invalid primitive input, null output, and unchanged output on rejection.
+
+
+## Coverage-dependent interpolated-Z correction (2026-12-28)
+
+- Added a standalone correction helper based on the Angrylion RDP span path: first form the 22-bit sample from the signed 16.16 accumulator (`(z >> 10) & 0x3fffff`), then apply the coverage-dependent correction.
+- Full coverage uses `sz >> 3`. Partial coverage uses `((sz << 2) + offx * (dzdx >> 10) + offy * (dzdy >> 10)) >> 5`.
+- The corrected value then follows the two-bit overflow class: classes 0/1 retain the low 18 bits, class 2 clamps to `0x3ffff`, and class 3 wraps to zero.
+- Signed fixed-point shifts are implemented with explicit floor division to avoid relying on host signed-right-shift behavior. Output is committed only after validation.
+- This helper is not yet connected to triangle row generation because the current coverage rasterizer does not yet expose the RDP's exact `offx/offy` derivatives for each sample. It also does not calculate Delta-Z or perform Z compare/write.
+- Reference implementation inspected: Angrylion RDP `rasterizer.c` (`z_correct` and per-pixel `sz` formation): https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/rasterizer.c

@@ -31,6 +31,47 @@ bool rdp_select_pixel_z_source(bool primitive_source, uint16_t primitive_z_15,
     return true;
 }
 
+bool rdp_correct_interpolated_z_coverage_16_16(
+        int32_t z_16_16, uint8_t coverage, int32_t offset_x, int32_t offset_y,
+        int32_t dzdx_16_16, int32_t dzdy_16_16, uint32_t* z_0_15_3) {
+    if (!z_0_15_3 || coverage > 8u || offset_x < -8 || offset_x > 8 ||
+        offset_y < -8 || offset_y > 8)
+        return false;
+
+    // The RDP rasterizer first forms sz = (z >> 10) & 0x3fffff.
+    // Spell out floor division so negative accumulators have arithmetic-shift
+    // behavior independent of the host compiler's signed-shift convention.
+    int64_t z_scaled = static_cast<int64_t>(z_16_16);
+    int64_t raw = z_scaled >= 0 ? z_scaled / 1024 :
+                  -(((-z_scaled) + 1023) / 1024);
+    uint32_t sz = static_cast<uint32_t>(raw) & 0x3fffffu;
+
+    if (coverage == 8u) {
+        sz >>= 3u;
+    } else {
+        const int64_t dzdx = static_cast<int64_t>(dzdx_16_16) >= 0
+            ? static_cast<int64_t>(dzdx_16_16) / 1024
+            : -((-(static_cast<int64_t>(dzdx_16_16)) + 1023) / 1024);
+        const int64_t dzdy = static_cast<int64_t>(dzdy_16_16) >= 0
+            ? static_cast<int64_t>(dzdy_16_16) / 1024
+            : -((-(static_cast<int64_t>(dzdy_16_16)) + 1023) / 1024);
+        const int64_t corrected =
+            (static_cast<int64_t>(sz) * 4 +
+             static_cast<int64_t>(offset_x) * dzdx +
+             static_cast<int64_t>(offset_y) * dzdy) / 32;
+        sz = static_cast<uint32_t>(corrected);
+    }
+
+    const uint32_t z_class = (sz & 0x60000u) >> 17u;
+    uint32_t result = 0;
+    if (z_class <= 1u) result = sz & kRdpZMax;
+    else if (z_class == 2u) result = kRdpZMax;
+    else result = 0u;
+
+    *z_0_15_3 = result;
+    return true;
+}
+
 bool rdp_z_encode_14(uint32_t z, uint16_t* encoded) {
     if (!encoded || z > kRdpZMax) return false;
 

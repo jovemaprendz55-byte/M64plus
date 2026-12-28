@@ -2161,6 +2161,40 @@ void test_rdp_pixel_z_source_selection() {
     assert(!rdp_select_pixel_z_source(true, 0u, 0u, false, nullptr));
 }
 
+void test_rdp_interpolated_z_coverage_correction() {
+    uint32_t z = 0xdeadbeefu;
+
+    // Full coverage uses the uncorrected 22-bit sample divided by eight.
+    assert(rdp_correct_interpolated_z_coverage_16_16(
+        0x00100000, 8u, 0, 0, 0x00040000, 0, &z));
+    assert(z == 128u);
+
+    // Partial coverage applies the X subpixel derivative correction.
+    assert(rdp_correct_interpolated_z_coverage_16_16(
+        0x00100000, 4u, 1, 0, 0x00040000, 0, &z));
+    assert(z == 132u);
+
+    // Signed derivative correction is retained for partial coverage.
+    assert(rdp_correct_interpolated_z_coverage_16_16(
+        0x00100000, 4u, 1, 0, -0x00040000, 0, &z));
+    assert(z == 124u);
+
+    // Hardware correction saturates one overflow class and wraps the other.
+    assert(rdp_correct_interpolated_z_coverage_16_16(
+        0x80000000, 8u, 0, 0, 0, 0, &z));
+    assert(z <= kRdpZMax);
+    assert(rdp_correct_interpolated_z_coverage_16_16(
+        0x40000000, 8u, 0, 0, 0, 0, &z));
+    assert(z <= kRdpZMax);
+
+    z = 0xdeadbeefu;
+    assert(!rdp_correct_interpolated_z_coverage_16_16(
+        0, 9u, 0, 0, 0, 0, &z));
+    assert(z == 0xdeadbeefu);
+    assert(!rdp_correct_interpolated_z_coverage_16_16(
+        0, 8u, 0, 0, 0, 0, nullptr));
+}
+
 void test_rdp_depth_codec() {
     uint16_t encoded = 0xffffu;
     uint32_t decoded = 0;
@@ -2442,6 +2476,7 @@ void test_rdp_z_compare_modes() {
 int main() {
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
+    test_rdp_interpolated_z_coverage_correction();
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();
