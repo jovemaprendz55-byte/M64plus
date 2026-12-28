@@ -440,6 +440,39 @@ bool prepare_triangle_depth_samples_for_row(
 }
 
 
+
+bool prepare_triangle_corrected_z_row(
+        const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+        uint32_t* z_samples_0_15_3) {
+    if (!spans || framebuffer_width == 0 || !sample_x_16_16 ||
+        !z_samples_0_15_3)
+        return false;
+    uint32_t* evaluated = new (std::nothrow) uint32_t[framebuffer_width]();
+    if (!evaluated) return false;
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        const uint8_t coverage = triangle_pixel_coverage_value(spans, x);
+        if (coverage == 0) continue;
+        int32_t raw_z_16_16 = 0;
+        uint8_t offset_x = 0, offset_y = 0;
+        if (!evaluate_triangle_depth_at_sample_16_16(
+                edges, coefficients, sample_x_16_16[x], sample_y_10_2, &raw_z_16_16) ||
+            !triangle_pixel_coverage_derivatives(spans, x, &offset_x, &offset_y) ||
+            !rdp_correct_interpolated_z_coverage_16_16(
+                raw_z_16_16, coverage, offset_x, offset_y,
+                coefficients.dzdx, coefficients.dzdy, &evaluated[x])) {
+            success = false; break;
+        }
+    }
+    if (success) for (uint16_t x = 0; x < framebuffer_width; ++x)
+        z_samples_0_15_3[x] = evaluated[x];
+    delete[] evaluated;
+    return success;
+}
+
+
 bool interpolate_triangle_attribute_16_16(int32_t base, int32_t d_dx,
                                            int32_t d_de, int32_t x_offset_pixels,
                                            int32_t edge_steps, int32_t* output) {

@@ -299,6 +299,14 @@ bool prepare_triangle_depth_samples_for_row(
         const int32_t* sample_x_16_16,
         int32_t* depth_samples_16_16);
 
+// Applies exact coverage-mask offsets to interpolated pixel Z and converts
+// covered pixels to internal 18-bit RDP Z. Delta-Z and Z compare remain later stages.
+bool prepare_triangle_corrected_z_row(
+        const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+        uint32_t* z_samples_0_15_3);
+
 bool evaluate_triangle_depth_at_sample_16_16(
         const TriangleEdgeSetup& edges,
         const TriangleDepthCoefficients& coefficients,

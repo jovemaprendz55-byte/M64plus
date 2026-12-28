@@ -741,6 +741,32 @@ void test_triangle_depth_sample_interpolation_16_16() {
 }
 
 
+
+void test_triangle_corrected_z_row_integration() {
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+        spans[row].y_subscanline = static_cast<int16_t>(row);
+    }
+    TriangleEdgeSetup edges{};
+    edges.yh = 0; edges.ym = 4; edges.yl = 8;
+    edges.xh = 0; edges.xm = 0; edges.xl = 0;
+    TriangleDepthCoefficients coefficients{};
+    coefficients.z = 0x00100000;
+    coefficients.dzdx = 0x00040000;
+    int32_t sample_x[1] = {0};
+    uint32_t output[1] = {0xdeadbeefu};
+    assert(prepare_triangle_corrected_z_row(
+        spans, 1, edges, coefficients, 0, sample_x, output));
+    assert(output[0] == 128u);
+    output[0] = 0xdeadbeefu;
+    assert(!prepare_triangle_corrected_z_row(
+        spans, 0, edges, coefficients, 0, sample_x, output));
+    assert(output[0] == 0xdeadbeefu);
+}
+
 void test_triangle_depth_samples_per_pixel_row() {
     TriangleEdgeSetup edges{};
     edges.yh = 4;
@@ -2559,6 +2585,7 @@ int main() {
     test_triangle_shade_coefficient_decode();
     test_triangle_depth_sample_interpolation_16_16();
     test_triangle_depth_samples_per_pixel_row();
+    test_triangle_corrected_z_row_integration();
     test_triangle_depth_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
