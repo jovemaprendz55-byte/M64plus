@@ -9,6 +9,28 @@ bool rdp_primitive_z_to_internal_0_15_3(uint16_t primitive_z_15,
     return true;
 }
 
+bool rdp_select_pixel_z_source(bool primitive_source, uint16_t primitive_z_15,
+                               uint32_t interpolated_z_0_15_3,
+                               bool interpolated_z_valid,
+                               uint32_t* selected_z_0_15_3) {
+    if (!selected_z_0_15_3) return false;
+
+    uint32_t selected = 0;
+    if (primitive_source) {
+        if (!rdp_primitive_z_to_internal_0_15_3(primitive_z_15, &selected))
+            return false;
+    } else {
+        // The triangle interpolation helper currently emits signed 16.16 raw
+        // samples. The caller must explicitly certify a converted 0.15.3 value.
+        if (!interpolated_z_valid || interpolated_z_0_15_3 > kRdpZMax)
+            return false;
+        selected = interpolated_z_0_15_3;
+    }
+
+    *selected_z_0_15_3 = selected;
+    return true;
+}
+
 bool rdp_z_encode_14(uint32_t z, uint16_t* encoded) {
     if (!encoded || z > kRdpZMax) return false;
 

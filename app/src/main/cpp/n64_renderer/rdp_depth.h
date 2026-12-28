@@ -17,6 +17,14 @@ constexpr uint16_t kRdpZStoredMax = 0x3fffu;
 bool rdp_primitive_z_to_internal_0_15_3(uint16_t primitive_z_15,
                                         uint32_t* z_0_15_3);
 
+// Select the command's pixel-Z source. Triangle Z is accepted only when the
+// caller has already converted it to the internal unsigned 0.15.3 format.
+// Raw signed 16.16 interpolation samples must never be passed as valid here.
+bool rdp_select_pixel_z_source(bool primitive_source, uint16_t primitive_z_15,
+                               uint32_t interpolated_z_0_15_3,
+                               bool interpolated_z_valid,
+                               uint32_t* selected_z_0_15_3);
+
 bool rdp_z_encode_14(uint32_t z_0_15_3, uint16_t* encoded);
 bool rdp_z_decode_14(uint16_t encoded, uint32_t* z_0_15_3);
 

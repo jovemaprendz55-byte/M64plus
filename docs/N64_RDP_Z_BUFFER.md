@@ -89,3 +89,12 @@ The custom renderer now has an isolated sideband store with two hidden bits per 
 - CI tests exercise the memory path and each comparison mode. The helper remains isolated: the custom triangle rasterizer does not yet feed its interpolated depth and coverage through this comparator, and the frame-buffer/blender commit sequence is not integrated. No game is routed through this path.
 
 The remaining work is to connect triangle Z/Delta-Z interpolation to this memory/comparator API, port the full blender-related Delta-Z shifters and coverage/framebuffer read-modify-write behavior, then compare rendered output against established RDP references and test ROMs. Only after that validation should the custom path be considered for normal game loading.
+
+
+## Pixel-Z source selection (2026-12-28)
+
+- Added an explicit source-selection helper for the `Z source` bit decoded from Set Other Modes.
+- Primitive mode converts the 15-bit primitive register to unsigned 0.15.3 and does not depend on the triangle candidate.
+- Pixel mode accepts only a value explicitly marked valid and within the 18-bit 0.15.3 range. This is an intentional guard: the current triangle interpolation helper still outputs signed 16.16 raw samples, so those samples cannot be silently treated as blender Z.
+- The helper does not normalize primitive Delta-Z or connect the comparator to coverage. Primitive Delta-Z remains a separate 16-bit input requiring its own verified pipeline treatment.
+- Tests cover both source branches, invalid/unconverted triangle data, out-of-range values, invalid primitive input, null output, and unchanged output on rejection.

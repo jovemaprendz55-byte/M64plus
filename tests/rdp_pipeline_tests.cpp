@@ -2139,6 +2139,28 @@ void test_rdp_primitive_z_conversion() {
     assert(!rdp_primitive_z_to_internal_0_15_3(0u, nullptr));
 }
 
+void test_rdp_pixel_z_source_selection() {
+    uint32_t selected = 0xdeadbeefu;
+
+    // Primitive source ignores the triangle candidate and converts 15-bit Z
+    // to 0.15.3 with zero fractional bits.
+    assert(rdp_select_pixel_z_source(true, 0x1234u, 0x3ffffu, false, &selected));
+    assert(selected == (0x1234u << 3u));
+
+    // Pixel source accepts only a caller-certified internal 0.15.3 value.
+    assert(rdp_select_pixel_z_source(false, 0u, 0x12345u, true, &selected));
+    assert(selected == 0x12345u);
+
+    selected = 0xdeadbeefu;
+    assert(!rdp_select_pixel_z_source(false, 0u, 0x12345u, false, &selected));
+    assert(selected == 0xdeadbeefu); // rejected input is transactional
+    assert(!rdp_select_pixel_z_source(false, 0u, 0x40000u, true, &selected));
+    assert(selected == 0xdeadbeefu);
+    assert(!rdp_select_pixel_z_source(true, 0x8000u, 0u, false, &selected));
+    assert(selected == 0xdeadbeefu);
+    assert(!rdp_select_pixel_z_source(true, 0u, 0u, false, nullptr));
+}
+
 void test_rdp_depth_codec() {
     uint16_t encoded = 0xffffu;
     uint32_t decoded = 0;
@@ -2419,6 +2441,7 @@ void test_rdp_z_compare_modes() {
 
 int main() {
     test_rdp_primitive_z_conversion();
+    test_rdp_pixel_z_source_selection();
     test_rdp_depth_codec();
     test_rdp_hidden_bits_and_z_word_layout();
     test_rdp_depth_memory_rdram_access();
