@@ -555,6 +555,59 @@ bool evaluate_triangle_depth_test_row(
 }
 
 
+
+bool evaluate_triangle_pixel_row_with_depth(
+        const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+        const RdpState& state, bool two_cycle, const CombineInputs* pixel_inputs,
+        RdpDepthMemory* depth_memory, uint16_t pixel_y,
+        const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
+        RdpPixelResult* pixels) {
+    if (!spans || framebuffer_width == 0u || !pixel_inputs ||
+        !depth_memory || !memory_coverage || !pixels)
+        return false;
+
+    RdpPixelResult* color_row =
+        new (std::nothrow) RdpPixelResult[framebuffer_width]();
+    RdpZCompareResult* depth_row =
+        new (std::nothrow) RdpZCompareResult[framebuffer_width]();
+    if (!color_row || !depth_row) {
+        delete[] color_row;
+        delete[] depth_row;
+        return false;
+    }
+
+    // Run the combiner first so invalid color selectors cannot occur after
+    // the Z image has already been updated.
+    bool success = evaluate_triangle_pixel_row_with_inputs(
+        spans, framebuffer_width, state, two_cycle, pixel_inputs, color_row);
+    if (success) {
+        success = evaluate_triangle_depth_test_row(
+            spans, framebuffer_width, edges, coefficients, sample_y_10_2,
+            sample_x_16_16, state, depth_memory, pixel_y, memory_coverage,
+            antialias_enable, force_blend, depth_row);
+    }
+
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x) {
+            if (!color_row[x].covered) continue;
+            if (!depth_row[x].passed) {
+                color_row[x].covered = false;
+                color_row[x].coverage = 0u;
+            } else {
+                color_row[x].coverage = depth_row[x].pixel_coverage;
+            }
+        }
+        for (uint16_t x = 0; x < framebuffer_width; ++x)
+            pixels[x] = color_row[x];
+    }
+
+    delete[] color_row;
+    delete[] depth_row;
+    return success;
+}
+
 bool prepare_triangle_corrected_z_row(
         const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
         const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,

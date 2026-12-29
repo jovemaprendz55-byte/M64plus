@@ -314,6 +314,19 @@ struct RdpZCompareResult;
 // Z comparison and optional Z-image update. memory_coverage supplies existing
 // per-pixel coverage; this stage does not infer it from color alpha. The Z image
 // uses the active SetColorImage width as its halfword stride. Results commit after preflight.
+
+// Evaluates a covered triangle row through the combiner and Z test. Color is
+// calculated first; depth-rejected pixels are suppressed from the returned row.
+// This remains an intermediate result: blender and framebuffer writes are separate.
+bool evaluate_triangle_pixel_row_with_depth(
+        const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+        const RdpState& state, bool two_cycle, const CombineInputs* pixel_inputs,
+        RdpDepthMemory* depth_memory, uint16_t pixel_y,
+        const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
+        RdpPixelResult* pixels);
+
 bool evaluate_triangle_depth_test_row(
         const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
         const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,

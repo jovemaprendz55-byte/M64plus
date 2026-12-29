@@ -2690,6 +2690,74 @@ void test_rdp_z_compare_modes() {
     assert(!rdp_evaluate_z_compare(input, nullptr));
 }
 
+
+void test_triangle_pixel_row_combiner_and_depth_integration() {
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+
+    RdpState state{};
+    const uint32_t primitive[] = {0x3a000000u, 0x20406080u};
+    assert(apply_state_command(CommandView{0x3a, primitive, 2}, &state) ==
+           StateCommandResult::Applied);
+    CombineCycleSelectors& cycle = state.combine_mode.cycle[1];
+    cycle.rgb_a = 4; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
+    cycle.alpha_a = 4; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
+
+    CombineInputs pixel_inputs[1]{};
+    pixel_inputs[0].shade = CombineRgba(0x20, 0x40, 0x60, 0x80);
+    pixel_inputs[0].scale = CombineRgba(256, 256, 256, 0);
+    pixel_inputs[0].lod_fraction = 256;
+
+    TriangleEdgeSetup edges{};
+    edges.yh = 0; edges.ym = 4; edges.yl = 8;
+    TriangleDepthCoefficients depth{};
+    depth.z = 0x00100000;
+    depth.dzdx = 0x00040000;
+    const int32_t sample_x[1] = {0};
+    const uint8_t memory_coverage[1] = {0};
+
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 1000u, 8u));
+    state.depth_address = 8u;
+    state.color_image.width = 1u;
+    state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
+    state.depth_mode.z_source_primitive = true;
+    state.depth_mode.z_compare_enable = true;
+    state.depth_mode.z_update_enable = false;
+    state.primitive_z_15 = 100u;
+    state.primitive_delta_z = 8u;
+
+    RdpPixelResult pixels[1]{};
+    assert(evaluate_triangle_pixel_row_with_depth(
+        spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
+        &memory, 0, memory_coverage, true, false, pixels));
+    assert(pixels[0].covered && pixels[0].coverage == 8u);
+    assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
+
+    // A farther opaque pixel is rejected by Z and must not be emitted as covered.
+    state.primitive_z_15 = 300u;
+    pixels[0].covered = true;
+    pixels[0].coverage = 8u;
+    assert(evaluate_triangle_pixel_row_with_depth(
+        spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
+        &memory, 0, memory_coverage, true, false, pixels));
+    assert(!pixels[0].covered && pixels[0].coverage == 0u);
+
+    // Invalid color inputs fail before depth processing and preserve output.
+    pixels[0].covered = true;
+    pixels[0].coverage = 7u;
+    assert(!evaluate_triangle_pixel_row_with_depth(
+        spans, 1, edges, depth, 0, nullptr, state, false, nullptr,
+        &memory, 0, memory_coverage, true, false, pixels));
+    assert(pixels[0].covered && pixels[0].coverage == 7u);
+}
+
 int main() {
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
@@ -2738,6 +2806,7 @@ int main() {
     test_triangle_depth_samples_per_pixel_row();
     test_triangle_corrected_z_row_integration();
     test_triangle_depth_test_row_integration();
+    test_triangle_pixel_row_combiner_and_depth_integration();
     test_triangle_depth_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();
