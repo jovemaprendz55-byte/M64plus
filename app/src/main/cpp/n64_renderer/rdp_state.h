@@ -145,7 +145,9 @@ struct RdpBlenderCycleResult {
 // special coverage/Delta-Z alpha shifts are deliberately handled in a later stage.
 bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
                                bool force_blend, bool intermediate_cycle,
-                               RdpBlenderCycleResult* output);
+                               RdpBlenderCycleResult* output,
+                               bool special_memory_coverage = false,
+                               uint8_t shift_a = 0, uint8_t shift_b = 0);
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,

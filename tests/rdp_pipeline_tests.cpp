@@ -2819,6 +2819,22 @@ void test_rdp_blender_integer_equation() {
     assert(evaluate_rdp_blender_cycle(inputs, false, true, &result));
     assert(result.color.r == 103 && result.color.g == 82 && result.color.b == 42);
 
+    // Special memory-coverage mode shifts A down and rounds B upward.
+    inputs.a = 255;
+    inputs.b = 255;
+    assert(evaluate_rdp_blender_cycle(inputs, true, false, &result,
+                                      true, 1u, 2u));
+    assert(result.weight_a == 12u);
+    assert(result.weight_b == 10u);
+    assert(result.color.r == ((100u * 12u + 200u * 11u) >> 5u));
+
+    // Shifts are four-bit hardware controls; out-of-range values are rejected.
+    RdpBlenderCycleResult unchanged{};
+    unchanged.color.g = 55;
+    assert(!evaluate_rdp_blender_cycle(inputs, false, false, &unchanged,
+                                       true, 5u, 0u));
+    assert(unchanged.color.g == 55);
+
     // With A=0 and B=255, the +1 B multiplier selects memory color exactly.
     inputs.a = 0;
     inputs.b = 255;

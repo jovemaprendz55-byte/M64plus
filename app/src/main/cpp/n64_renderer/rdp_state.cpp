@@ -90,15 +90,25 @@ bool valid_blender_color(const CombineRgba& color) {
 
 bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
                                 bool force_blend, bool intermediate_cycle,
-                                RdpBlenderCycleResult* output) {
+                                RdpBlenderCycleResult* output,
+                                bool special_memory_coverage,
+                                uint8_t shift_a, uint8_t shift_b) {
     if (!output || !valid_blender_color(inputs.p) ||
         !valid_blender_color(inputs.m) ||
         inputs.a < 0 || inputs.a > 255 ||
-        inputs.b < 0 || inputs.b > 255)
+        inputs.b < 0 || inputs.b > 255 ||
+        shift_a > 4u || shift_b > 4u)
         return false;
 
-    const uint32_t weight_a = static_cast<uint32_t>(inputs.a) >> 3u;
-    const uint32_t weight_b = static_cast<uint32_t>(inputs.b) >> 3u;
+    uint32_t weight_a = static_cast<uint32_t>(inputs.a) >> 3u;
+    uint32_t weight_b = static_cast<uint32_t>(inputs.b) >> 3u;
+    // The RDP's memory-coverage path reduces A downward and rounds B
+    // upward to preserve the edge blend. In two-cycle mode the caller
+    // supplies the previous-pixel shifts for the first-cycle feedback path.
+    if (special_memory_coverage) {
+        weight_a = (weight_a >> shift_a) & 0x3cu;
+        weight_b = (weight_b >> shift_b) | 3u;
+    }
     const uint32_t multiplier_b = weight_b + 1u;
     const uint32_t p[3] = {
         static_cast<uint32_t>(inputs.p.r),
