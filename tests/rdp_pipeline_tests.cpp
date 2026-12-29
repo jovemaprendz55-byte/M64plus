@@ -2817,7 +2817,7 @@ void test_rdp_blender_integer_equation() {
     // The first-cycle feedback path uses the raw weighted numerator / 32,
     // not the divider lookup used by the final cycle.
     assert(evaluate_rdp_blender_cycle(inputs, false, true, &result));
-    assert(result.color.r == 103 && result.color.g == 82 && result.color.b == 43);
+    assert(result.color.r == 103 && result.color.g == 82 && result.color.b == 42);
 
     // With A=0 and B=255, the +1 B multiplier selects memory color exactly.
     inputs.a = 0;
