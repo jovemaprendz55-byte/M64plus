@@ -2799,6 +2799,43 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(pixels[0].covered && pixels[0].coverage == 7u);
 }
 
+
+void test_rdp_blender_integer_equation() {
+    RdpBlenderCycleInputs inputs{};
+    inputs.p = CombineRgba(100, 80, 40, 210);
+    inputs.m = CombineRgba(200, 160, 120, 90);
+    inputs.a = 255;
+    inputs.b = 0;
+
+    RdpBlenderCycleResult result{};
+    assert(evaluate_rdp_blender_cycle(inputs, true, false, &result));
+    assert(result.weight_a == 31u && result.weight_b == 0u);
+    assert(result.numerator[0] == 3300u);
+    assert(result.color.r == 103);
+    assert(result.color.a == 210);
+
+    // The first-cycle feedback path uses the raw weighted numerator / 32,
+    // not the divider lookup used by the final cycle.
+    assert(evaluate_rdp_blender_cycle(inputs, false, true, &result));
+    assert(result.color.r == 103 && result.color.g == 82 && result.color.b == 43);
+
+    // With A=0 and B=255, the +1 B multiplier selects memory color exactly.
+    inputs.a = 0;
+    inputs.b = 255;
+    assert(evaluate_rdp_blender_cycle(inputs, false, false, &result));
+    assert(result.color.r == 200 && result.color.g == 160 && result.color.b == 120);
+
+    RdpBlenderCycleResult untouched{};
+    untouched.color.r = 77;
+    inputs.a = 256;
+    assert(!evaluate_rdp_blender_cycle(inputs, false, false, &untouched));
+    assert(untouched.color.r == 77);
+    inputs.a = 0;
+    inputs.p.r = 256;
+    assert(!evaluate_rdp_blender_cycle(inputs, false, false, &untouched));
+    assert(untouched.color.r == 77);
+    assert(!evaluate_rdp_blender_cycle(inputs, false, false, nullptr));
+}
 void test_rdp_blender_mode_decode() {
     RdpBlenderModeState mode{};
     const uint32_t high = (1u << 20u) | 0x000abcdeu;
@@ -2826,6 +2863,7 @@ void test_rdp_blender_mode_decode() {
 }
 
 int main() {
+    test_rdp_blender_integer_equation();
     test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();

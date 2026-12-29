@@ -134,6 +134,18 @@ struct RdpBlenderCycleInputs {
     int32_t a = 0;
     int32_t b = 0;
 };
+struct RdpBlenderCycleResult {
+    CombineRgba color;
+    uint16_t numerator[3] = {};
+    uint8_t weight_a = 0;
+    uint8_t weight_b = 0;
+};
+// Evaluates the integer RDP blender datapath after mux resolution.
+// intermediate_cycle selects the first-cycle feedback path used by 2-cycle mode;
+// special coverage/Delta-Z alpha shifts are deliberately handled in a later stage.
+bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
+                               bool force_blend, bool intermediate_cycle,
+                               RdpBlenderCycleResult* output);
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,

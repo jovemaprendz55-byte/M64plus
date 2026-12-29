@@ -51,6 +51,91 @@ bool blender_rgb_source(uint8_t selector, uint8_t cycle_index,
 }
 }
 
+
+namespace {
+struct RdpBlenderDividerTable {
+    uint8_t values[0x8000];
+    RdpBlenderDividerTable() {
+        for (uint32_t i = 0; i < 0x8000u; ++i) {
+            uint32_t result = 0;
+            const int32_t divisor = static_cast<int32_t>((i >> 11u) & 0x0fu);
+            const int32_t numerator = static_cast<int32_t>(i & 0x07ffu);
+            const int32_t inverse_divisor = (~divisor) & 0x0f;
+            int32_t partial[9] = {};
+            int32_t temp = inverse_divisor + (numerator >> 8u) + 1;
+            partial[0] = temp & 7;
+            for (int32_t bit = 0; bit < 8; ++bit) {
+                const int32_t numerator_bit = (numerator >> (7 - bit)) & 1;
+                if (result & (0x100u >> bit))
+                    temp = inverse_divisor + (partial[bit] << 1) + numerator_bit + 1;
+                else
+                    temp = divisor + (partial[bit] << 1) + numerator_bit;
+                partial[bit + 1] = temp & 7;
+                if (temp & 0x10) result |= (1u << (7 - bit));
+            }
+            values[i] = static_cast<uint8_t>(result);
+        }
+    }
+};
+const RdpBlenderDividerTable& rdp_blender_divider_table() {
+    static const RdpBlenderDividerTable table;
+    return table;
+}
+bool valid_blender_color(const CombineRgba& color) {
+    return color.r >= 0 && color.r <= 255 &&
+           color.g >= 0 && color.g <= 255 &&
+           color.b >= 0 && color.b <= 255;
+}
+} // namespace
+
+bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
+                                bool force_blend, bool intermediate_cycle,
+                                RdpBlenderCycleResult* output) {
+    if (!output || !valid_blender_color(inputs.p) ||
+        !valid_blender_color(inputs.m) ||
+        inputs.a < 0 || inputs.a > 255 ||
+        inputs.b < 0 || inputs.b > 255)
+        return false;
+
+    const uint32_t weight_a = static_cast<uint32_t>(inputs.a) >> 3u;
+    const uint32_t weight_b = static_cast<uint32_t>(inputs.b) >> 3u;
+    const uint32_t multiplier_b = weight_b + 1u;
+    const uint32_t p[3] = {
+        static_cast<uint32_t>(inputs.p.r),
+        static_cast<uint32_t>(inputs.p.g),
+        static_cast<uint32_t>(inputs.p.b)
+    };
+    const uint32_t m[3] = {
+        static_cast<uint32_t>(inputs.m.r),
+        static_cast<uint32_t>(inputs.m.g),
+        static_cast<uint32_t>(inputs.m.b)
+    };
+
+    RdpBlenderCycleResult result{};
+    result.weight_a = static_cast<uint8_t>(weight_a);
+    result.weight_b = static_cast<uint8_t>(weight_b);
+    int32_t* channels[3] = {&result.color.r, &result.color.g, &result.color.b};
+    const uint32_t sum = ((weight_a & ~3u) + (weight_b & ~3u) + 4u) << 9u;
+    const RdpBlenderDividerTable* divider = nullptr;
+    if (!force_blend && !intermediate_cycle)
+        divider = &rdp_blender_divider_table();
+
+    for (uint32_t channel = 0; channel < 3u; ++channel) {
+        const uint32_t numerator = p[channel] * weight_a +
+                                   m[channel] * multiplier_b;
+        result.numerator[channel] = static_cast<uint16_t>(numerator);
+        if (intermediate_cycle || force_blend) {
+            channels[channel][0] = static_cast<int32_t>((numerator >> 5u) & 0xffu);
+        } else {
+            const uint32_t index = sum | ((numerator >> 2u) & 0x07ffu);
+            channels[channel][0] = divider->values[index];
+        }
+    }
+    result.color.a = inputs.p.a;
+    *output = result;
+    return true;
+}
+
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,
