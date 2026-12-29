@@ -441,6 +441,119 @@ bool prepare_triangle_depth_samples_for_row(
 
 
 
+bool evaluate_triangle_depth_test_row(
+        const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+        const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,
+        int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+        const RdpState& state, RdpDepthMemory* depth_memory, uint16_t pixel_y,
+        const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
+        RdpZCompareResult* results) {
+    if (!spans || framebuffer_width == 0 || !depth_memory ||
+        !memory_coverage || !results || state.depth_mode.z_mode > 3u ||
+        (!state.depth_mode.z_source_primitive && !sample_x_16_16))
+        return false;
+
+    RdpZCompareResult* evaluated =
+        new (std::nothrow) RdpZCompareResult[framebuffer_width]();
+    uint32_t* pixel_z = new (std::nothrow) uint32_t[framebuffer_width]();
+    uint16_t* pixel_delta_z = new (std::nothrow) uint16_t[framebuffer_width]();
+    uint32_t* addresses = new (std::nothrow) uint32_t[framebuffer_width]();
+    if (!evaluated || !pixel_z || !pixel_delta_z || !addresses) {
+        delete[] evaluated; delete[] pixel_z; delete[] pixel_delta_z; delete[] addresses;
+        return false;
+    }
+
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width && success; ++x) {
+        const uint8_t coverage = triangle_pixel_coverage_value(spans, x);
+        if (coverage == 0u) continue;
+        if (memory_coverage[x] > 8u) { success = false; break; }
+
+        const uint64_t pixel_index = static_cast<uint64_t>(pixel_y) *
+                                     framebuffer_width + x;
+        const uint64_t address = static_cast<uint64_t>(state.depth_address) +
+                                 pixel_index * 2u;
+        if (address > UINT32_MAX || (address & 1u) != 0u) {
+            success = false; break;
+        }
+        addresses[x] = static_cast<uint32_t>(address);
+
+        uint32_t interpolated_z = 0;
+        bool interpolated_z_valid = false;
+        if (!state.depth_mode.z_source_primitive) {
+            int32_t raw_z_16_16 = 0;
+            uint8_t offset_x = 0, offset_y = 0;
+            if (!evaluate_triangle_depth_at_sample_16_16(
+                    edges, coefficients, sample_x_16_16[x], sample_y_10_2,
+                    &raw_z_16_16) ||
+                !triangle_pixel_coverage_derivatives(
+                    spans, x, &offset_x, &offset_y) ||
+                !rdp_correct_interpolated_z_coverage_16_16(
+                    raw_z_16_16, coverage, offset_x, offset_y,
+                    coefficients.dzdx, coefficients.dzdy, &interpolated_z)) {
+                success = false; break;
+            }
+            interpolated_z_valid = true;
+        }
+
+        if (!rdp_select_pixel_z_source(state.depth_mode.z_source_primitive,
+                                       state.primitive_z_15, interpolated_z,
+                                       interpolated_z_valid, &pixel_z[x]) ||
+            !rdp_select_pixel_delta_z_source(state.depth_mode.z_source_primitive,
+                                             state.primitive_delta_z,
+                                             coefficients.dzdx, coefficients.dzdy,
+                                             &pixel_delta_z[x])) {
+            success = false; break;
+        }
+
+        uint32_t memory_z = 0;
+        uint16_t memory_delta_z = 0;
+        if (!depth_memory->read_z(addresses[x], &memory_z, &memory_delta_z)) {
+            success = false; break;
+        }
+
+        RdpZCompareInput input{};
+        input.pixel_z = pixel_z[x];
+        input.pixel_delta_z = pixel_delta_z[x];
+        input.memory_z = memory_z;
+        input.memory_delta_z = memory_delta_z;
+        input.mode = static_cast<RdpZMode>(state.depth_mode.z_mode);
+        input.pixel_coverage = coverage;
+        input.memory_coverage = memory_coverage[x];
+        input.compare_enable = state.depth_mode.z_compare_enable;
+        input.antialias_enable = antialias_enable;
+        input.force_blend = force_blend;
+        if (!rdp_evaluate_z_compare(input, &evaluated[x])) {
+            success = false; break;
+        }
+
+        if (evaluated[x].passed && state.depth_mode.z_update_enable) {
+            uint16_t visible = 0;
+            uint8_t hidden = 0;
+            if (!rdp_z_pack_word(pixel_z[x], pixel_delta_z[x], &visible, &hidden)) {
+                success = false; break;
+            }
+        }
+    }
+
+    // All covered addresses, source values, comparisons and write encodings
+    // have passed preflight. Commit depth updates only after the full row succeeds.
+    if (success && state.depth_mode.z_update_enable) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x) {
+            if (triangle_pixel_coverage_value(spans, x) != 0u && evaluated[x].passed &&
+                !depth_memory->write_z(addresses[x], pixel_z[x], pixel_delta_z[x])) {
+                success = false; break;
+            }
+        }
+    }
+    if (success)
+        for (uint16_t x = 0; x < framebuffer_width; ++x) results[x] = evaluated[x];
+
+    delete[] evaluated; delete[] pixel_z; delete[] pixel_delta_z; delete[] addresses;
+    return success;
+}
+
+
 bool prepare_triangle_corrected_z_row(
         const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
         const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,

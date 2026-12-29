@@ -742,6 +742,62 @@ void test_triangle_depth_sample_interpolation_16_16() {
 
 
 
+void test_triangle_depth_test_row_integration() {
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+        spans[row].y_subscanline = static_cast<int16_t>(row);
+    }
+    TriangleEdgeSetup edges{};
+    edges.yh = 0; edges.ym = 4; edges.yl = 8;
+    TriangleDepthCoefficients coefficients{};
+    coefficients.z = 0x00100000;
+    coefficients.dzdx = 0x00040000;
+    const int32_t sample_x[1] = {0};
+    const uint8_t memory_coverage[1] = {0};
+    RdpState state{};
+    state.depth_address = 8u;
+    state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
+    state.depth_mode.z_compare_enable = true;
+    state.depth_mode.z_update_enable = true;
+
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 200u, 8u));
+    RdpZCompareResult output[1]{};
+    assert(evaluate_triangle_depth_test_row(
+        spans, 1, edges, coefficients, 0, sample_x, state, &memory, 0,
+        memory_coverage, true, false, output));
+    assert(output[0].passed && output[0].pixel_coverage == 8u);
+    uint32_t stored_z = 0;
+    uint16_t stored_dz = 0;
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z == 128u && stored_dz == 8u);
+
+    state.depth_mode.z_source_primitive = true;
+    state.primitive_z_15 = 100u;
+    state.primitive_delta_z = 0x1235u;
+    assert(memory.write_z(8u, 1000u, 8u));
+    assert(evaluate_triangle_depth_test_row(
+        spans, 1, edges, coefficients, 0, nullptr, state, &memory, 0,
+        memory_coverage, true, false, output));
+    assert(output[0].passed);
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z == 768u && stored_dz == 0x1000u);
+
+    const uint8_t invalid_coverage[1] = {9};
+    output[0].passed = true;
+    assert(!evaluate_triangle_depth_test_row(
+        spans, 1, edges, coefficients, 0, nullptr, state, &memory, 0,
+        invalid_coverage, true, false, output));
+    assert(output[0].passed);
+    assert(memory.read_z(8u, &stored_z, &stored_dz));
+    assert(stored_z == 768u && stored_dz == 0x1000u);
+}
+
 void test_triangle_corrected_z_row_integration() {
     TriangleSubscanlineSpan spans[4]{};
     for (int row = 0; row < 4; ++row) {
@@ -2680,6 +2736,7 @@ int main() {
     test_triangle_depth_sample_interpolation_16_16();
     test_triangle_depth_samples_per_pixel_row();
     test_triangle_corrected_z_row_integration();
+    test_triangle_depth_test_row_integration();
     test_triangle_depth_coefficient_decode();
     test_triangle_texture_depth_decode_rejections();
     test_triangle_texture_sample_interpolation();

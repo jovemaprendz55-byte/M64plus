@@ -126,3 +126,12 @@ The remaining work is to connect triangle Z/Delta-Z interpolation to this memory
 - Corrected the comparator input contract: pixel Delta-Z is raw RDP data, while memory Delta-Z is the decompressed power-of-two value from the Z image. The comparator selects the leading-one bit from the bitwise OR of these values, matching Angrylion's `deltaz_comparator_lut[dzpix | dzmem]`.
 - Updated tests to cover non-power-of-two and zero primitive Delta-Z values, as well as source selection and comparator acceptance.
 - Reference: Angrylion RDP `zbuffer.c`, particularly `z_compare`, `dz_compress`, and the Delta-Z comparator LUT initialization: https://github.com/libretro/mupen64plus-libretro-nx/blob/8623e490a8773fcb6c10f424cebbdb0ac44e88ea/mupen64plus-video-angrylion/n64video/rdp/zbuffer.c
+
+
+## Triangle-row depth-test integration (2026-12-29)
+
+- Added a row-level depth stage connecting triangle coverage, per-pixel corrected Z, primitive/pixel Z-source selection, Delta-Z selection, depth compare, and optional Z-image writes.
+- The Z-image halfword address is derived from the RDP depth-image base plus the row/pixel index multiplied by two bytes. All covered addresses and comparisons are preflighted before depth updates are committed.
+- Existing memory coverage is an explicit per-pixel input. This stage does not guess it from framebuffer alpha or pretend that coverage storage is already modeled.
+- Primitive-Z mode bypasses triangle interpolation and uses SetPrimDepth Z/Delta-Z. Pixel-Z mode evaluates the signed 16.16 triangle accumulator, obtains coverage derivative offsets, and applies RDP correction before compare.
+- This remains an isolated software RDP pipeline stage. It is not connected to normal game loading, the display path, or a Vulkan GPU backend.
