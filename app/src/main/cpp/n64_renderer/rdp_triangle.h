@@ -313,7 +313,7 @@ struct RdpZCompareResult;
 // Runs one triangle row through coverage, corrected pixel Z, Delta-Z selection,
 // Z comparison and optional Z-image update. memory_coverage supplies existing
 // per-pixel coverage; this stage does not infer it from color alpha. The Z image
-// uses framebuffer width as its halfword stride. Results commit after preflight.
+// uses the active SetColorImage width as its halfword stride. Results commit after preflight.
 bool evaluate_triangle_depth_test_row(
         const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
         const TriangleEdgeSetup& edges, const TriangleDepthCoefficients& coefficients,

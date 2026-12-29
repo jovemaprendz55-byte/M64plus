@@ -759,6 +759,7 @@ void test_triangle_depth_test_row_integration() {
     const uint8_t memory_coverage[1] = {0};
     RdpState state{};
     state.depth_address = 8u;
+    state.color_image.width = 1u;
     state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
     state.depth_mode.z_compare_enable = true;
     state.depth_mode.z_update_enable = true;

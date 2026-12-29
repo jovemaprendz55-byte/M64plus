@@ -135,3 +135,8 @@ The remaining work is to connect triangle Z/Delta-Z interpolation to this memory
 - Existing memory coverage is an explicit per-pixel input. This stage does not guess it from framebuffer alpha or pretend that coverage storage is already modeled.
 - Primitive-Z mode bypasses triangle interpolation and uses SetPrimDepth Z/Delta-Z. Pixel-Z mode evaluates the signed 16.16 triangle accumulator, obtains coverage derivative offsets, and applies RDP correction before compare.
 - This remains an isolated software RDP pipeline stage. It is not connected to normal game loading, the display path, or a Vulkan GPU backend.
+
+
+### Depth-image row stride correction
+
+The row depth stage now uses `RdpState::color_image.width` (the active SetColorImage width) as the Z-image row stride, rather than the number of pixels processed by the current row. It rejects a zero color-image width or a row wider than that image. This avoids incorrectly packing successive scanlines when processing a clipped/partial row.

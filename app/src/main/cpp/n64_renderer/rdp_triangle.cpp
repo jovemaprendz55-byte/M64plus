@@ -449,7 +449,8 @@ bool evaluate_triangle_depth_test_row(
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
         RdpZCompareResult* results) {
     if (!spans || framebuffer_width == 0 || !depth_memory ||
-        !memory_coverage || !results || state.depth_mode.z_mode > 3u ||
+        !memory_coverage || !results || state.color_image.width == 0u ||
+        framebuffer_width > state.color_image.width || state.depth_mode.z_mode > 3u ||
         (!state.depth_mode.z_source_primitive && !sample_x_16_16))
         return false;
 
@@ -470,7 +471,7 @@ bool evaluate_triangle_depth_test_row(
         if (memory_coverage[x] > 8u) { success = false; break; }
 
         const uint64_t pixel_index = static_cast<uint64_t>(pixel_y) *
-                                     framebuffer_width + x;
+                                     state.color_image.width + x;
         const uint64_t address = static_cast<uint64_t>(state.depth_address) +
                                  pixel_index * 2u;
         if (address > UINT32_MAX || (address & 1u) != 0u) {
