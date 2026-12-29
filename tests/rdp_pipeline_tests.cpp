@@ -755,6 +755,7 @@ void test_triangle_depth_test_row_integration() {
     TriangleDepthCoefficients coefficients{};
     coefficients.z = 0x00100000;
     coefficients.dzdx = 0x00040000;
+    const int32_t sample_x[1] = {0};
     const uint8_t memory_coverage[1] = {0};
     RdpState state{};
     state.depth_address = 8u;
@@ -2716,7 +2717,6 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     TriangleDepthCoefficients depth{};
     depth.z = 0x00100000;
     depth.dzdx = 0x00040000;
-    const int32_t sample_x[1] = {0};
     const uint8_t memory_coverage[1] = {0};
 
     std::vector<uint8_t> rdram(64u, 0u);
