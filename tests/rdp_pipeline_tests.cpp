@@ -2517,6 +2517,53 @@ void test_rdp_pixel_delta_z_source_selection() {
     assert(delta_z == 0xbeefu);
 }
 
+
+void test_rdp_state_driven_depth_pixel() {
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 1000u, 8u));
+
+    RdpState state{};
+    state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
+    state.depth_mode.z_compare_enable = true;
+    state.depth_mode.z_update_enable = true;
+    state.depth_mode.z_source_primitive = true;
+    state.primitive_z_15 = 100u;
+    state.primitive_delta_z = 0x1235u;
+
+    RdpZCompareResult result{};
+    assert(rdp_depth_test_state_pixel(&memory, 8u, state,
+                                      0x3ffffu, false, 0, 0,
+                                      8u, 0u, true, false, &result));
+    assert(result.passed);
+    uint32_t stored_z = 0;
+    uint16_t stored_delta_z = 0;
+    assert(memory.read_z(8u, &stored_z, &stored_delta_z));
+    assert(stored_z == 800u);
+    assert(stored_delta_z == 0x1000u);
+
+    state.depth_mode.z_source_primitive = false;
+    state.depth_mode.z_update_enable = false;
+    assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
+                                       900u, false, 0x00020000, 0x00010000,
+                                       8u, 0u, true, false, &result));
+    assert(rdp_depth_test_state_pixel(&memory, 8u, state,
+                                      900u, true, 0x00020000, 0x00010000,
+                                      8u, 0u, true, false, &result));
+    assert(result.passed);
+
+    result.passed = true;
+    assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
+                                       900u, true, 0, 0, 0u, 0u,
+                                       true, false, &result));
+    assert(result.passed);
+    state.depth_mode.z_mode = 4u;
+    assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
+                                       900u, true, 0, 0, 8u, 0u,
+                                       true, false, &result));
+}
+
 void test_rdp_z_compare_modes() {
     RdpZCompareInput input{};
     RdpZCompareResult result{};
@@ -2597,6 +2644,7 @@ int main() {
     test_rdp_delta_z_normalization();
     test_rdp_triangle_delta_z_from_gradients();
     test_rdp_pixel_delta_z_source_selection();
+    test_rdp_state_driven_depth_pixel();
     test_rdp_z_compare_modes();
     test_rdp_depth_state_commands();
     test_load_tile_rgba16_into_tmem();

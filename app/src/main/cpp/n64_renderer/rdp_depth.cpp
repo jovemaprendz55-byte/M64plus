@@ -1,4 +1,5 @@
 #include "rdp_depth.h"
+#include "rdp_state.h"
 
 namespace n64vk { namespace rdp {
 
@@ -426,5 +427,48 @@ bool rdp_depth_test_and_update(RdpDepthMemory* memory, uint32_t address,
     *output = result;
     return true;
 }
+
+
+bool rdp_depth_test_state_pixel(RdpDepthMemory* memory,
+                                uint32_t address,
+                                const RdpState& state,
+                                uint32_t interpolated_z,
+                                bool interpolated_z_valid,
+                                int32_t dzdx_16_16,
+                                int32_t dzdy_16_16,
+                                uint8_t pixel_coverage,
+                                uint8_t memory_coverage,
+                                bool antialias_enable,
+                                bool force_blend,
+                                RdpZCompareResult* output) {
+    if (!memory || !output || pixel_coverage == 0u ||
+        pixel_coverage > 8u || memory_coverage > 8u ||
+        state.depth_mode.z_mode > 3u)
+        return false;
+
+    RdpZCompareInput pixel{};
+    if (!rdp_select_pixel_z_source(state.depth_mode.z_source_primitive,
+                                   state.primitive_z_15,
+                                   interpolated_z,
+                                   interpolated_z_valid,
+                                   &pixel.pixel_z) ||
+        !rdp_select_pixel_delta_z_source(state.depth_mode.z_source_primitive,
+                                         state.primitive_delta_z,
+                                         dzdx_16_16, dzdy_16_16,
+                                         &pixel.pixel_delta_z))
+        return false;
+
+    pixel.mode = static_cast<RdpZMode>(state.depth_mode.z_mode);
+    pixel.pixel_coverage = pixel_coverage;
+    pixel.memory_coverage = memory_coverage;
+    pixel.compare_enable = state.depth_mode.z_compare_enable;
+    pixel.antialias_enable = antialias_enable;
+    pixel.force_blend = force_blend;
+
+    return rdp_depth_test_and_update(memory, address, pixel,
+                                     state.depth_mode.z_update_enable,
+                                     output);
+}
+
 
 } } // namespace n64vk::rdp

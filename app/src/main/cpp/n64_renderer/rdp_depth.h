@@ -7,6 +7,8 @@
 
 namespace n64vk { namespace rdp {
 
+struct RdpState;
+
 // N64 RDP internal Z is an unsigned 18-bit 0.15.3 value.
 // The Z image stores a 14-bit inverted floating-point code.
 constexpr uint32_t kRdpZMax = 0x3ffffu;
@@ -182,5 +184,18 @@ bool rdp_depth_test_and_update(RdpDepthMemory* memory, uint32_t n64_byte_address
                                const RdpZCompareInput& pixel,
                                bool z_update_enable,
                                RdpZCompareResult* output);
+
+bool rdp_depth_test_state_pixel(RdpDepthMemory* memory,
+                                uint32_t n64_byte_address,
+                                const RdpState& state,
+                                uint32_t interpolated_z_0_15_3,
+                                bool interpolated_z_valid,
+                                int32_t dzdx_16_16,
+                                int32_t dzdy_16_16,
+                                uint8_t pixel_coverage,
+                                uint8_t memory_coverage,
+                                bool antialias_enable,
+                                bool force_blend,
+                                RdpZCompareResult* output);
 
 } } // namespace n64vk::rdp
