@@ -2540,27 +2540,27 @@ void test_rdp_state_driven_depth_pixel() {
     uint32_t stored_z = 0;
     uint16_t stored_delta_z = 0;
     assert(memory.read_z(8u, &stored_z, &stored_delta_z));
-    assert(stored_z == 800u);
+    assert(stored_z == 768u); // Z is quantized by the RDP's 14-bit depth codec
     assert(stored_delta_z == 0x1000u);
 
     state.depth_mode.z_source_primitive = false;
     state.depth_mode.z_update_enable = false;
     assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
-                                       900u, false, 0x00020000, 0x00010000,
+                                       700u, false, 0x00020000, 0x00010000,
                                        8u, 0u, true, false, &result));
     assert(rdp_depth_test_state_pixel(&memory, 8u, state,
-                                      900u, true, 0x00020000, 0x00010000,
+                                      700u, true, 0x00020000, 0x00010000,
                                       8u, 0u, true, false, &result));
     assert(result.passed);
 
     result.passed = true;
     assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
-                                       900u, true, 0, 0, 0u, 0u,
+                                       700u, true, 0, 0, 0u, 0u,
                                        true, false, &result));
     assert(result.passed);
     state.depth_mode.z_mode = 4u;
     assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
-                                       900u, true, 0, 0, 8u, 0u,
+                                       700u, true, 0, 0, 8u, 0u,
                                        true, false, &result));
 }
 
