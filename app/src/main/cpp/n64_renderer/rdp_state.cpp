@@ -32,6 +32,64 @@ bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* outpu
     return true;
 }
 
+namespace {
+bool blender_rgb_source(uint8_t selector, uint8_t cycle_index,
+                        uint8_t channel, const RdpBlenderInputs& inputs,
+                        int32_t* output) {
+    if (!output || channel > 2 || selector > 3 || cycle_index > 1) return false;
+    const CombineRgba* color = nullptr;
+    switch (selector) {
+    case 0: color = cycle_index == 0 ? &inputs.pixel : &inputs.cycle0_blended; break;
+    case 1: color = &inputs.memory; break;
+    case 2: color = &inputs.blend_register; break;
+    case 3: color = &inputs.fog_register; break;
+    }
+    const int32_t value = channel == 0 ? color->r : (channel == 1 ? color->g : color->b);
+    if (value < 0 || value > 255) return false;
+    *output = value;
+    return true;
+}
+}
+
+bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
+                                      uint8_t cycle_index,
+                                      const RdpBlenderInputs& inputs,
+                                      RdpBlenderCycleInputs* output) {
+    if (!output || cycle_index > 1 || selectors.p > 3 || selectors.a > 3 ||
+        selectors.m > 3 || selectors.b > 3 ||
+        inputs.memory_alpha < 0 || inputs.memory_alpha > 255)
+        return false;
+
+    const CombineRgba* alpha_source = nullptr;
+    switch (selectors.a) {
+    case 0: alpha_source = &inputs.pixel; break;
+    case 1: alpha_source = &inputs.fog_register; break;
+    case 2: alpha_source = &inputs.shade; break;
+    case 3: break;
+    }
+    const int32_t alpha = alpha_source ? alpha_source->a : 0;
+    if (alpha < 0 || alpha > 255) return false;
+
+    RdpBlenderCycleInputs result{};
+    if (!blender_rgb_source(selectors.p, cycle_index, 0, inputs, &result.p.r) ||
+        !blender_rgb_source(selectors.p, cycle_index, 1, inputs, &result.p.g) ||
+        !blender_rgb_source(selectors.p, cycle_index, 2, inputs, &result.p.b) ||
+        !blender_rgb_source(selectors.m, cycle_index, 0, inputs, &result.m.r) ||
+        !blender_rgb_source(selectors.m, cycle_index, 1, inputs, &result.m.g) ||
+        !blender_rgb_source(selectors.m, cycle_index, 2, inputs, &result.m.b))
+        return false;
+
+    result.a = alpha;
+    switch (selectors.b) {
+    case 0: result.b = 255 - alpha; break;
+    case 1: result.b = inputs.memory_alpha; break;
+    case 2: result.b = 255; break;
+    case 3: result.b = 0; break;
+    }
+    *output = result;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 

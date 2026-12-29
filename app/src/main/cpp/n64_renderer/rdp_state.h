@@ -116,6 +116,29 @@ bool fetch_tile_texel_rgba16(const RdpState& state, uint8_t tile_index,
                              int32_t s_16_16, int32_t t_16_16,
                              CombineRgba* output);
 
+// Inputs to the RDP blender selector stage. Components are 8-bit values
+// represented as int32_t; memory_alpha carries the framebuffer alpha/coverage
+// value separately because RGBA framebuffer alpha is not always coverage.
+struct RdpBlenderInputs {
+    CombineRgba pixel;
+    CombineRgba cycle0_blended;
+    CombineRgba memory;
+    CombineRgba blend_register;
+    CombineRgba fog_register;
+    CombineRgba shade;
+    int32_t memory_alpha = 0;
+};
+struct RdpBlenderCycleInputs {
+    CombineRgba p;
+    CombineRgba m;
+    int32_t a = 0;
+    int32_t b = 0;
+};
+bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
+                                      uint8_t cycle_index,
+                                      const RdpBlenderInputs& inputs,
+                                      RdpBlenderCycleInputs* output);
+
 struct CombineInputs {
     CombineRgba combined;
     CombineRgba texel0;

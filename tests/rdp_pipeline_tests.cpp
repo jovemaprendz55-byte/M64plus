@@ -30,6 +30,48 @@ bool capture(const CommandView& command, void* user) {
 
 
 
+void test_rdp_blender_selector_resolution() {
+    RdpBlenderInputs inputs{};
+    inputs.pixel = CombineRgba(10, 11, 12, 64);
+    inputs.cycle0_blended = CombineRgba(20, 21, 22, 0);
+    inputs.memory = CombineRgba(30, 31, 32, 0);
+    inputs.blend_register = CombineRgba(40, 41, 42, 0);
+    inputs.fog_register = CombineRgba(50, 51, 52, 80);
+    inputs.shade = CombineRgba(60, 61, 62, 96);
+    inputs.memory_alpha = 128;
+
+    RdpBlenderCycleInputs result{};
+    BlenderCycleSelectors selectors{};
+    selectors.p = 0; selectors.m = 1; selectors.a = 0; selectors.b = 0;
+    assert(resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
+    assert(result.p.r == 10 && result.p.g == 11 && result.p.b == 12);
+    assert(result.m.r == 30 && result.m.g == 31 && result.m.b == 32);
+    assert(result.a == 64 && result.b == 191);
+
+    selectors.p = 2; selectors.m = 3; selectors.a = 1; selectors.b = 1;
+    assert(resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
+    assert(result.p.r == 40 && result.m.r == 50);
+    assert(result.a == 80 && result.b == 128);
+
+    selectors.p = 3; selectors.m = 2; selectors.a = 2; selectors.b = 2;
+    assert(resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
+    assert(result.p.r == 50 && result.m.r == 40);
+    assert(result.a == 96 && result.b == 255);
+
+    selectors.a = 3; selectors.b = 3;
+    assert(resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
+    assert(result.a == 0 && result.b == 0);
+
+    // Selector zero switches from combiner pixel to cycle-0 blender result.
+    selectors.p = 0; selectors.m = 0;
+    assert(resolve_rdp_blender_cycle_inputs(selectors, 1, inputs, &result));
+    assert(result.p.r == 20 && result.m.b == 22);
+    assert(!resolve_rdp_blender_cycle_inputs(selectors, 2, inputs, &result));
+    assert(!resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, nullptr));
+    inputs.memory_alpha = 256;
+    assert(!resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
+}
+
 void test_rdp_state_registers() {
     RdpState state;
     const uint32_t texture_image[] = {
@@ -2816,6 +2858,7 @@ int main() {
     test_combine_cycle_pipeline();
     test_combine_state_color_inputs();
     test_rdp_state_decoder();
+    test_rdp_blender_selector_resolution();
     test_rdp_state_registers();
     test_triangle_packet_sections();
     test_triangle_attribute_interpolation_16_16();
