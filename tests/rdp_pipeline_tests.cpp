@@ -2825,8 +2825,8 @@ void test_rdp_blender_integer_equation() {
     assert(evaluate_rdp_blender_cycle(inputs, true, false, &result,
                                       true, 1u, 2u));
     assert(result.weight_a == 12u);
-    assert(result.weight_b == 10u);
-    assert(result.color.r == ((100u * 12u + 200u * 11u) >> 5u));
+    assert(result.weight_b == 7u);
+    assert(result.color.r == ((100u * 12u + 200u * 8u) >> 5u));
 
     // Shifts are four-bit hardware controls; out-of-range values are rejected.
     RdpBlenderCycleResult unchanged{};
