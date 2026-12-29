@@ -2757,7 +2757,34 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(pixels[0].covered && pixels[0].coverage == 7u);
 }
 
+void test_rdp_blender_mode_decode() {
+    RdpBlenderModeState mode{};
+    const uint32_t high = (1u << 20u) | 0x000abcdeu;
+    const uint32_t low = (2u << 30u) | (1u << 26u) | (3u << 22u) | (2u << 18u) |
+        (1u << 28u) | (3u << 24u) | (2u << 20u) | (1u << 16u) |
+        (1u << 14u) | (1u << 13u) | (1u << 12u) | (3u << 8u) |
+        (1u << 7u) | (1u << 6u) | (1u << 3u) | (1u << 1u) | 1u;
+    assert(decode_blender_mode(high, low, &mode));
+    assert(mode.cycle_type == 1u);
+    assert(mode.cycle[0].p == 2u && mode.cycle[0].a == 1u);
+    assert(mode.cycle[0].m == 3u && mode.cycle[0].b == 2u);
+    assert(mode.cycle[1].p == 1u && mode.cycle[1].a == 3u);
+    assert(mode.cycle[1].m == 2u && mode.cycle[1].b == 1u);
+    assert(mode.force_blend && mode.alpha_cvg_select && mode.cvg_times_alpha);
+    assert(mode.cvg_dest == 3u && mode.color_on_cvg && mode.image_read_enable);
+    assert(mode.antialias_enable && mode.dither_alpha_enable && mode.alpha_compare_enable);
+    assert(!decode_blender_mode(high, low, nullptr));
+    RdpState state{};
+    const uint32_t words[] = {0x2f000000u | (high & 0x00ffffffu), low};
+    assert(apply_state_command(CommandView{0x2f, words, 2}, &state) == StateCommandResult::Applied);
+    assert(state.blender_mode.cycle[0].p == 2u);
+    assert(state.depth_mode.z_mode == 3u);
+    assert(state.depth_mode.z_update_enable && state.depth_mode.z_compare_enable);
+    assert(state.depth_mode.z_source_primitive);
+}
+
 int main() {
+    test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
     test_rdp_interpolated_z_coverage_correction();

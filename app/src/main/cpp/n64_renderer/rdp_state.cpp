@@ -7,6 +7,31 @@ inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
 }
 }
 
+bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output) {
+    if (!output) return false;
+    RdpBlenderModeState d{};
+    d.cycle_type = static_cast<uint8_t>((high >> 20u) & 3u);
+    d.cycle[0].p = static_cast<uint8_t>((low >> 30u) & 3u);
+    d.cycle[0].a = static_cast<uint8_t>((low >> 26u) & 3u);
+    d.cycle[0].m = static_cast<uint8_t>((low >> 22u) & 3u);
+    d.cycle[0].b = static_cast<uint8_t>((low >> 18u) & 3u);
+    d.cycle[1].p = static_cast<uint8_t>((low >> 28u) & 3u);
+    d.cycle[1].a = static_cast<uint8_t>((low >> 24u) & 3u);
+    d.cycle[1].m = static_cast<uint8_t>((low >> 20u) & 3u);
+    d.cycle[1].b = static_cast<uint8_t>((low >> 16u) & 3u);
+    d.force_blend = (low & (1u << 14u)) != 0;
+    d.alpha_cvg_select = (low & (1u << 13u)) != 0;
+    d.cvg_times_alpha = (low & (1u << 12u)) != 0;
+    d.cvg_dest = static_cast<uint8_t>((low >> 8u) & 3u);
+    d.color_on_cvg = (low & (1u << 7u)) != 0;
+    d.image_read_enable = (low & (1u << 6u)) != 0;
+    d.antialias_enable = (low & (1u << 3u)) != 0;
+    d.dither_alpha_enable = (low & (1u << 1u)) != 0;
+    d.alpha_compare_enable = (low & 1u) != 0;
+    *output = d;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
@@ -380,13 +405,15 @@ StateCommandResult apply_state_command(const CommandView& command, RdpState* sta
         state->primitive_z_15 = static_cast<uint16_t>((lo >> 16u) & 0x7fffu);
         state->primitive_delta_z = static_cast<uint16_t>(lo & 0xffffu);
         break;
-    case 0x2f: // Preserve raw Other Modes and decode the Z controls.
+    case 0x2f: // Preserve raw Other Modes and decode depth/blender controls.
         state->other_modes_high = hi & 0x00ffffffu;
         state->other_modes_low = lo;
         state->depth_mode.z_mode = static_cast<uint8_t>((lo >> 10u) & 3u);
         state->depth_mode.z_update_enable = (lo & (1u << 5u)) != 0;
         state->depth_mode.z_compare_enable = (lo & (1u << 4u)) != 0;
         state->depth_mode.z_source_primitive = (lo & (1u << 2u)) != 0;
+        if (!decode_blender_mode(state->other_modes_high, lo, &state->blender_mode))
+            return StateCommandResult::InvalidCommand;
         break;
     case 0x32: { // Set Tile Size
         const uint8_t tile = static_cast<uint8_t>(field(lo, 24, 7));

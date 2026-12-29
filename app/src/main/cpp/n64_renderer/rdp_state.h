@@ -47,6 +47,18 @@ struct RdpDepthModeState {
     bool z_source_primitive = false;
 };
 
+// Blender mux selectors decoded from SetOtherModes. Each selector is two bits.
+struct BlenderCycleSelectors { uint8_t p = 0, a = 0, m = 0, b = 0; };
+struct RdpBlenderModeState {
+    uint8_t cycle_type = 0;
+    BlenderCycleSelectors cycle[2];
+    bool force_blend = false, alpha_cvg_select = false, cvg_times_alpha = false;
+    uint8_t cvg_dest = 0;
+    bool color_on_cvg = false, image_read_enable = false, antialias_enable = false;
+    bool dither_alpha_enable = false, alpha_compare_enable = false;
+};
+bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output);
+
 struct RectangleState {
     uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
 };
@@ -61,6 +73,7 @@ struct RdpState {
     uint16_t primitive_z_15 = 0;
     uint16_t primitive_delta_z = 0;
     RdpDepthModeState depth_mode;
+    RdpBlenderModeState blender_mode;
     ScissorState scissor;
     TileState tiles[8] = {};
     TileBounds tile_bounds[8] = {};
