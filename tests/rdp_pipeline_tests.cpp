@@ -2762,7 +2762,7 @@ void test_rdp_blender_mode_decode() {
     const uint32_t high = (1u << 20u) | 0x000abcdeu;
     const uint32_t low = (2u << 30u) | (1u << 26u) | (3u << 22u) | (2u << 18u) |
         (1u << 28u) | (3u << 24u) | (2u << 20u) | (1u << 16u) |
-        (3u << 10u) | (1u << 14u) | (1u << 13u) | (1u << 12u) | (3u << 8u) |
+        (3u << 10u) | (1u << 5u) | (1u << 4u) | (1u << 2u) | (1u << 14u) | (1u << 13u) | (1u << 12u) | (3u << 8u) |
         (1u << 7u) | (1u << 6u) | (1u << 3u) | (1u << 1u) | 1u;
     assert(decode_blender_mode(high, low, &mode));
     assert(mode.cycle_type == 1u);
