@@ -296,6 +296,12 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
 // values remain unclamped until this explicit boundary.
 bool convert_combine_result_to_blender_pixel(
     const CombineCycleResult& input, CombineRgba* output);
+// Resolves a Blender cycle using the final combiner pixel while preserving
+// all other Blender sources supplied by the caller.
+bool resolve_rdp_blender_cycle_from_combiner(
+    const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+    const CombineCycleResult& combiner_result,
+    const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output);
 
 
 // Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.
