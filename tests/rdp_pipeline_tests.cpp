@@ -97,6 +97,24 @@ void test_rdp_blender_selector_resolution() {
     assert(!resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
 }
 
+void test_rdp_blender_memory_coverage_expansion() {
+    RdpBlenderInputs inputs{};
+    inputs.memory_alpha = 19;
+    assert(set_rdp_blender_memory_coverage(0, true, &inputs));
+    assert(inputs.memory_alpha == 0);
+    assert(set_rdp_blender_memory_coverage(3, true, &inputs));
+    assert(inputs.memory_alpha == 96);
+    assert(set_rdp_blender_memory_coverage(7, true, &inputs));
+    assert(inputs.memory_alpha == 224);
+
+    // Without image-read, the RDP treats stored coverage as full.
+    assert(set_rdp_blender_memory_coverage(0, false, &inputs));
+    assert(inputs.memory_alpha == 224);
+    assert(!set_rdp_blender_memory_coverage(8, true, &inputs));
+    assert(inputs.memory_alpha == 224);
+    assert(!set_rdp_blender_memory_coverage(1, true, nullptr));
+}
+
 void test_rdp_state_registers() {
     RdpState state;
     const uint32_t texture_image[] = {
@@ -3279,6 +3297,7 @@ int main() {
     test_rdp_state_decoder();
     test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_selector_resolution();
+    test_rdp_blender_memory_coverage_expansion();
     test_rdp_state_registers();
     test_triangle_packet_sections();
     test_triangle_attribute_interpolation_16_16();
