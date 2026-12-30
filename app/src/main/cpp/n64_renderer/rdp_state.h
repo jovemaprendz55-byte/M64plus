@@ -91,6 +91,19 @@ bool derive_rdp_blender_shifts_for_pixel(
     bool interpixel_blender_shifters_needed,
     uint8_t previous_rawdzmem, RdpBlenderShiftResult* output);
 
+// Carries the RDP's pipelined previous-pixel Delta-Z code. Angrylion keeps
+// this register across span calls; reset it when initializing a new RDP.
+struct RdpBlenderShiftHistory {
+    uint8_t previous_rawdzmem = 0u;
+    void reset() { previous_rawdzmem = 0u; }
+};
+bool derive_rdp_blender_shifts_for_pixel_with_history(
+    const RdpDepthMemory* memory, uint32_t z_address,
+    uint16_t pixel_delta_z, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    RdpBlenderShiftHistory* history, RdpBlenderShiftResult* output);
+
 
 
 struct RectangleState {
