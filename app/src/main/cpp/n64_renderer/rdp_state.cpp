@@ -1,6 +1,8 @@
 #include "rdp_state.h"
 #include "rdp_depth.h"
 
+#include <new>
+
 namespace n64vk { namespace rdp {
 namespace {
 inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
