@@ -59,6 +59,27 @@ struct RdpBlenderModeState {
 };
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output);
 
+// Inputs used by the RDP's special memory-coverage blender shifters.
+// rawdzmem and previous_rawdzmem are the 4-bit encoded values read from Z memory.
+struct RdpBlenderShiftInputs {
+    uint8_t dzpixenc = 0;
+    uint8_t rawdzmem = 0x0f;
+    uint8_t previous_rawdzmem = 0x0f;
+    bool z_compare_enable = false;
+    bool real_blender_shifters_needed = false;
+    bool interpixel_blender_shifters_needed = false;
+};
+struct RdpBlenderShiftResult {
+    uint8_t shift_a = 0, shift_b = 0;
+    uint8_t previous_shift_a = 0, previous_shift_b = 0;
+    uint8_t next_previous_rawdzmem = 0x0f;
+};
+// Mirrors the RDP depth-comparison shifter rules; caller carries
+// next_previous_rawdzmem from pixel to pixel for the pipelined path.
+bool derive_rdp_blender_shifts(const RdpBlenderShiftInputs& inputs,
+                               RdpBlenderShiftResult* output);
+
+
 struct RectangleState {
     uint16_t xh = 0, yh = 0, xl = 0, yl = 0;
 };

@@ -2800,6 +2800,43 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
 }
 
 
+
+void test_rdp_blender_automatic_delta_z_shifts() {
+    RdpBlenderShiftInputs in{};
+    RdpBlenderShiftResult out{};
+    in.dzpixenc = 12u;
+    in.rawdzmem = 8u;
+    in.previous_rawdzmem = 15u;
+    in.z_compare_enable = true;
+    in.real_blender_shifters_needed = true;
+    in.interpixel_blender_shifters_needed = true;
+    assert(derive_rdp_blender_shifts(in, &out));
+    assert(out.shift_a == 4u && out.shift_b == 0u);
+    assert(out.previous_shift_a == 0u && out.previous_shift_b == 3u);
+    assert(out.next_previous_rawdzmem == 8u);
+
+    // Without Z compare the RDP assumes encoded memory Delta-Z = 0xf.
+    in.z_compare_enable = false;
+    in.dzpixenc = 8u;
+    assert(derive_rdp_blender_shifts(in, &out));
+    assert(out.shift_a == 0u && out.shift_b == 4u);
+    assert(out.previous_shift_a == 0u && out.previous_shift_b == 4u);
+    assert(out.next_previous_rawdzmem == 0x0fu);
+
+    in.real_blender_shifters_needed = false;
+    in.interpixel_blender_shifters_needed = false;
+    in.dzpixenc = 15u;
+    assert(derive_rdp_blender_shifts(in, &out));
+    assert(out.shift_a == 0u && out.shift_b == 0u);
+
+    RdpBlenderShiftResult unchanged{};
+    unchanged.shift_a = 3u;
+    in.dzpixenc = 16u;
+    assert(!derive_rdp_blender_shifts(in, &unchanged));
+    assert(unchanged.shift_a == 3u);
+    assert(!derive_rdp_blender_shifts(in, nullptr));
+}
+
 void test_rdp_blender_integer_equation() {
     RdpBlenderCycleInputs inputs{};
     inputs.p = CombineRgba(100, 80, 40, 210);
@@ -2879,6 +2916,7 @@ void test_rdp_blender_mode_decode() {
 }
 
 int main() {
+    test_rdp_blender_automatic_delta_z_shifts();
     test_rdp_blender_integer_equation();
     test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();

@@ -7,6 +7,53 @@ inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
 }
 }
 
+
+bool derive_rdp_blender_shifts(const RdpBlenderShiftInputs& inputs,
+                               RdpBlenderShiftResult* output) {
+    if (!output || inputs.dzpixenc > 0x0fu ||
+        inputs.rawdzmem > 0x0fu || inputs.previous_rawdzmem > 0x0fu)
+        return false;
+    const auto clip_shift = [](int32_t value) -> uint8_t {
+        if (value < 0) return 0u;
+        if (value > 4) return 4u;
+        return static_cast<uint8_t>(value);
+    };
+    RdpBlenderShiftResult result{};
+    result.next_previous_rawdzmem = inputs.z_compare_enable
+        ? inputs.rawdzmem : 0x0fu;
+    if (inputs.z_compare_enable) {
+        if (inputs.real_blender_shifters_needed) {
+            result.shift_a = clip_shift(static_cast<int32_t>(inputs.dzpixenc) -
+                                        static_cast<int32_t>(inputs.rawdzmem));
+            result.shift_b = clip_shift(static_cast<int32_t>(inputs.rawdzmem) -
+                                        static_cast<int32_t>(inputs.dzpixenc));
+        }
+        if (inputs.interpixel_blender_shifters_needed) {
+            result.previous_shift_a = clip_shift(
+                static_cast<int32_t>(inputs.dzpixenc) -
+                static_cast<int32_t>(inputs.previous_rawdzmem));
+            result.previous_shift_b = clip_shift(
+                static_cast<int32_t>(inputs.previous_rawdzmem) -
+                static_cast<int32_t>(inputs.dzpixenc));
+        }
+    } else {
+        result.shift_a = clip_shift(static_cast<int32_t>(inputs.dzpixenc) - 0x0f);
+        result.shift_b = clip_shift(0x0f - static_cast<int32_t>(inputs.dzpixenc));
+        if (inputs.real_blender_shifters_needed) {
+            result.shift_a = 0u;
+            result.shift_b = inputs.dzpixenc < 0x0bu
+                ? 4u : static_cast<uint8_t>(0x0fu - inputs.dzpixenc);
+        }
+        if (inputs.interpixel_blender_shifters_needed) {
+            result.previous_shift_a = 0u;
+            result.previous_shift_b = inputs.dzpixenc < 0x0bu
+                ? 4u : static_cast<uint8_t>(0x0fu - inputs.dzpixenc);
+        }
+    }
+    *output = result;
+    return true;
+}
+
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output) {
     if (!output) return false;
     RdpBlenderModeState d{};
