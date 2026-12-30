@@ -199,6 +199,13 @@ bool evaluate_rdp_blender_cycle_with_depth_shifts(
     const RdpBlenderCycleInputs& inputs, bool force_blend,
     bool intermediate_cycle, const RdpBlenderShiftResult& shifts,
     RdpBlenderCycleResult* output);
+bool evaluate_rdp_blender_cycle_for_pixel(
+    const RdpBlenderCycleInputs& inputs, const RdpDepthMemory* memory,
+    uint32_t z_address, uint16_t pixel_delta_z, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    RdpBlenderShiftHistory* history, bool force_blend,
+    bool intermediate_cycle, RdpBlenderCycleResult* output);
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,
