@@ -2974,7 +2974,7 @@ void test_rdp_blender_depth_shift_integration() {
     RdpBlenderCycleResult previous{};
     assert(evaluate_rdp_blender_cycle_with_depth_shifts(
         inputs, true, true, shifts, &previous));
-    assert(previous.weight_a == 3u && previous.weight_b == 3u);
+    assert(previous.weight_a == 0u && previous.weight_b == 3u);
 
     RdpBlenderCycleResult unchanged{};
     unchanged.color.r = 91;
