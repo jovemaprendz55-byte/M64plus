@@ -82,6 +82,25 @@ bool derive_rdp_blender_shifts_for_pixel(
     return derive_rdp_blender_shifts(inputs, output);
 }
 
+bool derive_rdp_blender_shifts_for_pixel_with_history(
+    const RdpDepthMemory* memory, uint32_t z_address,
+    uint16_t pixel_delta_z, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    RdpBlenderShiftHistory* history, RdpBlenderShiftResult* output) {
+    if (!history || !output || history->previous_rawdzmem > 0x0fu)
+        return false;
+    RdpBlenderShiftResult result{};
+    if (!derive_rdp_blender_shifts_for_pixel(
+            memory, z_address, pixel_delta_z, z_compare_enable,
+            real_blender_shifters_needed, interpixel_blender_shifters_needed,
+            history->previous_rawdzmem, &result))
+        return false;
+    history->previous_rawdzmem = result.next_previous_rawdzmem;
+    *output = result;
+    return true;
+}
+
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output) {
     if (!output) return false;
     RdpBlenderModeState d{};
