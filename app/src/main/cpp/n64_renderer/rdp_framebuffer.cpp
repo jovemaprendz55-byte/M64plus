@@ -224,4 +224,24 @@ bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
     return true;
 }
 
+
+bool read_framebuffer_pixel_into_blender_memory(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    RdpBlenderInputs* blender_inputs) {
+    if (!blender_inputs) return false;
+    Rgba8 pixel{};
+    if (!read_framebuffer_pixel(view, x, y, &pixel)) return false;
+
+    // Commit only the memory color. Memory coverage is a distinct RDP signal
+    // and must be supplied by the coverage pipeline, not inferred from alpha.
+    RdpBlenderInputs candidate = *blender_inputs;
+    candidate.memory = CombineRgba(
+        static_cast<int32_t>(pixel.r),
+        static_cast<int32_t>(pixel.g),
+        static_cast<int32_t>(pixel.b),
+        static_cast<int32_t>(pixel.a));
+    *blender_inputs = candidate;
+    return true;
+}
+
 } } // namespace n64vk::rdp
