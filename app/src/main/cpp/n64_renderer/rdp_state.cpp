@@ -312,6 +312,15 @@ bool evaluate_rdp_blender_cycle_row_for_pixels(
     return success;
 }
 
+bool set_rdp_blender_memory_coverage(uint8_t stored_coverage,
+                                     bool image_read_enable,
+                                     RdpBlenderInputs* inputs) {
+    if (!inputs || stored_coverage > 7u) return false;
+    const uint8_t effective_coverage = image_read_enable ? stored_coverage : 7u;
+    inputs->memory_alpha = static_cast<int32_t>(effective_coverage) << 5u;
+    return true;
+}
+
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,
