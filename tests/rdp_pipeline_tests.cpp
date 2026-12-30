@@ -2867,6 +2867,41 @@ void test_rdp_blender_shifts_read_z_memory() {
         nullptr, 8u, 16u, true, true, false, 2u, &result));
 }
 
+void test_rdp_blender_shift_history_sequence() {
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 0x1000u, 8u));  // code 3
+    assert(memory.write_z(16u, 0x2000u, 32u)); // code 5
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderShiftResult first{};
+    assert(derive_rdp_blender_shifts_for_pixel_with_history(
+        &memory, 8u, 16u, true, true, true, &history, &first));
+    // The RDP history register starts at zero, then captures this pixel's Z.
+    assert(first.previous_shift_a == 0u && first.previous_shift_b == 4u);
+    assert(history.previous_rawdzmem == 3u);
+
+    RdpBlenderShiftResult second{};
+    assert(derive_rdp_blender_shifts_for_pixel_with_history(
+        &memory, 16u, 16u, true, true, true, &history, &second));
+    assert(second.previous_shift_a == 1u && second.previous_shift_b == 0u);
+    assert(history.previous_rawdzmem == 5u);
+
+    // Failed memory reads must not advance the pipeline register or output.
+    second.shift_a = 7u;
+    assert(!derive_rdp_blender_shifts_for_pixel_with_history(
+        &memory, 63u, 16u, true, true, true, &history, &second));
+    assert(history.previous_rawdzmem == 5u && second.shift_a == 7u);
+
+    // Disabling Z compare assumes 0xf and stores that value for the next pixel.
+    assert(derive_rdp_blender_shifts_for_pixel_with_history(
+        nullptr, 0xffffffffu, 16u, false, true, true, &history, &second));
+    assert(history.previous_rawdzmem == 0x0fu);
+    history.reset();
+    assert(history.previous_rawdzmem == 0u);
+}
+
 void test_rdp_blender_integer_equation() {
     RdpBlenderCycleInputs inputs{};
     inputs.p = CombineRgba(100, 80, 40, 210);
@@ -2947,6 +2982,7 @@ void test_rdp_blender_mode_decode() {
 
 int main() {
     test_rdp_blender_shifts_read_z_memory();
+    test_rdp_blender_shift_history_sequence();
     test_rdp_blender_automatic_delta_z_shifts();
     test_rdp_blender_integer_equation();
     test_rdp_blender_mode_decode();
