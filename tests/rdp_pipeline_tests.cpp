@@ -2272,6 +2272,47 @@ void test_rdp_fill_rectangle_scissor_and_bounds() {
     for (uint8_t value : short_rdram) assert(value == 0);
 }
 
+
+void test_framebuffer_read_into_blender_memory_preserves_coverage() {
+    std::vector<uint8_t> rdram(256u, 0u);
+    ImageState image{};
+    image.format = 0;
+    image.size = 2;
+    image.width = 2;
+    image.address = 0x20u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    assert(write_framebuffer_pixel(view, 1u, 0u, Rgba8{255u, 127u, 31u, 200u}));
+
+    RdpBlenderInputs inputs{};
+    inputs.memory = CombineRgba(1, 2, 3, 4);
+    inputs.memory_alpha = 137;
+    assert(read_framebuffer_pixel_into_blender_memory(view, 1u, 0u, &inputs));
+    assert(inputs.memory.r == 255 && inputs.memory.g == 123);
+    assert(inputs.memory.b == 24 && inputs.memory.a == 255);
+    // RGBA16 alpha expands from one bit, but coverage remains caller-owned.
+    assert(inputs.memory_alpha == 137);
+
+    image.size = 3;
+    image.width = 2;
+    image.address = 0x40u;
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    assert(write_framebuffer_pixel(view, 0u, 0u, Rgba8{12u, 34u, 56u, 78u}));
+    inputs.memory_alpha = 91;
+    assert(read_framebuffer_pixel_into_blender_memory(view, 0u, 0u, &inputs));
+    assert(inputs.memory.r == 12 && inputs.memory.g == 34);
+    assert(inputs.memory.b == 56 && inputs.memory.a == 78);
+    assert(inputs.memory_alpha == 91);
+
+    inputs.memory = CombineRgba(7, 8, 9, 10);
+    inputs.memory_alpha = 55;
+    assert(!read_framebuffer_pixel_into_blender_memory(view, 2u, 0u, &inputs));
+    assert(inputs.memory.r == 7 && inputs.memory.g == 8);
+    assert(inputs.memory.b == 9 && inputs.memory.a == 10);
+    assert(inputs.memory_alpha == 55);
+    assert(!read_framebuffer_pixel_into_blender_memory(view, 0u, 0u, nullptr));
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -3226,6 +3267,7 @@ int main() {
     test_framebuffer_fill_color_rgba32_direct_word();
     test_framebuffer_rgba16_roundtrip();
     test_framebuffer_rgba32_stride_and_bounds();
+    test_framebuffer_read_into_blender_memory_preserves_coverage();
     test_framebuffer_view_rejects_unsupported_images();
     test_combine_mode_decode();
     test_combine_equation();
