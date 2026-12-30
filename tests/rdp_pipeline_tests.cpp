@@ -3103,7 +3103,28 @@ void test_rdp_blender_mode_decode() {
     assert(state.depth_mode.z_source_primitive);
 }
 
+void test_combiner_result_to_blender_pixel_conversion() {
+    CombineCycleResult input{};
+    input.r = -12;
+    input.g = 64;
+    input.b = 300;
+    input.a = 255;
+    CombineRgba output(9, 9, 9, 9);
+    assert(convert_combine_result_to_blender_pixel(input, &output));
+    assert(output.r == 0 && output.g == 64);
+    assert(output.b == 255 && output.a == 255);
+
+    input.r = 12; input.g = 34; input.b = 56; input.a = -1;
+    assert(convert_combine_result_to_blender_pixel(input, &output));
+    assert(output.r == 12 && output.g == 34);
+    assert(output.b == 56 && output.a == 0);
+    output.r = 91;
+    assert(!convert_combine_result_to_blender_pixel(input, nullptr));
+    assert(output.r == 91);
+}
+
 int main() {
+    test_combiner_result_to_blender_pixel_conversion();
     test_rdp_blender_shifts_read_z_memory();
     test_rdp_blender_shift_history_sequence();
     test_rdp_blender_automatic_delta_z_shifts();
