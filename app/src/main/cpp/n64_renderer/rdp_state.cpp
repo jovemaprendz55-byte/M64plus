@@ -351,6 +351,33 @@ bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
     return true;
 }
 
+bool evaluate_rdp_blender_selected_cycle_for_pixel(
+        const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+        const RdpBlenderInputs& blender_inputs, const RdpDepthMemory* memory,
+        uint32_t z_address, uint16_t pixel_delta_z, bool z_compare_enable,
+        bool real_blender_shifters_needed,
+        bool interpixel_blender_shifters_needed,
+        RdpBlenderShiftHistory* history, bool force_blend,
+        bool intermediate_cycle, RdpBlenderCycleResult* output) {
+    if (!history || !output) return false;
+    RdpBlenderCycleInputs resolved{};
+    if (!resolve_rdp_blender_cycle_inputs(
+            selectors, cycle_index, blender_inputs, &resolved))
+        return false;
+
+    RdpBlenderShiftHistory next_history = *history;
+    RdpBlenderCycleResult result{};
+    if (!evaluate_rdp_blender_cycle_for_pixel(
+            resolved, memory, z_address, pixel_delta_z, z_compare_enable,
+            real_blender_shifters_needed, interpixel_blender_shifters_needed,
+            &next_history, force_blend, intermediate_cycle, &result))
+        return false;
+
+    *history = next_history;
+    *output = result;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
