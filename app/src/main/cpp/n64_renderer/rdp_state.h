@@ -5,6 +5,7 @@
 namespace n64vk { namespace rdp {
 
 class RdpDepthMemory;
+struct RdpBlenderInputs;
 
 struct ImageState {
     uint8_t format = 0;
