@@ -280,6 +280,11 @@ struct RdpPixelResult {
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output);
+// Converts the final signed combiner result into the 8-bit pixel domain used by
+// the Blender. Values are saturated per channel; the combiner's intermediate
+// values remain unclamped until this explicit boundary.
+bool convert_combine_result_to_blender_pixel(
+    const CombineCycleResult& input, CombineRgba* output);
 
 
 // Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.
