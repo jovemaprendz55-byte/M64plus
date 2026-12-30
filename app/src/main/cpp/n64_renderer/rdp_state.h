@@ -60,6 +60,12 @@ struct RdpBlenderModeState {
     bool dither_alpha_enable = false, alpha_compare_enable = false;
 };
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output);
+// Loads the framebuffer's stored 3-bit coverage into the Blender's 8-bit
+// memory-alpha representation. With image_read_enable disabled, RDP memory
+// coverage defaults to full (7). Input is hidden-bit coverage, not RGBA alpha.
+bool set_rdp_blender_memory_coverage(uint8_t stored_coverage,
+                                     bool image_read_enable,
+                                     RdpBlenderInputs* inputs);
 
 // Inputs used by the RDP's special memory-coverage blender shifters.
 // rawdzmem and previous_rawdzmem are the 4-bit encoded values read from Z memory.
