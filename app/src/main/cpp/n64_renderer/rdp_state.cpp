@@ -276,6 +276,40 @@ bool evaluate_rdp_blender_cycle_for_pixel(
     return true;
 }
 
+bool evaluate_rdp_blender_cycle_row_for_pixels(
+    const RdpBlenderPixelInput* pixels, uint16_t pixel_count,
+    const RdpDepthMemory* memory, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    RdpBlenderShiftHistory* history, bool force_blend,
+    bool intermediate_cycle, RdpBlenderCycleResult* output) {
+    if (!pixels || pixel_count == 0u || !history || !output)
+        return false;
+    RdpBlenderCycleResult* evaluated =
+        new (std::nothrow) RdpBlenderCycleResult[pixel_count]();
+    if (!evaluated) return false;
+
+    RdpBlenderShiftHistory next_history = *history;
+    bool success = true;
+    for (uint16_t x = 0; x < pixel_count; ++x) {
+        if (!evaluate_rdp_blender_cycle_for_pixel(
+                pixels[x].cycle, memory, pixels[x].z_address,
+                pixels[x].pixel_delta_z, z_compare_enable,
+                real_blender_shifters_needed,
+                interpixel_blender_shifters_needed, &next_history,
+                force_blend, intermediate_cycle, &evaluated[x])) {
+            success = false;
+            break;
+        }
+    }
+    if (success) {
+        for (uint16_t x = 0; x < pixel_count; ++x) output[x] = evaluated[x];
+        *history = next_history;
+    }
+    delete[] evaluated;
+    return success;
+}
+
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,
