@@ -583,6 +583,19 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
     return evaluate_combine_pipeline(state.combine_mode, two_cycle, inputs, output);
 }
 
+bool convert_combine_result_to_blender_pixel(
+        const CombineCycleResult& input, CombineRgba* output) {
+    if (!output) return false;
+    const auto saturate = [](int32_t value) -> int32_t {
+        return value < 0 ? 0 : (value > 255 ? 255 : value);
+    };
+    const CombineRgba converted(
+        saturate(input.r), saturate(input.g),
+        saturate(input.b), saturate(input.a));
+    *output = converted;
+    return true;
+}
+
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output) {
