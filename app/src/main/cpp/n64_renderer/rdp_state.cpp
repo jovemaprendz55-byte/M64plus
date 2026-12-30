@@ -240,6 +240,18 @@ bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
     return true;
 }
 
+bool evaluate_rdp_blender_cycle_with_depth_shifts(
+    const RdpBlenderCycleInputs& inputs, bool force_blend,
+    bool intermediate_cycle, const RdpBlenderShiftResult& shifts,
+    RdpBlenderCycleResult* output) {
+    const uint8_t shift_a = intermediate_cycle
+        ? shifts.previous_shift_a : shifts.shift_a;
+    const uint8_t shift_b = intermediate_cycle
+        ? shifts.previous_shift_b : shifts.shift_b;
+    return evaluate_rdp_blender_cycle(inputs, force_blend,
+        intermediate_cycle, output, true, shift_a, shift_b);
+}
+
 bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       uint8_t cycle_index,
                                       const RdpBlenderInputs& inputs,
