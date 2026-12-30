@@ -30,6 +30,31 @@ bool capture(const CommandView& command, void* user) {
 
 
 
+void test_blender_cycle_resolves_final_combiner_pixel() {
+    CombineCycleResult combined{};
+    combined.r = -5; combined.g = 96; combined.b = 270; combined.a = 180;
+    RdpBlenderInputs other{};
+    other.memory = CombineRgba(20, 30, 40, 0);
+    other.fog_register = CombineRgba(0, 0, 0, 90);
+    other.shade = CombineRgba(0, 0, 0, 70);
+    other.memory_alpha = 128;
+    BlenderCycleSelectors selectors{};
+    selectors.p = 0; selectors.m = 1; selectors.a = 0; selectors.b = 0;
+    RdpBlenderCycleInputs output{};
+    assert(resolve_rdp_blender_cycle_from_combiner(
+        selectors, 0, combined, other, &output));
+    assert(output.p.r == 0 && output.p.g == 96 && output.p.b == 255);
+    assert(output.a == 180 && output.b == 75);
+    assert(output.m.r == 20 && output.m.g == 30 && output.m.b == 40);
+    output.p.r = 77;
+    other.memory_alpha = 300;
+    assert(!resolve_rdp_blender_cycle_from_combiner(
+        selectors, 0, combined, other, &output));
+    assert(output.p.r == 77);
+    assert(!resolve_rdp_blender_cycle_from_combiner(
+        selectors, 0, combined, other, nullptr));
+}
+
 void test_rdp_blender_selector_resolution() {
     RdpBlenderInputs inputs{};
     inputs.pixel = CombineRgba(10, 11, 12, 64);
@@ -3202,6 +3227,7 @@ int main() {
     test_combine_cycle_pipeline();
     test_combine_state_color_inputs();
     test_rdp_state_decoder();
+    test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_selector_resolution();
     test_rdp_state_registers();
     test_triangle_packet_sections();
