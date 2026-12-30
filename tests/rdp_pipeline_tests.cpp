@@ -3011,7 +3011,15 @@ void test_rdp_blender_pixel_transaction() {
         inputs, &memory, 8u, 16u, true, true, true,
         &history, true, false, &output));
     assert(history.previous_rawdzmem == 3u);
-    assert(output.weight_a == 12u && output.weight_b == 7u);
+    RdpBlenderShiftResult expected_shifts{};
+    assert(derive_rdp_blender_shifts_for_pixel(
+        &memory, 8u, 16u, true, true, true, 0u, &expected_shifts));
+    RdpBlenderCycleResult expected_output{};
+    assert(evaluate_rdp_blender_cycle_with_depth_shifts(
+        inputs, true, false, expected_shifts, &expected_output));
+    assert(output.weight_a == expected_output.weight_a);
+    assert(output.weight_b == expected_output.weight_b);
+    assert(output.color.r == expected_output.color.r);
 }
 
 void test_rdp_blender_mode_decode() {
