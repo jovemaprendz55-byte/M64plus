@@ -2984,6 +2984,36 @@ void test_rdp_blender_depth_shift_integration() {
     assert(unchanged.color.r == 91);
 }
 
+void test_rdp_blender_pixel_transaction() {
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 0x1000u, 8u));
+
+    RdpBlenderCycleInputs inputs{};
+    inputs.p = CombineRgba(100, 80, 40, 255);
+    inputs.m = CombineRgba(200, 160, 120, 255);
+    inputs.a = 255;
+    inputs.b = 255;
+    RdpBlenderShiftHistory history{};
+    RdpBlenderCycleResult output{};
+    output.color.r = 44;
+
+    // A rejected blender input must not commit the candidate Delta-Z history.
+    inputs.a = 256;
+    assert(!evaluate_rdp_blender_cycle_for_pixel(
+        inputs, &memory, 8u, 16u, true, true, true,
+        &history, true, false, &output));
+    assert(history.previous_rawdzmem == 0u && output.color.r == 44);
+
+    inputs.a = 255;
+    assert(evaluate_rdp_blender_cycle_for_pixel(
+        inputs, &memory, 8u, 16u, true, true, true,
+        &history, true, false, &output));
+    assert(history.previous_rawdzmem == 3u);
+    assert(output.weight_a == 12u && output.weight_b == 7u);
+}
+
 void test_rdp_blender_mode_decode() {
     RdpBlenderModeState mode{};
     const uint32_t high = (1u << 20u) | 0x000abcdeu;
@@ -3016,6 +3046,7 @@ int main() {
     test_rdp_blender_automatic_delta_z_shifts();
     test_rdp_blender_integer_equation();
     test_rdp_blender_depth_shift_integration();
+    test_rdp_blender_pixel_transaction();
     test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
