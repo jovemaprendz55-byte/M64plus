@@ -2837,6 +2837,36 @@ void test_rdp_blender_automatic_delta_z_shifts() {
     assert(!derive_rdp_blender_shifts(in, nullptr));
 }
 
+
+void test_rdp_blender_shifts_read_z_memory() {
+    std::vector<uint8_t> rdram(64u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 0x1000u, 8u)); // encoded stored Delta-Z = 3
+
+    RdpBlenderShiftResult result{};
+    assert(derive_rdp_blender_shifts_for_pixel(
+        &memory, 8u, 16u, true, true, true, 2u, &result));
+    // Pixel Delta-Z encodes to 4; memory Delta-Z encodes to 3.
+    assert(result.shift_a == 1u && result.shift_b == 0u);
+    assert(result.previous_shift_a == 2u && result.previous_shift_b == 0u);
+    assert(result.next_previous_rawdzmem == 3u);
+
+    // With Z compare disabled, no memory read is required and memory is 0xf.
+    assert(derive_rdp_blender_shifts_for_pixel(
+        nullptr, 0xffffffffu, 16u, false, true, true, 2u, &result));
+    assert(result.shift_a == 0u && result.shift_b == 4u);
+    assert(result.previous_shift_a == 0u && result.previous_shift_b == 4u);
+    assert(result.next_previous_rawdzmem == 0x0fu);
+
+    result.shift_a = 3u;
+    assert(!derive_rdp_blender_shifts_for_pixel(
+        &memory, 63u, 16u, true, true, false, 2u, &result));
+    assert(result.shift_a == 3u);
+    assert(!derive_rdp_blender_shifts_for_pixel(
+        nullptr, 8u, 16u, true, true, false, 2u, &result));
+}
+
 void test_rdp_blender_integer_equation() {
     RdpBlenderCycleInputs inputs{};
     inputs.p = CombineRgba(100, 80, 40, 210);
@@ -2916,6 +2946,7 @@ void test_rdp_blender_mode_decode() {
 }
 
 int main() {
+    test_rdp_blender_shifts_read_z_memory();
     test_rdp_blender_automatic_delta_z_shifts();
     test_rdp_blender_integer_equation();
     test_rdp_blender_mode_decode();

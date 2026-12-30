@@ -4,6 +4,8 @@
 
 namespace n64vk { namespace rdp {
 
+class RdpDepthMemory;
+
 struct ImageState {
     uint8_t format = 0;
     uint8_t size = 0;
@@ -78,6 +80,17 @@ struct RdpBlenderShiftResult {
 // next_previous_rawdzmem from pixel to pixel for the pipelined path.
 bool derive_rdp_blender_shifts(const RdpBlenderShiftInputs& inputs,
                                RdpBlenderShiftResult* output);
+
+// Reads the current pixel's stored Delta-Z from Z memory and derives the
+// special Blender shifters. previous_rawdzmem is carried by the caller across
+// adjacent pixels for the RDP's pipelined two-cycle feedback path.
+bool derive_rdp_blender_shifts_for_pixel(
+    const RdpDepthMemory* memory, uint32_t z_address,
+    uint16_t pixel_delta_z, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    uint8_t previous_rawdzmem, RdpBlenderShiftResult* output);
+
 
 
 struct RectangleState {

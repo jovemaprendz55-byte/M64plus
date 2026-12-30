@@ -1,4 +1,5 @@
 #include "rdp_state.h"
+#include "rdp_depth.h"
 
 namespace n64vk { namespace rdp {
 namespace {
@@ -52,6 +53,33 @@ bool derive_rdp_blender_shifts(const RdpBlenderShiftInputs& inputs,
     }
     *output = result;
     return true;
+}
+
+
+bool derive_rdp_blender_shifts_for_pixel(
+    const RdpDepthMemory* memory, uint32_t z_address,
+    uint16_t pixel_delta_z, bool z_compare_enable,
+    bool real_blender_shifters_needed,
+    bool interpixel_blender_shifters_needed,
+    uint8_t previous_rawdzmem, RdpBlenderShiftResult* output) {
+    if (!output || previous_rawdzmem > 0x0fu) return false;
+    uint8_t rawdzmem = 0x0fu;
+    if (z_compare_enable) {
+        if (!memory) return false;
+        uint32_t stored_z = 0;
+        uint16_t stored_delta_z = 0;
+        if (!memory->read_z(z_address, &stored_z, &stored_delta_z))
+            return false;
+        rawdzmem = rdp_dz_encode_4(stored_delta_z);
+    }
+    RdpBlenderShiftInputs inputs{};
+    inputs.dzpixenc = rdp_dz_encode_4(pixel_delta_z);
+    inputs.rawdzmem = rawdzmem;
+    inputs.previous_rawdzmem = previous_rawdzmem;
+    inputs.z_compare_enable = z_compare_enable;
+    inputs.real_blender_shifters_needed = real_blender_shifters_needed;
+    inputs.interpixel_blender_shifters_needed = interpixel_blender_shifters_needed;
+    return derive_rdp_blender_shifts(inputs, output);
 }
 
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output) {
