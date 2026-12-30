@@ -378,6 +378,23 @@ bool evaluate_rdp_blender_selected_cycle_for_pixel(
     return true;
 }
 
+bool resolve_rdp_blender_cycle_from_combiner(
+        const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+        const CombineCycleResult& combiner_result,
+        const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output) {
+    if (!output) return false;
+    RdpBlenderInputs resolved = other_inputs;
+    if (!convert_combine_result_to_blender_pixel(
+            combiner_result, &resolved.pixel))
+        return false;
+    RdpBlenderCycleInputs candidate{};
+    if (!resolve_rdp_blender_cycle_inputs(
+            selectors, cycle_index, resolved, &candidate))
+        return false;
+    *output = candidate;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
