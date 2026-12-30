@@ -3123,7 +3123,45 @@ void test_combiner_result_to_blender_pixel_conversion() {
     assert(output.r == 91);
 }
 
+void test_rdp_blender_selected_cycle_integration() {
+    std::vector<uint8_t> rdram(128u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 0x1000u, 16u));
+
+    RdpBlenderInputs inputs{};
+    inputs.pixel = CombineRgba(100, 80, 40, 255);
+    inputs.cycle0_blended = CombineRgba(20, 30, 40, 255);
+    inputs.memory = CombineRgba(200, 160, 120, 255);
+    inputs.blend_register = CombineRgba(1, 2, 3, 255);
+    inputs.fog_register = CombineRgba(4, 5, 6, 255);
+    inputs.shade = CombineRgba(7, 8, 9, 255);
+    inputs.memory_alpha = 0;
+
+    BlenderCycleSelectors selectors{};
+    selectors.p = 0; selectors.m = 1; selectors.a = 0; selectors.b = 1;
+    RdpBlenderShiftHistory history{};
+    RdpBlenderCycleResult result{};
+    assert(evaluate_rdp_blender_selected_cycle_for_pixel(
+        selectors, 0, inputs, &memory, 8u, 16u, true, true, true,
+        &history, true, false, &result));
+    assert(result.weight_a == 31u);
+    assert(result.weight_b == 0u);
+    assert(result.color.r == 103);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(16u));
+
+    // Invalid selector resolution must not mutate the pipeline history or output.
+    selectors.p = 4;
+    history.previous_rawdzmem = 2u;
+    result.color.r = 77;
+    assert(!evaluate_rdp_blender_selected_cycle_for_pixel(
+        selectors, 0, inputs, &memory, 8u, 16u, true, true, true,
+        &history, true, false, &result));
+    assert(history.previous_rawdzmem == 2u && result.color.r == 77);
+}
+
 int main() {
+    test_rdp_blender_selected_cycle_integration();
     test_combiner_result_to_blender_pixel_conversion();
     test_rdp_blender_shifts_read_z_memory();
     test_rdp_blender_shift_history_sequence();
