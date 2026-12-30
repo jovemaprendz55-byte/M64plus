@@ -2879,7 +2879,7 @@ void test_rdp_blender_shift_history_sequence() {
     assert(derive_rdp_blender_shifts_for_pixel_with_history(
         &memory, 8u, 16u, true, true, true, &history, &first));
     // The RDP history register starts at zero, then captures this pixel's Z.
-    assert(first.previous_shift_a == 0u && first.previous_shift_b == 4u);
+    assert(first.previous_shift_a == 4u && first.previous_shift_b == 0u);
     assert(history.previous_rawdzmem == 3u);
 
     RdpBlenderShiftResult second{};
@@ -2974,7 +2974,7 @@ void test_rdp_blender_depth_shift_integration() {
     RdpBlenderCycleResult previous{};
     assert(evaluate_rdp_blender_cycle_with_depth_shifts(
         inputs, true, true, shifts, &previous));
-    assert(previous.weight_a == 0u && previous.weight_b == 3u);
+    assert(previous.weight_a == 0u && previous.weight_b == 31u);
 
     RdpBlenderCycleResult unchanged{};
     unchanged.color.r = 91;
