@@ -3022,6 +3022,61 @@ void test_rdp_blender_pixel_transaction() {
     assert(output.color.r == expected_output.color.r);
 }
 
+void test_rdp_blender_row_history_transaction() {
+    std::vector<uint8_t> rdram(128u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 0x1000u, 8u));
+    assert(memory.write_z(10u, 0x1800u, 4u));
+
+    RdpBlenderPixelInput pixels[2]{};
+    for (auto& pixel : pixels) {
+        pixel.cycle.p = CombineRgba(100, 80, 40, 255);
+        pixel.cycle.m = CombineRgba(200, 160, 120, 255);
+        pixel.cycle.a = 255;
+        pixel.cycle.b = 255;
+        pixel.pixel_delta_z = 16u;
+    }
+    pixels[0].z_address = 8u;
+    pixels[1].z_address = 10u;
+
+    RdpBlenderShiftHistory row_history{};
+    RdpBlenderCycleResult outputs[2]{};
+    assert(evaluate_rdp_blender_cycle_row_for_pixels(
+        pixels, 2u, &memory, true, true, true, &row_history,
+        true, false, outputs));
+
+    RdpBlenderShiftHistory sequential_history{};
+    RdpBlenderCycleResult sequential[2]{};
+    assert(evaluate_rdp_blender_cycle_for_pixel(
+        pixels[0].cycle, &memory, pixels[0].z_address,
+        pixels[0].pixel_delta_z, true, true, true, &sequential_history,
+        true, false, &sequential[0]));
+    assert(evaluate_rdp_blender_cycle_for_pixel(
+        pixels[1].cycle, &memory, pixels[1].z_address,
+        pixels[1].pixel_delta_z, true, true, true, &sequential_history,
+        true, false, &sequential[1]));
+    assert(row_history.previous_rawdzmem == sequential_history.previous_rawdzmem);
+    for (uint8_t i = 0; i < 2u; ++i) {
+        assert(outputs[i].weight_a == sequential[i].weight_a);
+        assert(outputs[i].weight_b == sequential[i].weight_b);
+        assert(outputs[i].color.r == sequential[i].color.r);
+    }
+
+    // Failure on the second pixel must leave both caller outputs and history untouched.
+    pixels[1].cycle.a = 256;
+    RdpBlenderShiftHistory unchanged_history{};
+    unchanged_history.previous_rawdzmem = 2u;
+    RdpBlenderCycleResult unchanged[2]{};
+    unchanged[0].color.r = 77;
+    unchanged[1].color.r = 88;
+    assert(!evaluate_rdp_blender_cycle_row_for_pixels(
+        pixels, 2u, &memory, true, true, true, &unchanged_history,
+        true, false, unchanged));
+    assert(unchanged_history.previous_rawdzmem == 2u);
+    assert(unchanged[0].color.r == 77 && unchanged[1].color.r == 88);
+}
+
 void test_rdp_blender_mode_decode() {
     RdpBlenderModeState mode{};
     const uint32_t high = (1u << 20u) | 0x000abcdeu;
@@ -3055,6 +3110,7 @@ int main() {
     test_rdp_blender_integer_equation();
     test_rdp_blender_depth_shift_integration();
     test_rdp_blender_pixel_transaction();
+    test_rdp_blender_row_history_transaction();
     test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
