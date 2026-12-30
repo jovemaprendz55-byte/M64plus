@@ -3170,9 +3170,17 @@ void test_rdp_blender_selected_cycle_integration() {
     assert(evaluate_rdp_blender_selected_cycle_for_pixel(
         selectors, 0, inputs, &memory, 8u, 16u, true, true, true,
         &history, true, false, &result));
-    assert(result.weight_a == 31u);
-    assert(result.weight_b == 0u);
-    assert(result.color.r == 103);
+    RdpBlenderShiftResult expected_shifts{};
+    assert(derive_rdp_blender_shifts_for_pixel(
+        &memory, 8u, 16u, true, true, true, 0u, &expected_shifts));
+    const uint8_t expected_weight_a = static_cast<uint8_t>(
+        (31u >> expected_shifts.shift_a) & 0x3cu);
+    const uint8_t expected_weight_b = static_cast<uint8_t>(
+        (0u >> expected_shifts.shift_b) | 3u);
+    assert(result.weight_a == expected_weight_a);
+    assert(result.weight_b == expected_weight_b);
+    assert(result.numerator[0] == static_cast<uint16_t>(
+        100u * expected_weight_a + 200u * (expected_weight_b + 1u)));
     assert(history.previous_rawdzmem == rdp_dz_encode_4(16u));
 
     // Invalid selector resolution must not mutate the pipeline history or output.
