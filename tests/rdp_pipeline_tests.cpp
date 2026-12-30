@@ -2954,6 +2954,36 @@ void test_rdp_blender_integer_equation() {
     assert(untouched.color.r == 77);
     assert(!evaluate_rdp_blender_cycle(inputs, false, false, nullptr));
 }
+void test_rdp_blender_depth_shift_integration() {
+    RdpBlenderCycleInputs inputs{};
+    inputs.p = CombineRgba(100, 80, 40, 255);
+    inputs.m = CombineRgba(200, 160, 120, 255);
+    inputs.a = 255;
+    inputs.b = 255;
+    RdpBlenderShiftResult shifts{};
+    shifts.shift_a = 1u;
+    shifts.shift_b = 2u;
+    shifts.previous_shift_a = 3u;
+    shifts.previous_shift_b = 4u;
+
+    RdpBlenderCycleResult current{};
+    assert(evaluate_rdp_blender_cycle_with_depth_shifts(
+        inputs, true, false, shifts, &current));
+    assert(current.weight_a == 12u && current.weight_b == 7u);
+
+    RdpBlenderCycleResult previous{};
+    assert(evaluate_rdp_blender_cycle_with_depth_shifts(
+        inputs, true, true, shifts, &previous));
+    assert(previous.weight_a == 3u && previous.weight_b == 3u);
+
+    RdpBlenderCycleResult unchanged{};
+    unchanged.color.r = 91;
+    shifts.previous_shift_a = 5u;
+    assert(!evaluate_rdp_blender_cycle_with_depth_shifts(
+        inputs, true, true, shifts, &unchanged));
+    assert(unchanged.color.r == 91);
+}
+
 void test_rdp_blender_mode_decode() {
     RdpBlenderModeState mode{};
     const uint32_t high = (1u << 20u) | 0x000abcdeu;
@@ -2985,6 +3015,7 @@ int main() {
     test_rdp_blender_shift_history_sequence();
     test_rdp_blender_automatic_delta_z_shifts();
     test_rdp_blender_integer_equation();
+    test_rdp_blender_depth_shift_integration();
     test_rdp_blender_mode_decode();
     test_rdp_primitive_z_conversion();
     test_rdp_pixel_z_source_selection();
