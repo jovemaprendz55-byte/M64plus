@@ -40,6 +40,12 @@ bool rasterize_fill_rectangle(const FramebufferView& view,
                               uint32_t fill_color);
 bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
                             uint32_t y, Rgba8* output);
+// Copies framebuffer RGB(A) into the Blender memory-color source. The
+// separate memory_alpha coverage input is deliberately preserved: RGBA16's
+// one-bit alpha is not a substitute for RDP memory coverage.
+bool read_framebuffer_pixel_into_blender_memory(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    RdpBlenderInputs* blender_inputs);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
