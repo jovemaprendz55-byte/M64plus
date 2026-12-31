@@ -107,6 +107,10 @@ public:
                 uint16_t* delta_z) const;
     bool write_z(uint32_t n64_byte_address, uint32_t z_0_15_3,
                  uint16_t delta_z);
+    // Shared RDRAM sideband access: color and Z images use the same hidden
+    // two-bit store, indexed by the aligned N64 16-bit word address.
+    bool read_hidden_bits(uint32_t n64_byte_address, uint8_t* value) const;
+    bool write_hidden_bits(uint32_t n64_byte_address, uint8_t value);
 
 private:
     bool valid_word_address(uint32_t n64_byte_address) const;
