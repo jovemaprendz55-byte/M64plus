@@ -1,4 +1,5 @@
 #include "rdp_framebuffer.h"
+#include "rdp_depth.h"
 #include "rdp_triangle.h"
 
 #include <limits>
@@ -241,6 +242,37 @@ bool read_framebuffer_pixel_into_blender_memory(
         static_cast<int32_t>(pixel.b),
         static_cast<int32_t>(pixel.a));
     *blender_inputs = candidate;
+    return true;
+}
+
+
+bool read_framebuffer_coverage_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpDepthMemory* memory, bool image_read_enable,
+    uint8_t* coverage) {
+    if (!coverage || !memory || !valid_view(view) || view.size != 2u)
+        return false;
+
+    uint32_t address0 = 0;
+    uint32_t address1 = 0;
+    uint8_t high = 0;
+    uint8_t low = 0;
+    if (!pixel_byte_address(view, x, y, 0u, &address0) ||
+        !pixel_byte_address(view, x, y, 1u, &address1) ||
+        (address0 & 1u) != 0u ||
+        !read_rdram_byte(view, address0, &high) ||
+        !read_rdram_byte(view, address1, &low))
+        return false;
+
+    uint8_t result = 7u;
+    if (image_read_enable) {
+        uint8_t hidden = 0;
+        if (!memory->read_hidden_bits(address0, &hidden)) return false;
+        const uint16_t packed = static_cast<uint16_t>(
+            (static_cast<uint16_t>(high) << 8u) | low);
+        result = static_cast<uint8_t>(((packed & 1u) << 2u) | hidden);
+    }
+    *coverage = result;
     return true;
 }
 
