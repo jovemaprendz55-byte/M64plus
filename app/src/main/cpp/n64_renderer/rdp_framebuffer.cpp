@@ -276,4 +276,29 @@ bool read_framebuffer_coverage_rgba16(
     return true;
 }
 
+bool read_framebuffer_pixel_and_coverage_into_blender_memory(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpDepthMemory* memory, bool image_read_enable,
+    RdpBlenderInputs* blender_inputs) {
+    if (!blender_inputs) return false;
+    Rgba8 pixel{};
+    uint8_t coverage = 0u;
+    if (!read_framebuffer_pixel(view, x, y, &pixel) ||
+        !read_framebuffer_coverage_rgba16(
+            view, x, y, memory, image_read_enable, &coverage))
+        return false;
+
+    RdpBlenderInputs candidate = *blender_inputs;
+    candidate.memory = CombineRgba(
+        static_cast<int32_t>(pixel.r),
+        static_cast<int32_t>(pixel.g),
+        static_cast<int32_t>(pixel.b),
+        static_cast<int32_t>(pixel.a));
+    if (!set_rdp_blender_memory_coverage(
+            coverage, image_read_enable, &candidate))
+        return false;
+    *blender_inputs = candidate;
+    return true;
+}
+
 } } // namespace n64vk::rdp
