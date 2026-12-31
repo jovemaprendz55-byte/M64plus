@@ -103,6 +103,9 @@ bool rdp_z_unpack_word(uint16_t visible_word, uint8_t hidden_bits,
 class RdpDepthMemory {
 public:
     bool initialize(uint8_t* rdram, size_t rdram_size);
+    // Bind to the RDRAM-wide sideband store shared by color and depth views.
+    bool initialize(uint8_t* rdram, size_t rdram_size,
+                    RdpHiddenBitStore& shared_hidden_bits);
     bool read_z(uint32_t n64_byte_address, uint32_t* z_0_15_3,
                 uint16_t* delta_z) const;
     bool write_z(uint32_t n64_byte_address, uint32_t z_0_15_3,
@@ -113,6 +116,12 @@ public:
     bool write_hidden_bits(uint32_t n64_byte_address, uint8_t value);
 
 private:
+    RdpHiddenBitStore& hidden_store() {
+        return shared_hidden_bits_ ? *shared_hidden_bits_ : hidden_bits_;
+    }
+    const RdpHiddenBitStore& hidden_store() const {
+        return shared_hidden_bits_ ? *shared_hidden_bits_ : hidden_bits_;
+    }
     bool valid_word_address(uint32_t n64_byte_address) const;
     bool read_visible_word(uint32_t n64_byte_address,
                            uint16_t* visible_word) const;
@@ -120,6 +129,7 @@ private:
     uint8_t* rdram_ = nullptr;
     size_t rdram_size_ = 0;
     RdpHiddenBitStore hidden_bits_;
+    RdpHiddenBitStore* shared_hidden_bits_ = nullptr;
 };
 
 
