@@ -7,6 +7,8 @@
 
 namespace n64vk { namespace rdp {
 
+class RdpDepthMemory;
+
 // The core exposes N64 RDRAM through a host-endian word-swizzled byte view.
 // This view deliberately supports only RGBA16 and RGBA32 color images;
 // unsupported image formats are rejected instead of being written incorrectly.
@@ -46,6 +48,12 @@ bool read_framebuffer_pixel(const FramebufferView& view, uint32_t x,
 bool read_framebuffer_pixel_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     RdpBlenderInputs* blender_inputs);
+// Reads RGBA16's visible alpha bit plus the two shared RDRAM hidden bits.
+// RGBA32 is rejected until its coverage semantics are independently verified.
+bool read_framebuffer_coverage_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpDepthMemory* memory, bool image_read_enable,
+    uint8_t* coverage);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
