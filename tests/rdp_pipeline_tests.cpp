@@ -2342,8 +2342,12 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
     FramebufferView view{};
     assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
 
-    RdpDepthMemory memory;
-    assert(memory.initialize(rdram.data(), rdram.size()));
+    RdpHiddenBitStore shared_hidden_bits;
+    assert(shared_hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory depth_view;
+    RdpDepthMemory framebuffer_view;
+    assert(depth_view.initialize(rdram.data(), rdram.size(), shared_hidden_bits));
+    assert(framebuffer_view.initialize(rdram.data(), rdram.size(), shared_hidden_bits));
 
     for (uint8_t expected = 0u; expected < 8u; ++expected) {
         const uint32_t x = expected;
@@ -2352,24 +2356,24 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
         assert(write_framebuffer_pixel(
             view, x, 0u, Rgba8{20u, 40u, 60u,
                               static_cast<uint8_t>(alpha_bit ? 255u : 0u)}));
-        assert(memory.write_hidden_bits(address,
+        assert(depth_view.write_hidden_bits(address,
                                         static_cast<uint8_t>(expected & 3u)));
         uint8_t actual = 0xffu;
         assert(read_framebuffer_coverage_rgba16(
-            view, x, 0u, &memory, true, &actual));
+            view, x, 0u, &framebuffer_view, true, &actual));
         assert(actual == expected);
     }
 
     // With image reads disabled, the RDP memory coverage input is full.
     uint8_t coverage = 0u;
     assert(read_framebuffer_coverage_rgba16(
-        view, 3u, 0u, &memory, false, &coverage));
+        view, 3u, 0u, &framebuffer_view, false, &coverage));
     assert(coverage == 7u);
 
     // Invalid reads are atomic and RGBA32 remains explicitly unsupported.
     coverage = 5u;
     assert(!read_framebuffer_coverage_rgba16(
-        view, 8u, 0u, &memory, true, &coverage));
+        view, 8u, 0u, &framebuffer_view, true, &coverage));
     assert(coverage == 5u);
     assert(!read_framebuffer_coverage_rgba16(
         view, 0u, 0u, nullptr, true, &coverage));
@@ -2379,7 +2383,7 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
     image.address = 0x100u;
     assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
     assert(!read_framebuffer_coverage_rgba16(
-        view, 0u, 0u, &memory, true, &coverage));
+        view, 0u, 0u, &framebuffer_view, true, &coverage));
     assert(coverage == 5u);
 }
 
