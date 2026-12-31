@@ -54,6 +54,12 @@ bool read_framebuffer_coverage_rgba16(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,
     uint8_t* coverage);
+// Atomically loads framebuffer color and reconstructed RGBA16 coverage into
+// the Blender memory inputs. No input is changed if either read fails.
+bool read_framebuffer_pixel_and_coverage_into_blender_memory(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpDepthMemory* memory, bool image_read_enable,
+    RdpBlenderInputs* blender_inputs);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
