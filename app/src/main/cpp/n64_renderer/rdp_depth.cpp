@@ -209,7 +209,7 @@ bool RdpDepthMemory::valid_word_address(uint32_t address) const {
     const size_t high_offset = depth_host_byte_offset(address);
     const size_t low_offset = depth_host_byte_offset(address + 1u);
     return high_offset < rdram_size_ && low_offset < rdram_size_ &&
-           static_cast<size_t>(address >> 1u) < hidden_bits_.word_count();
+           static_cast<size_t>(address >> 1u) < hidden_store().word_count();
 }
 
 bool RdpDepthMemory::read_visible_word(uint32_t address,
@@ -254,12 +254,12 @@ bool RdpDepthMemory::write_z(uint32_t address, uint32_t z,
 
 bool RdpDepthMemory::read_hidden_bits(uint32_t address, uint8_t* value) const {
     if (!value || !valid_word_address(address)) return false;
-    return hidden_bits_.read(static_cast<size_t>(address >> 1u), value);
+    return hidden_store().read(static_cast<size_t>(address >> 1u), value);
 }
 
 bool RdpDepthMemory::write_hidden_bits(uint32_t address, uint8_t value) {
     if (!valid_word_address(address)) return false;
-    return hidden_bits_.write(static_cast<size_t>(address >> 1u), value);
+    return hidden_store().write(static_cast<size_t>(address >> 1u), value);
 }
 
 
