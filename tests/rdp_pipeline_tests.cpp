@@ -2379,6 +2379,20 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
         view, 0u, 0u, nullptr, true, &coverage));
     assert(coverage == 5u);
 
+    // The combined loader transfers both memory color and coverage atomically.
+    image.size = 2u;
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    RdpBlenderInputs blender{};
+    blender.memory_alpha = 19;
+    assert(read_framebuffer_pixel_and_coverage_into_blender_memory(
+        view, 3u, 0u, &framebuffer_view, true, &blender));
+    assert(blender.memory.r == 20 && blender.memory.g == 40 &&
+           blender.memory.b == 60);
+    assert(blender.memory_alpha == (3 << 5));
+    assert(!read_framebuffer_pixel_and_coverage_into_blender_memory(
+        view, 8u, 0u, &framebuffer_view, true, &blender));
+    assert(blender.memory_alpha == (3 << 5));
+
     image.size = 3u;
     image.address = 0x100u;
     assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
