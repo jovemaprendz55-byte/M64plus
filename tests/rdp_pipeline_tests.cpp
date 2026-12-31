@@ -2389,6 +2389,12 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
     assert(blender.memory.r == 20 && blender.memory.g == 40 &&
            blender.memory.b == 60);
     assert(blender.memory_alpha == (3 << 5));
+    BlenderCycleSelectors memory_coverage_selector{};
+    memory_coverage_selector.b = 1u;
+    RdpBlenderCycleInputs resolved_memory{};
+    assert(resolve_rdp_blender_cycle_inputs(
+        memory_coverage_selector, 0u, blender, &resolved_memory));
+    assert(resolved_memory.b == (3 << 5));
     assert(!read_framebuffer_pixel_and_coverage_into_blender_memory(
         view, 8u, 0u, &framebuffer_view, true, &blender));
     assert(blender.memory_alpha == (3 << 5));
