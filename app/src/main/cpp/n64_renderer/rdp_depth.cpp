@@ -187,6 +187,18 @@ bool RdpDepthMemory::initialize(uint8_t* rdram, size_t rdram_size) {
     rdram_ = rdram;
     rdram_size_ = rdram_size;
     hidden_bits_ = static_cast<RdpHiddenBitStore&&>(hidden);
+    shared_hidden_bits_ = nullptr;
+    return true;
+}
+
+bool RdpDepthMemory::initialize(uint8_t* rdram, size_t rdram_size,
+                                RdpHiddenBitStore& shared_hidden_bits) {
+    if (!rdram || rdram_size < 4u ||
+        shared_hidden_bits.word_count() < rdram_size / 2u)
+        return false;
+    rdram_ = rdram;
+    rdram_size_ = rdram_size;
+    shared_hidden_bits_ = &shared_hidden_bits;
     return true;
 }
 
@@ -218,7 +230,7 @@ bool RdpDepthMemory::read_z(uint32_t address, uint32_t* z,
     uint16_t visible_word = 0;
     uint8_t hidden = 0;
     if (!read_visible_word(address, &visible_word) ||
-        !hidden_bits_.read(static_cast<size_t>(address >> 1u), &hidden))
+        !hidden_store().read(static_cast<size_t>(address >> 1u), &hidden))
         return false;
     return rdp_z_unpack_word(visible_word, hidden, z, delta_z);
 }
@@ -234,7 +246,7 @@ bool RdpDepthMemory::write_z(uint32_t address, uint32_t z,
     const size_t low_offset = depth_host_byte_offset(address + 1u);
     const size_t word_index = static_cast<size_t>(address >> 1u);
     // All bounds and encoding checks are complete before modifying either store.
-    if (!hidden_bits_.write(word_index, hidden)) return false;
+    if (!hidden_store().write(word_index, hidden)) return false;
     rdram_[high_offset] = static_cast<uint8_t>(visible_word >> 8u);
     rdram_[low_offset] = static_cast<uint8_t>(visible_word & 0xffu);
     return true;
