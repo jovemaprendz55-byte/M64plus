@@ -2331,6 +2331,58 @@ void test_framebuffer_read_into_blender_memory_preserves_coverage() {
     assert(!read_framebuffer_pixel_into_blender_memory(view, 0u, 0u, nullptr));
 }
 
+
+void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
+    std::vector<uint8_t> rdram(512u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 8u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+
+    for (uint8_t expected = 0u; expected < 8u; ++expected) {
+        const uint32_t x = expected;
+        const uint32_t address = image.address + x * 2u;
+        const uint8_t alpha_bit = static_cast<uint8_t>((expected >> 2u) & 1u);
+        assert(write_framebuffer_pixel(
+            view, x, 0u, Rgba8{20u, 40u, 60u,
+                              static_cast<uint8_t>(alpha_bit ? 255u : 0u)}));
+        assert(memory.write_hidden_bits(address,
+                                        static_cast<uint8_t>(expected & 3u)));
+        uint8_t actual = 0xffu;
+        assert(read_framebuffer_coverage_rgba16(
+            view, x, 0u, &memory, true, &actual));
+        assert(actual == expected);
+    }
+
+    // With image reads disabled, the RDP memory coverage input is full.
+    uint8_t coverage = 0u;
+    assert(read_framebuffer_coverage_rgba16(
+        view, 3u, 0u, &memory, false, &coverage));
+    assert(coverage == 7u);
+
+    // Invalid reads are atomic and RGBA32 remains explicitly unsupported.
+    coverage = 5u;
+    assert(!read_framebuffer_coverage_rgba16(
+        view, 8u, 0u, &memory, true, &coverage));
+    assert(coverage == 5u);
+    assert(!read_framebuffer_coverage_rgba16(
+        view, 0u, 0u, nullptr, true, &coverage));
+    assert(coverage == 5u);
+
+    image.size = 3u;
+    image.address = 0x100u;
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    assert(!read_framebuffer_coverage_rgba16(
+        view, 0u, 0u, &memory, true, &coverage));
+    assert(coverage == 5u);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -3286,6 +3338,7 @@ int main() {
     test_framebuffer_rgba16_roundtrip();
     test_framebuffer_rgba32_stride_and_bounds();
     test_framebuffer_read_into_blender_memory_preserves_coverage();
+    test_framebuffer_rgba16_coverage_reads_shared_hidden_bits();
     test_framebuffer_view_rejects_unsupported_images();
     test_combine_mode_decode();
     test_combine_equation();
