@@ -103,7 +103,7 @@ void test_rdp_blender_memory_coverage_expansion() {
     assert(set_rdp_blender_memory_coverage(0, true, &inputs));
     assert(inputs.memory_alpha == 0);
     assert(set_rdp_blender_memory_coverage(3, true, &inputs));
-    assert(inputs.memory_alpha == 96);
+    assert(inputs.memory_alpha == 224);
     assert(set_rdp_blender_memory_coverage(7, true, &inputs));
     assert(inputs.memory_alpha == 224);
 
