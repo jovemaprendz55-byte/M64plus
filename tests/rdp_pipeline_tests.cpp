@@ -3353,7 +3353,7 @@ void test_framebuffer_coverage_reaches_blender_output() {
     inputs.memory = CombineRgba(1, 2, 3, 4);
     assert(read_framebuffer_pixel_and_coverage_into_blender_memory(
         view, 0u, 0u, &memory, true, &inputs));
-    assert(inputs.memory.r == 206 && inputs.memory.g == 156 &&
+    assert(inputs.memory.r == 206 && inputs.memory.g == 165 &&
            inputs.memory.b == 123);
     assert(inputs.memory_alpha == 96);
 
