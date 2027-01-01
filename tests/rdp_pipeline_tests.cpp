@@ -3328,7 +3328,52 @@ void test_rdp_blender_selected_cycle_integration() {
     assert(history.previous_rawdzmem == 2u && result.color.r == 77);
 }
 
+
+void test_framebuffer_coverage_reaches_blender_output() {
+    std::vector<uint8_t> rdram(512u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 2u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+
+    // The framebuffer stores a distinct memory color and full 3-bit coverage.
+    assert(write_framebuffer_pixel(view, 0u, 0u, Rgba8{200u, 160u, 120u, 255u}));
+    assert(memory.write_hidden_bits(image.address, 3u));
+
+    RdpBlenderInputs inputs{};
+    inputs.pixel = CombineRgba(100, 80, 40, 255);
+    inputs.memory = CombineRgba(1, 2, 3, 4);
+    assert(read_framebuffer_pixel_and_coverage_into_blender_memory(
+        view, 0u, 0u, &memory, true, &inputs));
+    assert(inputs.memory.r == 206 && inputs.memory.g == 156 &&
+           inputs.memory.b == 123);
+    assert(inputs.memory_alpha == 96);
+
+    BlenderCycleSelectors selectors{};
+    selectors.p = 0u; // current combiner pixel
+    selectors.m = 1u; // framebuffer memory color
+    selectors.a = 0u; // current pixel alpha
+    selectors.b = 1u; // framebuffer memory coverage
+    RdpBlenderShiftHistory history{};
+    RdpBlenderCycleResult result{};
+    assert(evaluate_rdp_blender_selected_cycle_for_pixel(
+        selectors, 0u, inputs, &memory, 0u, 0u, false, false, false,
+        &history, true, false, &result));
+    assert(result.weight_a != 0u);
+    assert(result.weight_b != 0u);
+    assert(result.color.r != inputs.pixel.r);
+}
+
 int main() {
+    test_framebuffer_coverage_reaches_blender_output();
     test_rdp_blender_selected_cycle_integration();
     test_combiner_result_to_blender_pixel_conversion();
     test_rdp_blender_shifts_read_z_memory();
