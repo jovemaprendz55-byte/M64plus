@@ -3052,6 +3052,27 @@ void test_framebuffer_blender_row_transaction() {
         assert(read_framebuffer_pixel(view, i, 3u, &color));
         assert(color.r == 0u && color.g == 0u && color.b == 0u);
     }
+
+    // The first pixel is addressable but the second pixel crosses the end of
+    // RDRAM. Preflight must reject the row before modifying the first pixel.
+    FramebufferView edge_view = view;
+    edge_view.address = 510u;
+    const size_t edge_high = rdram_host_byte_offset(510u);
+    const size_t edge_low = rdram_host_byte_offset(511u);
+    rdram[edge_high] = 0xa5u;
+    rdram[edge_low] = 0x5au;
+    RdpBlenderPipelineResult edge_output[2]{};
+    edge_output[0].cycle_count = 6u;
+    edge_output[1].cycle_count = 9u;
+    RdpBlenderShiftHistory edge_history{};
+    edge_history.previous_rawdzmem = 4u;
+    assert(!blend_and_write_rdp_pixel_row_rgba16(
+        edge_view, 0u, 0u, pixels, 2u, mode, &memory, true,
+        &edge_history, edge_output));
+    assert(rdram[edge_high] == 0xa5u && rdram[edge_low] == 0x5au);
+    assert(edge_output[0].cycle_count == 6u &&
+           edge_output[1].cycle_count == 9u);
+    assert(edge_history.previous_rawdzmem == 4u);
 }
 
 void test_framebuffer_view_rejects_unsupported_images() {
