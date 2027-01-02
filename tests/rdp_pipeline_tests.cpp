@@ -116,27 +116,37 @@ void test_rdp_blender_uses_resolved_pixel_alpha() {
 void test_rdp_coverage_destination_modes() {
     uint8_t output = 0xffu;
     for (uint8_t memory = 0u; memory < 8u; ++memory) {
-        for (uint8_t pixel = 0u; pixel < 8u; ++pixel) {
-            const uint8_t sum = static_cast<uint8_t>(memory + pixel);
-            assert(resolve_rdp_coverage_destination(0u, memory, pixel, &output));
-            assert(output == (sum > 7u ? 7u : sum));
-            assert(resolve_rdp_coverage_destination(1u, memory, pixel, &output));
-            assert(output == (sum & 7u));
-            assert(resolve_rdp_coverage_destination(2u, memory, pixel, &output));
-            assert(output == 7u);
-            assert(resolve_rdp_coverage_destination(3u, memory, pixel, &output));
-            assert(output == memory);
+        for (uint8_t pixel = 0u; pixel <= 15u; ++pixel) {
+            const uint32_t sum = static_cast<uint32_t>(memory) + pixel;
+            for (uint8_t blend = 0u; blend < 2u; ++blend) {
+                const bool blend_enable = blend != 0u;
+                assert(resolve_rdp_coverage_destination(
+                    0u, memory, pixel, blend_enable, &output));
+                const uint8_t expected_clamp = blend_enable
+                    ? static_cast<uint8_t>(sum > 7u ? 7u : sum)
+                    : static_cast<uint8_t>((pixel - 1u) & 7u);
+                assert(output == expected_clamp);
+                assert(resolve_rdp_coverage_destination(
+                    1u, memory, pixel, blend_enable, &output));
+                assert(output == (sum & 7u));
+                assert(resolve_rdp_coverage_destination(
+                    2u, memory, pixel, blend_enable, &output));
+                assert(output == 7u);
+                assert(resolve_rdp_coverage_destination(
+                    3u, memory, pixel, blend_enable, &output));
+                assert(output == memory);
+            }
         }
     }
 
     output = 5u;
-    assert(!resolve_rdp_coverage_destination(4u, 3u, 2u, &output));
+    assert(!resolve_rdp_coverage_destination(4u, 3u, 2u, true, &output));
     assert(output == 5u);
-    assert(!resolve_rdp_coverage_destination(0u, 8u, 2u, &output));
+    assert(!resolve_rdp_coverage_destination(0u, 8u, 2u, true, &output));
     assert(output == 5u);
-    assert(!resolve_rdp_coverage_destination(0u, 3u, 8u, &output));
+    assert(!resolve_rdp_coverage_destination(0u, 3u, 16u, true, &output));
     assert(output == 5u);
-    assert(!resolve_rdp_coverage_destination(0u, 3u, 2u, nullptr));
+    assert(!resolve_rdp_coverage_destination(0u, 3u, 2u, true, nullptr));
 }
 
 void test_rdp_coverage_and_alpha_resolution() {
@@ -246,6 +256,43 @@ void test_rdp_coverage_and_alpha_resolution() {
                                            &coverage, nullptr));
     assert(!resolve_rdp_coverage_and_alpha(8u, 128u, true, true,
                                            &coverage, &coverage));
+}
+
+void test_rdp_blender_coverage_rules() {
+    RdpBlenderCycleInputs inputs{};
+    inputs.p = CombineRgba(100, 110, 120, 200);
+    inputs.m = CombineRgba(20, 30, 40, 64);
+    inputs.a = 128;
+    inputs.b = 127;
+
+    RdpBlenderCycleResult output{};
+    assert(evaluate_rdp_blender_cycle_with_coverage_rules(
+        inputs, false, false, true, true, false, &output));
+    assert(output.color.r == 20 && output.color.g == 30 &&
+           output.color.b == 40 && output.color.a == 200);
+
+    // Coverage overflow disables the color-on-coverage shortcut.
+    RdpBlenderCycleResult ordinary{};
+    assert(evaluate_rdp_blender_cycle(inputs, false, false, &ordinary));
+    assert(evaluate_rdp_blender_cycle_with_coverage_rules(
+        inputs, false, false, true, true, true, &output));
+    assert(output.color.r == ordinary.color.r &&
+           output.color.g == ordinary.color.g &&
+           output.color.b == ordinary.color.b);
+
+    // If blending is disabled, the final cycle returns the pixel color.
+    assert(evaluate_rdp_blender_cycle_with_coverage_rules(
+        inputs, false, false, false, false, false, &output));
+    assert(output.color.r == inputs.p.r &&
+           output.color.g == inputs.p.g &&
+           output.color.b == inputs.p.b);
+
+    // Intermediate cycles ignore final-cycle coverage bypass rules.
+    assert(evaluate_rdp_blender_cycle_with_coverage_rules(
+        inputs, false, true, false, true, false, &output));
+    assert(output.color.r == ordinary.color.r &&
+           output.color.g == ordinary.color.g &&
+           output.color.b == ordinary.color.b);
 }
 
 void test_rdp_blender_memory_coverage_expansion() {
@@ -3179,6 +3226,8 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
         spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
         &memory, 0, memory_coverage, true, false, pixels));
     assert(pixels[0].covered && pixels[0].coverage == 8u);
+    assert(pixels[0].framebuffer_coverage == 7u);
+    assert(!pixels[0].blend_enable && pixels[0].coverage_wrap);
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
 
     // A farther opaque pixel is rejected by Z and must not be emitted as covered.
@@ -3189,6 +3238,8 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
         spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
         &memory, 0, memory_coverage, true, false, pixels));
     assert(!pixels[0].covered && pixels[0].coverage == 0u);
+    assert(pixels[0].framebuffer_coverage == 0u);
+    assert(!pixels[0].blend_enable && !pixels[0].coverage_wrap);
 
     // Invalid color inputs fail before depth processing and preserve output.
     pixels[0].covered = true;
@@ -3660,6 +3711,7 @@ int main() {
     test_rdp_state_decoder();
     test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_uses_resolved_pixel_alpha();
+    test_rdp_blender_coverage_rules();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

@@ -66,6 +66,7 @@ bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* outpu
 bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
                                       uint8_t memory_coverage,
                                       uint8_t pixel_coverage,
+                                      bool blend_enable,
                                       uint8_t* output);
 // Applies the RDP cvg_times_alpha and alpha_cvg_select stage.
 // pixel_coverage is the rasterizer's 0..8 coverage count. combiner_alpha is
@@ -225,6 +226,15 @@ bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
                                RdpBlenderCycleResult* output,
                                bool special_memory_coverage = false,
                                uint8_t shift_a = 0, uint8_t shift_b = 0);
+ // Applies the final-cycle coverage rules around the normal Blender equation.
+ // Intermediate cycles always execute the ordinary Blender equation.
+ bool evaluate_rdp_blender_cycle_with_coverage_rules(
+     const RdpBlenderCycleInputs& inputs, bool force_blend,
+     bool intermediate_cycle, bool blend_enable,
+     bool color_on_coverage, bool coverage_wrap,
+     RdpBlenderCycleResult* output,
+     bool special_memory_coverage = false,
+     uint8_t shift_a = 0, uint8_t shift_b = 0);
 bool evaluate_rdp_blender_cycle_with_depth_shifts(
     const RdpBlenderCycleInputs& inputs, bool force_blend,
     bool intermediate_cycle, const RdpBlenderShiftResult& shifts,
@@ -314,9 +324,14 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
 // signed intermediate domain; final blender/framebuffer conversion is separate.
 struct RdpPixelResult {
     CombineCycleResult color;
+    // Coverage after alpha-to-coverage and depth compare, before cvg_dest.
     uint8_t coverage;
     uint8_t blender_alpha;
+    // Three-bit value that will be stored in the framebuffer.
+    uint8_t framebuffer_coverage;
     bool covered;
+    bool blend_enable;
+    bool coverage_wrap;
 };
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,

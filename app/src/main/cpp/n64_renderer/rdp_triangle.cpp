@@ -447,7 +447,7 @@ bool evaluate_triangle_depth_test_row(
         int16_t sample_y_10_2, const int32_t* sample_x_16_16,
         const RdpState& state, RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
-        RdpZCompareResult* results) {
+        RdpZCompareResult* results, const RdpPixelResult* coverage_source) {
     if (!spans || framebuffer_width == 0 || !depth_memory ||
         !memory_coverage || !results || state.color_image.width == 0u ||
         framebuffer_width > state.color_image.width || state.depth_mode.z_mode > 3u ||
@@ -466,9 +466,12 @@ bool evaluate_triangle_depth_test_row(
 
     bool success = true;
     for (uint16_t x = 0; x < framebuffer_width && success; ++x) {
-        const uint8_t coverage = triangle_pixel_coverage_value(spans, x);
+        const uint8_t coverage = coverage_source
+            ? coverage_source[x].coverage
+            : triangle_pixel_coverage_value(spans, x);
+        if (coverage > 8u) { success = false; break; }
         if (coverage == 0u) continue;
-        if (memory_coverage[x] > 8u) { success = false; break; }
+        if (memory_coverage[x] > 7u) { success = false; break; }
 
         const uint64_t pixel_index = static_cast<uint64_t>(pixel_y) *
                                      state.color_image.width + x;
@@ -541,7 +544,10 @@ bool evaluate_triangle_depth_test_row(
     // have passed preflight. Commit depth updates only after the full row succeeds.
     if (success && state.depth_mode.z_update_enable) {
         for (uint16_t x = 0; x < framebuffer_width; ++x) {
-            if (triangle_pixel_coverage_value(spans, x) != 0u && evaluated[x].passed &&
+            const uint8_t coverage = coverage_source
+                ? coverage_source[x].coverage
+                : triangle_pixel_coverage_value(spans, x);
+            if (coverage != 0u && evaluated[x].passed &&
                 !depth_memory->write_z(addresses[x], pixel_z[x], pixel_delta_z[x])) {
                 success = false; break;
             }
@@ -586,7 +592,7 @@ bool evaluate_triangle_pixel_row_with_depth(
         success = evaluate_triangle_depth_test_row(
             spans, framebuffer_width, edges, coefficients, sample_y_10_2,
             sample_x_16_16, state, depth_memory, pixel_y, memory_coverage,
-            antialias_enable, force_blend, depth_row);
+            antialias_enable, force_blend, depth_row, color_row);
     }
 
     if (success) {
@@ -596,21 +602,22 @@ bool evaluate_triangle_pixel_row_with_depth(
                 color_row[x].covered = false;
                 color_row[x].coverage = 0u;
                 color_row[x].blender_alpha = 0u;
+                color_row[x].framebuffer_coverage = 0u;
+                color_row[x].blend_enable = false;
+                color_row[x].coverage_wrap = false;
             } else {
-                // Z comparison supplies the final pre-alpha coverage. Apply
-                // cvg_times_alpha after that stage, not to the earlier mask.
-                uint8_t resolved_coverage = 0u;
-                uint8_t resolved_alpha = 0u;
-                if (!resolve_rdp_coverage_and_alpha_from_combiner(
-                        depth_row[x].pixel_coverage, color_row[x].color.a,
-                        state.blender_mode.cvg_times_alpha,
-                        state.blender_mode.alpha_cvg_select,
-                        &resolved_coverage, &resolved_alpha)) {
+                // Alpha-to-coverage already ran in the combiner. The Z test
+                // may subsequently adjust coverage (interpenetrating mode).
+                color_row[x].coverage = depth_row[x].pixel_coverage;
+                color_row[x].blend_enable = depth_row[x].blend_enable;
+                color_row[x].coverage_wrap = depth_row[x].prewrap;
+                if (!resolve_rdp_coverage_destination(
+                        state.blender_mode.cvg_dest, memory_coverage[x],
+                        depth_row[x].pixel_coverage, depth_row[x].blend_enable,
+                        &color_row[x].framebuffer_coverage)) {
                     success = false;
                     break;
                 }
-                color_row[x].coverage = resolved_coverage;
-                color_row[x].blender_alpha = resolved_alpha;
             }
         }
         if (success) {

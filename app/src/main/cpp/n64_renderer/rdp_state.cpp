@@ -242,6 +242,35 @@ bool evaluate_rdp_blender_cycle(const RdpBlenderCycleInputs& inputs,
     return true;
 }
 
+bool evaluate_rdp_blender_cycle_with_coverage_rules(
+        const RdpBlenderCycleInputs& inputs, bool force_blend,
+        bool intermediate_cycle, bool blend_enable,
+        bool color_on_coverage, bool coverage_wrap,
+        RdpBlenderCycleResult* output,
+        bool special_memory_coverage,
+        uint8_t shift_a, uint8_t shift_b) {
+    if (!output || shift_a > 4u || shift_b > 4u)
+        return false;
+
+    RdpBlenderCycleResult result{};
+    if (!intermediate_cycle && color_on_coverage && !coverage_wrap) {
+        if (!valid_blender_color(inputs.m)) return false;
+        result.color = inputs.m;
+        // The Blender produces RGB here; preserve the current pixel alpha.
+        result.color.a = inputs.p.a;
+    } else if (!intermediate_cycle && !blend_enable) {
+        if (!valid_blender_color(inputs.p)) return false;
+        result.color = inputs.p;
+    } else if (!evaluate_rdp_blender_cycle(
+                   inputs, force_blend, intermediate_cycle, &result,
+                   special_memory_coverage, shift_a, shift_b)) {
+        return false;
+    }
+
+    *output = result;
+    return true;
+}
+
 bool evaluate_rdp_blender_cycle_with_depth_shifts(
     const RdpBlenderCycleInputs& inputs, bool force_blend,
     bool intermediate_cycle, const RdpBlenderShiftResult& shifts,
@@ -315,18 +344,21 @@ bool evaluate_rdp_blender_cycle_row_for_pixels(
 bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
                                       uint8_t memory_coverage,
                                       uint8_t pixel_coverage,
+                                      bool blend_enable,
                                       uint8_t* output) {
     if (!output || cvg_dest > 3u || memory_coverage > 7u ||
-        pixel_coverage > 7u)
+        pixel_coverage > 15u)
         return false;
 
-    const uint8_t sum = static_cast<uint8_t>(memory_coverage + pixel_coverage);
+    const uint32_t sum = static_cast<uint32_t>(memory_coverage) + pixel_coverage;
     uint8_t result = 0u;
     switch (cvg_dest) {
-    case 0u: // CLAMP: saturate the accumulated coverage at seven.
-        result = sum > 7u ? 7u : sum;
+    case 0u: // CLAMP: no-blend coverage wraps the encoded count at zero.
+        result = blend_enable
+            ? static_cast<uint8_t>(sum > 7u ? 7u : sum)
+            : static_cast<uint8_t>((pixel_coverage - 1u) & 7u);
         break;
-    case 1u: // WRAP: retain the low three bits of the accumulated coverage.
+    case 1u: // WRAP: accumulate and retain the low three bits.
         result = static_cast<uint8_t>(sum & 7u);
         break;
     case 2u: // ZAP: replace destination coverage with full coverage.

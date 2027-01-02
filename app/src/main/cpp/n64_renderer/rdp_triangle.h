@@ -333,7 +333,8 @@ bool evaluate_triangle_depth_test_row(
         int16_t sample_y_10_2, const int32_t* sample_x_16_16,
         const RdpState& state, RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
-        RdpZCompareResult* results);
+        RdpZCompareResult* results,
+        const RdpPixelResult* coverage_source = nullptr);
 
 bool evaluate_triangle_depth_at_sample_16_16(
         const TriangleEdgeSetup& edges,
