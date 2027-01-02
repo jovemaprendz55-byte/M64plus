@@ -312,6 +312,34 @@ bool evaluate_rdp_blender_cycle_row_for_pixels(
     return success;
 }
 
+bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
+                                      uint8_t memory_coverage,
+                                      uint8_t pixel_coverage,
+                                      uint8_t* output) {
+    if (!output || cvg_dest > 3u || memory_coverage > 7u ||
+        pixel_coverage > 7u)
+        return false;
+
+    const uint8_t sum = static_cast<uint8_t>(memory_coverage + pixel_coverage);
+    uint8_t result = 0u;
+    switch (cvg_dest) {
+    case 0u: // CLAMP: saturate the accumulated coverage at seven.
+        result = sum > 7u ? 7u : sum;
+        break;
+    case 1u: // WRAP: retain the low three bits of the accumulated coverage.
+        result = static_cast<uint8_t>(sum & 7u);
+        break;
+    case 2u: // ZAP: replace destination coverage with full coverage.
+        result = 7u;
+        break;
+    case 3u: // SAVE: preserve the coverage already in memory.
+        result = memory_coverage;
+        break;
+    }
+    *output = result;
+    return true;
+}
+
 bool set_rdp_blender_memory_coverage(uint8_t stored_coverage,
                                      bool image_read_enable,
                                      RdpBlenderInputs* inputs) {
