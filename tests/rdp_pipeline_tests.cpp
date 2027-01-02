@@ -288,11 +288,13 @@ void test_rdp_blender_coverage_rules() {
            output.color.b == inputs.p.b);
 
     // Intermediate cycles ignore final-cycle coverage bypass rules.
+    RdpBlenderCycleResult intermediate{};
+    assert(evaluate_rdp_blender_cycle(inputs, false, true, &intermediate));
     assert(evaluate_rdp_blender_cycle_with_coverage_rules(
         inputs, false, true, false, true, false, &output));
-    assert(output.color.r == ordinary.color.r &&
-           output.color.g == ordinary.color.g &&
-           output.color.b == ordinary.color.b);
+    assert(output.color.r == intermediate.color.r &&
+           output.color.g == intermediate.color.g &&
+           output.color.b == intermediate.color.b);
 }
 
 void test_rdp_blender_memory_coverage_expansion() {
@@ -489,7 +491,7 @@ void test_rdp_pixel_evaluation() {
     cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
     cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
     CombineInputs inputs{};
-    inputs.scale = CombineRgba(256, 256, 256, 0);
+    inputs.scale = CombineRgba(255, 255, 255, 0);
     inputs.lod_fraction = 255;
 
     RdpPixelResult pixel{};
@@ -528,8 +530,8 @@ void test_combine_state_evaluation() {
     cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
     cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
     CombineInputs dynamic_inputs{};
-    dynamic_inputs.scale = CombineRgba(256, 256, 256, 0);
-    dynamic_inputs.lod_fraction = 256;
+    dynamic_inputs.scale = CombineRgba(255, 255, 255, 0);
+    dynamic_inputs.lod_fraction = 255;
 
     CombineCycleResult result{};
     assert(evaluate_combine_state(state, false, dynamic_inputs, &result));
@@ -552,8 +554,8 @@ void test_combine_cycle_pipeline() {
     mode.cycle[0].alpha_d = 7;
     inputs.texel0 = CombineRgba(100, 80, 60, 200);
     inputs.shade = CombineRgba(128, 128, 128, 128);
-    inputs.scale = CombineRgba(256, 256, 256, 0);
-    inputs.environment.a = 256;
+    inputs.scale = CombineRgba(255, 255, 255, 0);
+    inputs.environment.a = 255;
 
     // Cycle 1 uses Combined as A and a zero D/B; C=one.
     mode.cycle[1].rgb_a = 0;
@@ -1730,8 +1732,8 @@ void test_triangle_pixel_row_combiner_integration() {
     cycle.rgb_a = 3; cycle.rgb_b = 8; cycle.rgb_c = 6; cycle.rgb_d = 7;
     cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
     CombineInputs inputs{};
-    inputs.scale = CombineRgba(256, 256, 256, 0);
-    inputs.lod_fraction = 256;
+    inputs.scale = CombineRgba(255, 255, 255, 0);
+    inputs.lod_fraction = 255;
 
     RdpPixelResult pixels[2]{};
     assert(evaluate_triangle_pixel_row(spans, 2, state, false, inputs, pixels));
@@ -1761,8 +1763,8 @@ void test_triangle_pixel_row_per_pixel_inputs() {
     CombineInputs inputs[2]{};
     inputs[0].shade = CombineRgba(0x20, 0x40, 0x60, 0x80);
     inputs[1].shade = CombineRgba(0x90, 0xa0, 0xb0, 0xc0);
-    inputs[0].scale = inputs[1].scale = CombineRgba(256, 256, 256, 0);
-    inputs[0].lod_fraction = inputs[1].lod_fraction = 256;
+    inputs[0].scale = inputs[1].scale = CombineRgba(255, 255, 255, 0);
+    inputs[0].lod_fraction = inputs[1].lod_fraction = 255;
 
     RdpPixelResult pixels[2]{};
     assert(evaluate_triangle_pixel_row_with_inputs(spans, 2, state, false, inputs, pixels));
@@ -1803,8 +1805,8 @@ void test_triangle_shade_to_combiner_row_integration() {
 
     CombineInputs base_inputs{};
     base_inputs.texel0 = CombineRgba(5, 6, 7, 8);
-    base_inputs.scale = CombineRgba(256, 256, 256, 0);
-    base_inputs.lod_fraction = 256;
+    base_inputs.scale = CombineRgba(255, 255, 255, 0);
+    base_inputs.lod_fraction = 255;
     CombineInputs pixel_inputs[2]{};
     assert(prepare_triangle_shade_inputs_for_row(
         spans, 2, edges, coefficients, 8, sample_x, base_inputs, pixel_inputs));
@@ -3198,8 +3200,8 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
 
     CombineInputs pixel_inputs[1]{};
     pixel_inputs[0].shade = CombineRgba(0x20, 0x40, 0x60, 0x80);
-    pixel_inputs[0].scale = CombineRgba(256, 256, 256, 0);
-    pixel_inputs[0].lod_fraction = 256;
+    pixel_inputs[0].scale = CombineRgba(255, 255, 255, 0);
+    pixel_inputs[0].lod_fraction = 255;
 
     TriangleEdgeSetup edges{};
     edges.yh = 0; edges.ym = 4; edges.yl = 8;
