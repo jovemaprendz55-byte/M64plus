@@ -447,7 +447,8 @@ bool evaluate_triangle_depth_test_row(
         int16_t sample_y_10_2, const int32_t* sample_x_16_16,
         const RdpState& state, RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
-        RdpZCompareResult* results, const RdpPixelResult* coverage_source) {
+        RdpZCompareResult* results, const RdpPixelResult* coverage_source,
+        bool defer_z_writeback) {
     if (!spans || framebuffer_width == 0 || !depth_memory ||
         !memory_coverage || !results || state.color_image.width == 0u ||
         framebuffer_width > state.color_image.width || state.depth_mode.z_mode > 3u ||
@@ -532,6 +533,7 @@ bool evaluate_triangle_depth_test_row(
         }
         evaluated[x].z_address = addresses[x];
         evaluated[x].pixel_delta_z = pixel_delta_z[x];
+        evaluated[x].pixel_z = pixel_z[x];
         evaluated[x].raw_memory_delta_z = rdp_dz_encode_4(memory_delta_z);
 
         if (evaluated[x].passed && state.depth_mode.z_update_enable) {
@@ -545,7 +547,8 @@ bool evaluate_triangle_depth_test_row(
 
     // All covered addresses, source values, comparisons and write encodings
     // have passed preflight. Commit depth updates only after the full row succeeds.
-    if (success && state.depth_mode.z_update_enable) {
+    if (success && state.depth_mode.z_update_enable &&
+        !defer_z_writeback) {
         for (uint16_t x = 0; x < framebuffer_width; ++x) {
             const uint8_t coverage = coverage_source
                 ? coverage_source[x].coverage
@@ -572,7 +575,7 @@ bool evaluate_triangle_pixel_row_with_depth(
         const RdpState& state, bool two_cycle, const CombineInputs* pixel_inputs,
         RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
-        RdpPixelResult* pixels) {
+        RdpPixelResult* pixels, bool defer_z_writeback) {
     if (!spans || framebuffer_width == 0u || !pixel_inputs ||
         !depth_memory || !memory_coverage || !pixels ||
         state.blender_mode.cvg_dest > 3u)
@@ -596,7 +599,8 @@ bool evaluate_triangle_pixel_row_with_depth(
         success = evaluate_triangle_depth_test_row(
             spans, framebuffer_width, edges, coefficients, sample_y_10_2,
             sample_x_16_16, state, depth_memory, pixel_y, memory_coverage,
-            antialias_enable, force_blend, depth_row, color_row);
+            antialias_enable, force_blend, depth_row, color_row,
+            defer_z_writeback);
     }
 
     if (success) {
@@ -615,6 +619,7 @@ bool evaluate_triangle_pixel_row_with_depth(
                 color_row[x].coverage = depth_row[x].pixel_coverage;
                 color_row[x].z_address = depth_row[x].z_address;
                 color_row[x].pixel_delta_z = depth_row[x].pixel_delta_z;
+                color_row[x].pixel_z = depth_row[x].pixel_z;
                 color_row[x].raw_memory_delta_z =
                     depth_row[x].raw_memory_delta_z;
                 color_row[x].raw_memory_delta_z_valid = true;
@@ -638,6 +643,40 @@ bool evaluate_triangle_pixel_row_with_depth(
     delete[] color_row;
     delete[] depth_row;
     return success;
+}
+
+bool commit_rdp_triangle_z_row(const RdpState& state,
+                               RdpDepthMemory* depth_memory,
+                               const RdpPixelResult* pixels,
+                               uint16_t pixel_count) {
+    if (!pixels || pixel_count == 0u || !depth_memory)
+        return false;
+    if (!state.depth_mode.z_update_enable) return true;
+
+    // Preflight every pending write before mutating the Z image.
+    for (uint16_t x = 0; x < pixel_count; ++x) {
+        if (!pixels[x].covered) continue;
+        uint32_t old_z = 0u;
+        uint16_t old_delta_z = 0u;
+        uint16_t visible = 0u;
+        uint8_t hidden = 0u;
+        if ((pixels[x].z_address & 1u) != 0u ||
+            !depth_memory->read_z(
+                pixels[x].z_address, &old_z, &old_delta_z) ||
+            !rdp_z_pack_word(
+                pixels[x].pixel_z, pixels[x].pixel_delta_z,
+                &visible, &hidden))
+            return false;
+    }
+
+    for (uint16_t x = 0; x < pixel_count; ++x) {
+        if (!pixels[x].covered) continue;
+        if (!depth_memory->write_z(
+                pixels[x].z_address, pixels[x].pixel_z,
+                pixels[x].pixel_delta_z))
+            return false;
+    }
+    return true;
 }
 
 bool prepare_triangle_corrected_z_row(

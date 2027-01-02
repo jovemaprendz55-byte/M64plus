@@ -325,7 +325,7 @@ bool evaluate_triangle_pixel_row_with_depth(
         const RdpState& state, bool two_cycle, const CombineInputs* pixel_inputs,
         RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
-        RdpPixelResult* pixels);
+        RdpPixelResult* pixels, bool defer_z_writeback = false);
 
 bool evaluate_triangle_depth_test_row(
         const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
@@ -334,7 +334,15 @@ bool evaluate_triangle_depth_test_row(
         const RdpState& state, RdpDepthMemory* depth_memory, uint16_t pixel_y,
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
         RdpZCompareResult* results,
-        const RdpPixelResult* coverage_source = nullptr);
+        const RdpPixelResult* coverage_source = nullptr,
+        bool defer_z_writeback = false);
+
+// Commits Z updates staged by evaluate_triangle_pixel_row_with_depth(..., true).
+// The whole row is preflighted before the first Z write.
+bool commit_rdp_triangle_z_row(const RdpState& state,
+                               RdpDepthMemory* depth_memory,
+                               const RdpPixelResult* pixels,
+                               uint16_t pixel_count);
 
 bool evaluate_triangle_depth_at_sample_16_16(
         const TriangleEdgeSetup& edges,

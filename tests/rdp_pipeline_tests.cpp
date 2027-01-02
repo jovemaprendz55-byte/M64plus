@@ -3883,7 +3883,7 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     RdpPixelResult pixels[1]{};
     assert(evaluate_triangle_pixel_row_with_depth(
         spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
-        &memory, 0, memory_coverage, true, false, pixels));
+        &memory, 0, memory_coverage, true, false, pixels, true));
     assert(pixels[0].covered && pixels[0].coverage == 4u);
     assert(pixels[0].blender_alpha == 128u);
     assert(pixels[0].framebuffer_coverage == 7u);
@@ -3891,13 +3891,17 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
     assert(pixels[0].z_address == 8u);
     assert(pixels[0].pixel_delta_z == 8u);
+    assert(pixels[0].pixel_z == 800u);
     assert(pixels[0].raw_memory_delta_z_valid);
     assert(pixels[0].raw_memory_delta_z == rdp_dz_encode_4(4u));
     uint32_t updated_z = 0u;
     uint16_t updated_delta_z = 0u;
     assert(memory.read_z(8u, &updated_z, &updated_delta_z));
+    assert(updated_delta_z == 4u);
+    // Z is still old until the caller completes Blender/framebuffer output.
+    assert(commit_rdp_triangle_z_row(state, &memory, pixels, 1u));
+    assert(memory.read_z(8u, &updated_z, &updated_delta_z));
     assert(updated_delta_z == 8u);
-    // The value saved for the Blender remains the old memory Delta-Z.
 
     // A farther opaque pixel is rejected by Z and must not be emitted as covered.
     state.primitive_z_15 = 300u;
