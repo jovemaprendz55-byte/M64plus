@@ -351,6 +351,16 @@ bool resolve_rdp_blender_cycle_from_pixel(
     const BlenderCycleSelectors& selectors, uint8_t cycle_index,
     const RdpPixelResult& pixel_result,
     const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output);
+// Resolves one RDP pixel into Blender mux inputs and applies final-cycle
+// blend_enable, color_on_cvg and coverage-wrap behavior as one stage.
+bool evaluate_rdp_blender_pixel(
+    const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+    const RdpPixelResult& pixel_result,
+    const RdpBlenderInputs& other_inputs,
+    bool force_blend, bool intermediate_cycle, bool color_on_coverage,
+    RdpBlenderCycleResult* output,
+    bool special_memory_coverage = false,
+    uint8_t shift_a = 0, uint8_t shift_b = 0);
 
 
 // Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.

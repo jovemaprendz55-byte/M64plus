@@ -304,6 +304,72 @@ void test_rdp_blender_coverage_rules() {
            output.color.b == intermediate.color.b);
 }
 
+void test_rdp_blender_pixel_pipeline() {
+    RdpPixelResult pixel{};
+    pixel.color = CombineCycleResult{100, 110, 120, 200};
+    pixel.coverage = 4u;
+    pixel.blender_alpha = 200u;
+    pixel.framebuffer_coverage = 6u;
+    pixel.covered = true;
+    pixel.blend_enable = true;
+    pixel.coverage_wrap = false;
+
+    RdpBlenderInputs other{};
+    other.memory = CombineRgba(20, 30, 40, 0);
+    other.memory_alpha = 160;
+    BlenderCycleSelectors selectors{};
+    selectors.p = 0u;
+    selectors.m = 1u;
+    selectors.a = 0u;
+    selectors.b = 1u;
+
+    RdpBlenderCycleResult output{};
+    assert(evaluate_rdp_blender_pixel(
+        selectors, 0u, pixel, other, false, false, true, &output));
+    // color_on_cvg bypasses blending and chooses the framebuffer memory RGB.
+    assert(output.color.r == 20 && output.color.g == 30 &&
+           output.color.b == 40);
+    assert(output.color.a == 200);
+
+    // Coverage wrap disables the color_on_cvg shortcut and enters the blender.
+    pixel.coverage_wrap = true;
+    RdpBlenderCycleResult ordinary{};
+    RdpBlenderCycleInputs ordinary_inputs{};
+    assert(resolve_rdp_blender_cycle_from_pixel(
+        selectors, 0u, pixel, other, &ordinary_inputs));
+    assert(evaluate_rdp_blender_cycle(
+        ordinary_inputs, false, false, &ordinary));
+    assert(evaluate_rdp_blender_pixel(
+        selectors, 0u, pixel, other, false, false, true, &output));
+    assert(output.color.r == ordinary.color.r &&
+           output.color.g == ordinary.color.g &&
+           output.color.b == ordinary.color.b);
+
+    // A final cycle with blend_enable disabled returns the combiner pixel.
+    pixel.coverage_wrap = false;
+    pixel.blend_enable = false;
+    assert(evaluate_rdp_blender_pixel(
+        selectors, 0u, pixel, other, false, false, false, &output));
+    assert(output.color.r == 100 && output.color.g == 110 &&
+           output.color.b == 120 && output.color.a == 200);
+
+    // An intermediate cycle does not use the final-cycle coverage bypass.
+    RdpBlenderCycleResult intermediate{};
+    assert(evaluate_rdp_blender_pixel(
+        selectors, 0u, pixel, other, false, true, true, &output));
+    assert(evaluate_rdp_blender_cycle(
+        ordinary_inputs, false, true, &intermediate));
+    assert(output.color.r == intermediate.color.r &&
+           output.color.g == intermediate.color.g &&
+           output.color.b == intermediate.color.b);
+
+    pixel.covered = false;
+    output.color.r = 77;
+    assert(!evaluate_rdp_blender_pixel(
+        selectors, 0u, pixel, other, false, false, false, &output));
+    assert(output.color.r == 77);
+}
+
 void test_rdp_blender_memory_coverage_expansion() {
     RdpBlenderInputs inputs{};
     inputs.memory_alpha = 19;
@@ -3759,6 +3825,7 @@ int main() {
     test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_uses_resolved_pixel_alpha();
     test_rdp_blender_coverage_rules();
+    test_rdp_blender_pixel_pipeline();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

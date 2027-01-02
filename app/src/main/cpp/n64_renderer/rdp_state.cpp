@@ -548,6 +548,36 @@ bool resolve_rdp_blender_cycle_from_pixel(
     return true;
 }
 
+bool evaluate_rdp_blender_pixel(
+        const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+        const RdpPixelResult& pixel_result,
+        const RdpBlenderInputs& other_inputs,
+        bool force_blend, bool intermediate_cycle, bool color_on_coverage,
+        RdpBlenderCycleResult* output,
+        bool special_memory_coverage,
+        uint8_t shift_a, uint8_t shift_b) {
+    if (!output || !pixel_result.covered ||
+        pixel_result.framebuffer_coverage > 7u)
+        return false;
+
+    RdpBlenderCycleInputs cycle_inputs{};
+    if (!resolve_rdp_blender_cycle_from_pixel(
+            selectors, cycle_index, pixel_result, other_inputs,
+            &cycle_inputs))
+        return false;
+
+    RdpBlenderCycleResult candidate{};
+    if (!evaluate_rdp_blender_cycle_with_coverage_rules(
+            cycle_inputs, force_blend, intermediate_cycle,
+            pixel_result.blend_enable, color_on_coverage,
+            pixel_result.coverage_wrap, &candidate,
+            special_memory_coverage, shift_a, shift_b))
+        return false;
+
+    *output = candidate;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
