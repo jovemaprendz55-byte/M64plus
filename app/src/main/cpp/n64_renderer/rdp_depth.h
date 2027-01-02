@@ -168,6 +168,9 @@ struct RdpZCompareResult {
     bool force_coplanar = false;
     uint8_t pixel_coverage = 0;
     uint32_t delta_z_compare = 0;
+    // The Z-memory location and raw per-pixel Delta-Z consumed by the Blender.
+    uint32_t z_address = 0u;
+    uint16_t pixel_delta_z = 0u;
 };
 
 // Convert the interpolated derivative sum into the normalized power-of-two

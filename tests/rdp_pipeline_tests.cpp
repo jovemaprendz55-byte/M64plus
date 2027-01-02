@@ -448,6 +448,44 @@ void test_rdp_blender_two_cycle_pipeline() {
     assert(output.cycle1.color.r == 77);
 }
 
+void test_rdp_blender_mode_row_input_preparation() {
+    RdpPixelResult pixels[2]{};
+    pixels[0].covered = true;
+    pixels[0].coverage = 4u;
+    pixels[0].framebuffer_coverage = 5u;
+    pixels[0].z_address = 0x120u;
+    pixels[0].pixel_delta_z = 0x1235u;
+    pixels[1].covered = true;
+    pixels[1].coverage = 7u;
+    pixels[1].framebuffer_coverage = 3u;
+    pixels[1].z_address = 0x124u;
+    pixels[1].pixel_delta_z = 0x20u;
+
+    RdpBlenderInputs sources[2]{};
+    sources[0].pixel = CombineRgba(10, 20, 30, 40);
+    sources[1].pixel = CombineRgba(50, 60, 70, 80);
+    sources[1].memory = CombineRgba(90, 100, 110, 0);
+
+    RdpBlenderModePixelInput prepared[2]{};
+    assert(prepare_rdp_blender_mode_pixel_row(
+        pixels, sources, 2u, prepared));
+    assert(prepared[0].z_address == 0x120u &&
+           prepared[0].pixel_delta_z == 0x1235u);
+    assert(prepared[1].z_address == 0x124u &&
+           prepared[1].pixel_delta_z == 0x20u);
+    assert(prepared[0].blender_inputs.pixel.r == 10);
+    assert(prepared[1].blender_inputs.pixel.r == 50);
+    assert(prepared[1].blender_inputs.memory.r == 90);
+
+    // Validation failure leaves the caller's prepared row untouched.
+    prepared[0].z_address = 0xdeadbeefu;
+    RdpPixelResult invalid[2] = {pixels[0], pixels[1]};
+    invalid[1].pixel_delta_z = 0u;
+    assert(!prepare_rdp_blender_mode_pixel_row(
+        invalid, sources, 2u, prepared));
+    assert(prepared[0].z_address == 0xdeadbeefu);
+}
+
 void test_rdp_blender_mode_row_history() {
     std::vector<uint8_t> rdram(128u, 0u);
     RdpDepthMemory memory;
@@ -3767,6 +3805,8 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(pixels[0].framebuffer_coverage == 7u);
     assert(pixels[0].blend_enable && !pixels[0].coverage_wrap);
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
+    assert(pixels[0].z_address == 8u);
+    assert(pixels[0].pixel_delta_z == 8u);
 
     // A farther opaque pixel is rejected by Z and must not be emitted as covered.
     state.primitive_z_15 = 300u;
@@ -4345,6 +4385,7 @@ int main() {
     test_rdp_blender_two_cycle_pipeline();
     test_rdp_blender_mode_dispatch();
     test_rdp_blender_mode_row_history();
+    test_rdp_blender_mode_row_input_preparation();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

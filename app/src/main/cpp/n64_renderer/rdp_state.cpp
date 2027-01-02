@@ -656,6 +656,40 @@ bool evaluate_rdp_blender_mode_pixel(
     return true;
 }
 
+bool prepare_rdp_blender_mode_pixel_row(
+        const RdpPixelResult* pixel_results,
+        const RdpBlenderInputs* blender_inputs, uint16_t pixel_count,
+        RdpBlenderModePixelInput* output) {
+    if (!pixel_results || !blender_inputs || pixel_count == 0u || !output)
+        return false;
+
+    RdpBlenderModePixelInput* candidate =
+        new (std::nothrow) RdpBlenderModePixelInput[pixel_count]();
+    if (!candidate) return false;
+
+    bool success = true;
+    for (uint16_t i = 0; i < pixel_count; ++i) {
+        if (pixel_results[i].covered &&
+            (pixel_results[i].coverage == 0u ||
+             pixel_results[i].framebuffer_coverage > 7u ||
+             pixel_results[i].pixel_delta_z == 0u)) {
+            success = false;
+            break;
+        }
+        candidate[i].pixel = pixel_results[i];
+        candidate[i].blender_inputs = blender_inputs[i];
+        candidate[i].z_address = pixel_results[i].z_address;
+        candidate[i].pixel_delta_z = pixel_results[i].pixel_delta_z;
+    }
+
+    if (success) {
+        for (uint16_t i = 0; i < pixel_count; ++i)
+            output[i] = candidate[i];
+    }
+    delete[] candidate;
+    return success;
+}
+
 bool evaluate_rdp_blender_mode_row_for_pixels(
         const RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
         const RdpBlenderModeState& mode, const RdpDepthMemory* depth_memory,

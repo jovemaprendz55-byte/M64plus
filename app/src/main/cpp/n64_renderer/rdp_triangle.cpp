@@ -530,6 +530,8 @@ bool evaluate_triangle_depth_test_row(
         if (!rdp_evaluate_z_compare(input, &evaluated[x])) {
             success = false; break;
         }
+        evaluated[x].z_address = addresses[x];
+        evaluated[x].pixel_delta_z = pixel_delta_z[x];
 
         if (evaluated[x].passed && state.depth_mode.z_update_enable) {
             uint16_t visible = 0;
@@ -610,6 +612,8 @@ bool evaluate_triangle_pixel_row_with_depth(
                 // Alpha-to-coverage already ran in the combiner. The Z test
                 // may subsequently adjust coverage (interpenetrating mode).
                 color_row[x].coverage = depth_row[x].pixel_coverage;
+                color_row[x].z_address = depth_row[x].z_address;
+                color_row[x].pixel_delta_z = depth_row[x].pixel_delta_z;
                 color_row[x].blend_enable = depth_row[x].blend_enable;
                 color_row[x].coverage_wrap = depth_row[x].prewrap;
                 if (!resolve_rdp_coverage_destination(

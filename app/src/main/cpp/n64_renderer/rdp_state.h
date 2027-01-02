@@ -340,6 +340,9 @@ struct RdpPixelResult {
     bool covered;
     bool blend_enable;
     bool coverage_wrap;
+    // Set by the triangle Z stage for the per-pixel Blender shifters.
+    uint32_t z_address = 0u;
+    uint16_t pixel_delta_z = 0u;
 };
 struct RdpBlenderModePixelInput {
     RdpPixelResult pixel;
@@ -347,6 +350,12 @@ struct RdpBlenderModePixelInput {
     uint32_t z_address = 0u;
     uint16_t pixel_delta_z = 0u;
 };
+// Builds Blender-row inputs from the triangle's depth-tested pixels and
+// corresponding non-memory Blender sources. Copies address/Delta-Z metadata.
+bool prepare_rdp_blender_mode_pixel_row(
+    const RdpPixelResult* pixel_results,
+    const RdpBlenderInputs* blender_inputs, uint16_t pixel_count,
+    RdpBlenderModePixelInput* output);
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output);
