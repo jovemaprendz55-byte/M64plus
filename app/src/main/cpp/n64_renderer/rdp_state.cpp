@@ -340,6 +340,41 @@ bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
     return true;
 }
 
+bool resolve_rdp_coverage_and_alpha(uint8_t pixel_coverage,
+                                    uint16_t combiner_alpha,
+                                    bool cvg_times_alpha,
+                                    bool alpha_cvg_select,
+                                    uint8_t* output_coverage,
+                                    uint8_t* output_alpha) {
+    if (!output_coverage || !output_alpha ||
+        output_coverage == output_alpha ||
+        pixel_coverage > 8u || combiner_alpha > 256u)
+        return false;
+
+    // Angrylion's RDP combiner path rounds the 9-bit alpha x coverage
+    // product before extracting the updated 4-bit coverage value.
+    const uint32_t alpha_times_coverage =
+        (static_cast<uint32_t>(combiner_alpha) * pixel_coverage + 4u) >> 3u;
+
+    uint8_t resolved_coverage = pixel_coverage;
+    if (cvg_times_alpha) {
+        resolved_coverage = static_cast<uint8_t>(
+            (alpha_times_coverage >> 5u) & 0x0fu);
+    }
+
+    uint32_t resolved_alpha = combiner_alpha;
+    if (alpha_cvg_select) {
+        resolved_alpha = cvg_times_alpha
+            ? alpha_times_coverage
+            : (static_cast<uint32_t>(resolved_coverage) << 5u);
+    }
+    if (resolved_alpha > 255u) resolved_alpha = 255u;
+
+    *output_coverage = resolved_coverage;
+    *output_alpha = static_cast<uint8_t>(resolved_alpha);
+    return true;
+}
+
 bool set_rdp_blender_memory_coverage(uint8_t stored_coverage,
                                      bool image_read_enable,
                                      RdpBlenderInputs* inputs) {
