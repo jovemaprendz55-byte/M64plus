@@ -448,6 +448,77 @@ void test_rdp_blender_two_cycle_pipeline() {
     assert(output.cycle1.color.r == 77);
 }
 
+void test_rdp_blender_mode_row_history() {
+    std::vector<uint8_t> rdram(128u, 0u);
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size()));
+    assert(memory.write_z(8u, 1000u, 8u));
+    assert(memory.write_z(16u, 1100u, 16u));
+
+    RdpBlenderModeState mode{};
+    mode.cycle_type = 1u;
+    mode.cycle[0].p = 0u;
+    mode.cycle[0].m = 1u;
+    mode.cycle[0].a = 0u;
+    mode.cycle[0].b = 1u; // Previous-pixel Delta-Z shifts.
+    mode.cycle[1].p = 0u;
+    mode.cycle[1].m = 1u;
+    mode.cycle[1].a = 0u;
+    mode.cycle[1].b = 1u; // Current-pixel Delta-Z shifts.
+
+    RdpBlenderModePixelInput pixels[2]{};
+    for (uint16_t x = 0; x < 2u; ++x) {
+        pixels[x].pixel.color = CombineCycleResult{100 + x, 110 + x, 120 + x, 200};
+        pixels[x].pixel.coverage = 4u;
+        pixels[x].pixel.blender_alpha = 180u;
+        pixels[x].pixel.framebuffer_coverage = 4u;
+        pixels[x].pixel.covered = true;
+        pixels[x].pixel.blend_enable = true;
+        pixels[x].blender_inputs.memory = CombineRgba(20, 30, 40, 0);
+        pixels[x].blender_inputs.memory_alpha = 160;
+        pixels[x].z_address = 8u + static_cast<uint32_t>(x) * 8u;
+        pixels[x].pixel_delta_z = 12u;
+    }
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderPipelineResult output[2]{};
+    assert(evaluate_rdp_blender_mode_row_for_pixels(
+        pixels, 2u, mode, &memory, true, &history, output));
+    assert(output[0].cycle_count == 2u && output[1].cycle_count == 2u);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(16u));
+
+    // Compare the row outputs with the per-pixel shifter calculations,
+    // carrying the previous memory Delta-Z code from pixel zero to pixel one.
+    RdpBlenderShiftResult first_shifts{};
+    assert(derive_rdp_blender_shifts_for_pixel(
+        &memory, 8u, 12u, true, true, true, 0u, &first_shifts));
+    RdpBlenderShiftResult second_shifts{};
+    assert(derive_rdp_blender_shifts_for_pixel(
+        &memory, 16u, 12u, true, true, true,
+        first_shifts.next_previous_rawdzmem, &second_shifts));
+    assert(output[0].cycle[0].weight_a ==
+           static_cast<uint8_t>(((180u >> 3u) >> first_shifts.previous_shift_a) & 0x3cu));
+    assert(output[0].cycle[1].weight_a ==
+           static_cast<uint8_t>(((180u >> 3u) >> first_shifts.shift_a) & 0x3cu));
+    assert(output[1].cycle[0].weight_a ==
+           static_cast<uint8_t>(((180u >> 3u) >> second_shifts.previous_shift_a) & 0x3cu));
+    assert(output[1].cycle[1].weight_a ==
+           static_cast<uint8_t>(((180u >> 3u) >> second_shifts.shift_a) & 0x3cu));
+
+    // A later bad pixel must not commit earlier results or advance history.
+    RdpBlenderPipelineResult unchanged[2]{};
+    unchanged[0].cycle_count = 7u;
+    unchanged[1].cycle_count = 8u;
+    RdpBlenderShiftHistory unchanged_history{};
+    unchanged_history.previous_rawdzmem = 3u;
+    RdpBlenderModePixelInput invalid[2] = {pixels[0], pixels[1]};
+    invalid[1].pixel.covered = false;
+    assert(!evaluate_rdp_blender_mode_row_for_pixels(
+        invalid, 2u, mode, &memory, true, &unchanged_history, unchanged));
+    assert(unchanged_history.previous_rawdzmem == 3u);
+    assert(unchanged[0].cycle_count == 7u && unchanged[1].cycle_count == 8u);
+}
+
 void test_rdp_blender_mode_dispatch() {
     RdpPixelResult pixel{};
     pixel.color = CombineCycleResult{90, 100, 110, 200};
@@ -4019,6 +4090,7 @@ int main() {
     test_rdp_blender_pixel_pipeline();
     test_rdp_blender_two_cycle_pipeline();
     test_rdp_blender_mode_dispatch();
+    test_rdp_blender_mode_row_history();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

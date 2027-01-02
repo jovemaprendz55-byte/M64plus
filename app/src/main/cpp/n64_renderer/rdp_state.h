@@ -341,6 +341,12 @@ struct RdpPixelResult {
     bool blend_enable;
     bool coverage_wrap;
 };
+struct RdpBlenderModePixelInput {
+    RdpPixelResult pixel;
+    RdpBlenderInputs blender_inputs;
+    uint32_t z_address = 0u;
+    uint16_t pixel_delta_z = 0u;
+};
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output);
@@ -384,6 +390,13 @@ bool evaluate_rdp_blender_mode_pixel(
     const RdpPixelResult& pixel_result,
     const RdpBlenderInputs& other_inputs,
     const RdpBlenderShiftResult& shifts,
+    RdpBlenderPipelineResult* output);
+// Executes a complete row while carrying the RDP's pipelined previous-pixel
+// Delta-Z register. Outputs and history are committed only if every pixel succeeds.
+bool evaluate_rdp_blender_mode_row_for_pixels(
+    const RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, const RdpDepthMemory* depth_memory,
+    bool z_compare_enable, RdpBlenderShiftHistory* history,
     RdpBlenderPipelineResult* output);
 
 

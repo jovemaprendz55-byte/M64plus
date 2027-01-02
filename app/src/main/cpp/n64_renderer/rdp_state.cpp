@@ -656,6 +656,52 @@ bool evaluate_rdp_blender_mode_pixel(
     return true;
 }
 
+bool evaluate_rdp_blender_mode_row_for_pixels(
+        const RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+        const RdpBlenderModeState& mode, const RdpDepthMemory* depth_memory,
+        bool z_compare_enable, RdpBlenderShiftHistory* history,
+        RdpBlenderPipelineResult* output) {
+    if (!pixels || pixel_count == 0u || !history || !output ||
+        mode.cycle_type > 1u || history->previous_rawdzmem > 0x0fu ||
+        (z_compare_enable && !depth_memory))
+        return false;
+
+    RdpBlenderPipelineResult* evaluated =
+        new (std::nothrow) RdpBlenderPipelineResult[pixel_count]();
+    if (!evaluated) return false;
+
+    // The first blend cycle uses the previous-pixel shifts only when its B
+    // mux selects memory coverage. The final cycle uses current-pixel shifts
+    // under the same condition for its own B mux.
+    const bool real_shifters_needed = mode.cycle_type == 0u
+        ? mode.cycle[0].b == 1u : mode.cycle[1].b == 1u;
+    const bool interpixel_shifters_needed =
+        mode.cycle_type == 1u && mode.cycle[0].b == 1u;
+
+    RdpBlenderShiftHistory next_history = *history;
+    bool success = true;
+    for (uint16_t x = 0; x < pixel_count && success; ++x) {
+        RdpBlenderShiftResult shifts{};
+        if (!derive_rdp_blender_shifts_for_pixel_with_history(
+                depth_memory, pixels[x].z_address,
+                pixels[x].pixel_delta_z, z_compare_enable,
+                real_shifters_needed, interpixel_shifters_needed,
+                &next_history, &shifts) ||
+            !evaluate_rdp_blender_mode_pixel(
+                mode, pixels[x].pixel, pixels[x].blender_inputs,
+                shifts, &evaluated[x]))
+            success = false;
+    }
+
+    if (success) {
+        for (uint16_t x = 0; x < pixel_count; ++x)
+            output[x] = evaluated[x];
+        *history = next_history;
+    }
+    delete[] evaluated;
+    return success;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
