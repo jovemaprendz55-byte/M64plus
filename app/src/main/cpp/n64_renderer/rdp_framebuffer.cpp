@@ -605,6 +605,18 @@ bool rasterize_rdp_triangle_blender_row_rgba16(
         !memory->is_bound_to_rdram(view.rdram, view.rdram_size))
         return false;
 
+    // Validate every active mux before any framebuffer or depth work. This
+    // keeps malformed state from slipping through a final-cycle bypass path.
+    const uint8_t active_cycles =
+        state.blender_mode.cycle_type == 1u ? 2u : 1u;
+    for (uint8_t cycle = 0; cycle < active_cycles; ++cycle) {
+        const BlenderCycleSelectors& selectors =
+            state.blender_mode.cycle[cycle];
+        if (selectors.p > 3u || selectors.a > 3u ||
+            selectors.m > 3u || selectors.b > 3u)
+            return false;
+    }
+
     uint8_t* geometric_coverage =
         new (std::nothrow) uint8_t[framebuffer_width]();
     uint8_t* memory_coverage =
