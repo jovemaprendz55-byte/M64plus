@@ -3174,7 +3174,23 @@ void test_framebuffer_blender_memory_row_load() {
     assert(pixels[1].blender_inputs.memory.r ==
            before[1].blender_inputs.memory.r);
     assert(pixels[0].pixel.color.r == before[0].pixel.color.r);
-    assert(pixels[1].z_address == before[1].z_address);
+    assert(pixels[1].z_address == before[1].z_address);    
+    // A later uncovered sample may point beyond the end of RDRAM; the row
+    // loader must not read memory for it.
+    ImageState edge_image = image;
+    edge_image.width = 2u;
+    edge_image.address = 254u;
+    FramebufferView edge_view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), edge_image, &edge_view));
+    RdpBlenderModePixelInput sparse[2]{};
+    sparse[0].pixel.covered = true;
+    sparse[0].blender_inputs.memory.r = 11;
+    sparse[1].pixel.covered = false;
+    sparse[1].blender_inputs.memory.r = 77;
+    assert(read_framebuffer_blender_memory_row_rgba16(
+        edge_view, 0u, 0u, &memory, true, sparse, 2u));
+    assert(sparse[0].blender_inputs.memory_alpha == 0);
+    assert(sparse[1].blender_inputs.memory.r == 77);
 }
 
 void test_rdp_blender_framebuffer_row_pipeline() {

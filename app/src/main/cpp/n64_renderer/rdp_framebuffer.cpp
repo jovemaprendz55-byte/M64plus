@@ -489,6 +489,8 @@ bool read_framebuffer_blender_memory_row_rgba16(
 
     bool success = true;
     for (uint16_t i = 0; i < pixel_count && success; ++i) {
+        // Uncovered triangle samples do not access the color image or coverage.
+        if (!candidate[i].pixel.covered) continue;
         Rgba8 color{};
         uint8_t coverage = 0u;
         const uint32_t x = x_start + i;
