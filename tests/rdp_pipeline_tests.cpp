@@ -3950,16 +3950,21 @@ void test_framebuffer_coverage_reaches_blender_output() {
     assert(two_cycle_color.r == 206u && two_cycle_color.g == 165u &&
            two_cycle_color.b == 123u && two_cycle_coverage == 4u);
 
-    // An invalid final pixel leaves both output and framebuffer untouched.
+    // An invalid final pixel leaves the existing framebuffer value untouched.
     pixel.covered = false;
     final_output.color.r = 77;
+    Rgba8 before_invalid{};
+    assert(read_framebuffer_pixel(view, 1u, 1u, &before_invalid));
     assert(!blend_and_write_rdp_pixel_rgba16(
         view, 1u, 1u, pixel, selectors, 0u, inputs,
         false, false, &memory, &final_output));
     assert(final_output.color.r == 77);
-    Rgba8 untouched{};
-    assert(read_framebuffer_pixel(view, 1u, 1u, &untouched));
-    assert(untouched.r == 0u && untouched.g == 0u && untouched.b == 0u);
+    Rgba8 after_invalid{};
+    assert(read_framebuffer_pixel(view, 1u, 1u, &after_invalid));
+    assert(after_invalid.r == before_invalid.r &&
+           after_invalid.g == before_invalid.g &&
+           after_invalid.b == before_invalid.b &&
+           after_invalid.a == before_invalid.a);
 }
 
 int main() {
