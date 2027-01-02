@@ -367,7 +367,6 @@ bool evaluate_rdp_blender_pixel(
     const RdpBlenderInputs& other_inputs,
     bool force_blend, bool intermediate_cycle, bool color_on_coverage,
     RdpBlenderCycleResult* output,
-    bool special_memory_coverage = false,
     uint8_t shift_a = 0, uint8_t shift_b = 0);
 // Executes cycle 0 as an intermediate blend, feeds its RGB result back as
 // cycle 1's pixel source, then applies final-cycle coverage rules.
@@ -377,8 +376,7 @@ bool evaluate_rdp_blender_two_cycle_pixel(
     const RdpBlenderInputs& other_inputs,
     bool force_blend, bool color_on_coverage,
     const RdpBlenderShiftResult& shifts,
-    RdpBlenderTwoCycleResult* output,
-    bool special_memory_coverage = false);
+    RdpBlenderTwoCycleResult* output);
 // Selects one- or two-cycle Blender execution from SetOtherModes.cycle_type.
 // Copy and fill cycle types are rejected here and remain separate pipelines.
 bool evaluate_rdp_blender_mode_pixel(
@@ -386,8 +384,7 @@ bool evaluate_rdp_blender_mode_pixel(
     const RdpPixelResult& pixel_result,
     const RdpBlenderInputs& other_inputs,
     const RdpBlenderShiftResult& shifts,
-    RdpBlenderPipelineResult* output,
-    bool special_memory_coverage = false);
+    RdpBlenderPipelineResult* output);
 
 
 // Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.

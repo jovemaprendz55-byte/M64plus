@@ -338,7 +338,7 @@ void test_rdp_blender_pixel_pipeline() {
     assert(resolve_rdp_blender_cycle_from_pixel(
         selectors, 0u, pixel, other, &ordinary_inputs));
     assert(evaluate_rdp_blender_cycle(
-        ordinary_inputs, false, false, &ordinary));
+        ordinary_inputs, false, false, &ordinary, true));
     assert(evaluate_rdp_blender_pixel(
         selectors, 0u, pixel, other, false, false, true, &output));
     assert(output.color.r == ordinary.color.r &&
@@ -358,7 +358,7 @@ void test_rdp_blender_pixel_pipeline() {
     assert(evaluate_rdp_blender_pixel(
         selectors, 0u, pixel, other, false, true, true, &output));
     assert(evaluate_rdp_blender_cycle(
-        ordinary_inputs, false, true, &intermediate));
+        ordinary_inputs, false, true, &intermediate, true));
     assert(output.color.r == intermediate.color.r &&
            output.color.g == intermediate.color.g &&
            output.color.b == intermediate.color.b);
@@ -391,7 +391,7 @@ void test_rdp_blender_two_cycle_pipeline() {
     selectors[0].p = 0u; // Combiner pixel RGB.
     selectors[0].m = 1u; // Framebuffer memory RGB.
     selectors[0].a = 0u; // Combiner pixel alpha.
-    selectors[0].b = 0u; // Inverse pixel alpha.
+    selectors[0].b = 1u; // Memory coverage, using previous-pixel shifts.
     selectors[1].p = 0u; // Cycle-0 Blender RGB feedback.
     selectors[1].m = 1u; // Framebuffer memory RGB.
     selectors[1].a = 0u; // Original combiner pixel alpha.
@@ -405,12 +405,12 @@ void test_rdp_blender_two_cycle_pipeline() {
 
     RdpBlenderTwoCycleResult output{};
     assert(evaluate_rdp_blender_two_cycle_pixel(
-        selectors, pixel, other, false, false, shifts, &output, true));
+        selectors, pixel, other, false, false, shifts, &output));
 
     RdpBlenderCycleResult expected_cycle0{};
     assert(evaluate_rdp_blender_pixel(
         selectors[0], 0u, pixel, other,
-        false, true, false, &expected_cycle0, true,
+        false, true, false, &expected_cycle0,
         shifts.previous_shift_a, shifts.previous_shift_b));
     assert(output.cycle0.color.r == expected_cycle0.color.r &&
            output.cycle0.color.g == expected_cycle0.color.g &&
@@ -422,7 +422,7 @@ void test_rdp_blender_two_cycle_pipeline() {
     RdpBlenderCycleResult expected_cycle1{};
     assert(evaluate_rdp_blender_pixel(
         selectors[1], 1u, pixel, cycle1_inputs,
-        false, false, false, &expected_cycle1, true,
+        false, false, false, &expected_cycle1,
         shifts.shift_a, shifts.shift_b));
     assert(output.cycle1.color.r == expected_cycle1.color.r &&
            output.cycle1.color.g == expected_cycle1.color.g &&

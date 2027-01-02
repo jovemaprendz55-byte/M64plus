@@ -323,7 +323,6 @@ bool blend_and_write_rdp_pixel_rgba16(
     const RdpBlenderInputs& other_inputs,
     bool force_blend, bool color_on_coverage,
     RdpDepthMemory* memory, RdpBlenderCycleResult* output,
-    bool special_memory_coverage,
     uint8_t shift_a, uint8_t shift_b) {
     if (!output || !memory) return false;
 
@@ -331,7 +330,7 @@ bool blend_and_write_rdp_pixel_rgba16(
     if (!evaluate_rdp_blender_pixel(
             selectors, cycle_index, pixel, other_inputs,
             force_blend, false, color_on_coverage, &candidate,
-            special_memory_coverage, shift_a, shift_b))
+            shift_a, shift_b))
         return false;
 
     if (!write_rdp_pixel_result_rgba16(
@@ -368,14 +367,13 @@ bool blend_and_write_rdp_pixel_rgba16(
     const RdpBlenderModeState& mode,
     const RdpBlenderInputs& other_inputs,
     const RdpBlenderShiftResult& shifts,
-    RdpDepthMemory* memory, RdpBlenderPipelineResult* output,
-    bool special_memory_coverage) {
+    RdpDepthMemory* memory, RdpBlenderPipelineResult* output) {
     if (!output || !memory) return false;
 
     RdpBlenderPipelineResult candidate{};
     if (!evaluate_rdp_blender_mode_pixel(
             mode, pixel, other_inputs, shifts,
-            &candidate, special_memory_coverage) ||
+            &candidate) ||
         candidate.cycle_count == 0u || candidate.cycle_count > 2u)
         return false;
 

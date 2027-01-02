@@ -558,7 +558,6 @@ bool evaluate_rdp_blender_pixel(
         const RdpBlenderInputs& other_inputs,
         bool force_blend, bool intermediate_cycle, bool color_on_coverage,
         RdpBlenderCycleResult* output,
-        bool special_memory_coverage,
         uint8_t shift_a, uint8_t shift_b) {
     if (!output || !pixel_result.covered ||
         pixel_result.framebuffer_coverage > 7u)
@@ -575,7 +574,7 @@ bool evaluate_rdp_blender_pixel(
             cycle_inputs, force_blend, intermediate_cycle,
             pixel_result.blend_enable, color_on_coverage,
             pixel_result.coverage_wrap, &candidate,
-            special_memory_coverage, shift_a, shift_b))
+            selectors.b == 1u, shift_a, shift_b))
         return false;
 
     *output = candidate;
@@ -588,8 +587,7 @@ bool evaluate_rdp_blender_two_cycle_pixel(
         const RdpBlenderInputs& other_inputs,
         bool force_blend, bool color_on_coverage,
         const RdpBlenderShiftResult& shifts,
-        RdpBlenderTwoCycleResult* output,
-        bool special_memory_coverage) {
+        RdpBlenderTwoCycleResult* output) {
     if (!selectors || !output || !pixel_result.covered ||
         pixel_result.framebuffer_coverage > 7u ||
         shifts.shift_a > 4u || shifts.shift_b > 4u ||
@@ -602,7 +600,6 @@ bool evaluate_rdp_blender_two_cycle_pixel(
     if (!evaluate_rdp_blender_pixel(
             selectors[0], 0u, pixel_result, other_inputs,
             force_blend, true, false, &cycle0,
-            special_memory_coverage,
             shifts.previous_shift_a, shifts.previous_shift_b))
         return false;
 
@@ -615,7 +612,6 @@ bool evaluate_rdp_blender_two_cycle_pixel(
     if (!evaluate_rdp_blender_pixel(
             selectors[1], 1u, pixel_result, cycle1_inputs,
             force_blend, false, color_on_coverage, &cycle1,
-            special_memory_coverage,
             shifts.shift_a, shifts.shift_b))
         return false;
 
@@ -631,8 +627,7 @@ bool evaluate_rdp_blender_mode_pixel(
         const RdpPixelResult& pixel_result,
         const RdpBlenderInputs& other_inputs,
         const RdpBlenderShiftResult& shifts,
-        RdpBlenderPipelineResult* output,
-        bool special_memory_coverage) {
+        RdpBlenderPipelineResult* output) {
     if (!output || mode.cycle_type > 1u)
         return false;
 
@@ -642,8 +637,7 @@ bool evaluate_rdp_blender_mode_pixel(
         if (!evaluate_rdp_blender_pixel(
                 mode.cycle[0], 0u, pixel_result, other_inputs,
                 mode.force_blend, false, mode.color_on_cvg,
-                &candidate.cycle[0], special_memory_coverage,
-                shifts.shift_a, shifts.shift_b))
+                &candidate.cycle[0], shifts.shift_a, shifts.shift_b))
             return false;
         candidate.cycle_count = 1u;
     } else {
@@ -651,7 +645,7 @@ bool evaluate_rdp_blender_mode_pixel(
         if (!evaluate_rdp_blender_two_cycle_pixel(
                 mode.cycle, pixel_result, other_inputs,
                 mode.force_blend, mode.color_on_cvg, shifts,
-                &two_cycle, special_memory_coverage))
+                &two_cycle))
             return false;
         candidate.cycle[0] = two_cycle.cycle0;
         candidate.cycle[1] = two_cycle.cycle1;

@@ -82,7 +82,6 @@ bool blend_and_write_rdp_pixel_rgba16(
     const RdpBlenderInputs& other_inputs,
     bool force_blend, bool color_on_coverage,
     RdpDepthMemory* memory, RdpBlenderCycleResult* output,
-    bool special_memory_coverage = false,
     uint8_t shift_a = 0, uint8_t shift_b = 0);
 // Mode-driven overload: runs the decoded one-/two-cycle pipeline and commits
 // only the final cycle's RGB together with the RDP coverage value.
@@ -92,8 +91,7 @@ bool blend_and_write_rdp_pixel_rgba16(
     const RdpBlenderModeState& mode,
     const RdpBlenderInputs& other_inputs,
     const RdpBlenderShiftResult& shifts,
-    RdpDepthMemory* memory, RdpBlenderPipelineResult* output,
-    bool special_memory_coverage = false);
+    RdpDepthMemory* memory, RdpBlenderPipelineResult* output);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
