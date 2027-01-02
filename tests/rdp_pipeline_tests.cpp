@@ -97,6 +97,32 @@ void test_rdp_blender_selector_resolution() {
     assert(!resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
 }
 
+void test_rdp_coverage_destination_modes() {
+    uint8_t output = 0xffu;
+    for (uint8_t memory = 0u; memory < 8u; ++memory) {
+        for (uint8_t pixel = 0u; pixel < 8u; ++pixel) {
+            const uint8_t sum = static_cast<uint8_t>(memory + pixel);
+            assert(resolve_rdp_coverage_destination(0u, memory, pixel, &output));
+            assert(output == (sum > 7u ? 7u : sum));
+            assert(resolve_rdp_coverage_destination(1u, memory, pixel, &output));
+            assert(output == (sum & 7u));
+            assert(resolve_rdp_coverage_destination(2u, memory, pixel, &output));
+            assert(output == 7u);
+            assert(resolve_rdp_coverage_destination(3u, memory, pixel, &output));
+            assert(output == memory);
+        }
+    }
+
+    output = 5u;
+    assert(!resolve_rdp_coverage_destination(4u, 3u, 2u, &output));
+    assert(output == 5u);
+    assert(!resolve_rdp_coverage_destination(0u, 8u, 2u, &output));
+    assert(output == 5u);
+    assert(!resolve_rdp_coverage_destination(0u, 3u, 8u, &output));
+    assert(output == 5u);
+    assert(!resolve_rdp_coverage_destination(0u, 3u, 2u, nullptr));
+}
+
 void test_rdp_blender_memory_coverage_expansion() {
     RdpBlenderInputs inputs{};
     inputs.memory_alpha = 19;
@@ -3497,6 +3523,7 @@ int main() {
     test_rdp_state_decoder();
     test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_selector_resolution();
+    test_rdp_coverage_destination_modes();
     test_rdp_blender_memory_coverage_expansion();
     test_rdp_state_registers();
     test_triangle_packet_sections();
