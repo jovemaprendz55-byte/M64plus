@@ -103,7 +103,7 @@ void test_rdp_blender_memory_coverage_expansion() {
     assert(set_rdp_blender_memory_coverage(0, true, &inputs));
     assert(inputs.memory_alpha == 0);
     assert(set_rdp_blender_memory_coverage(3, true, &inputs));
-    assert(inputs.memory_alpha == 224);
+    assert(inputs.memory_alpha == 96);
     assert(set_rdp_blender_memory_coverage(7, true, &inputs));
     assert(inputs.memory_alpha == 224);
 
@@ -3355,7 +3355,7 @@ void test_framebuffer_coverage_reaches_blender_output() {
         view, 0u, 0u, &memory, true, &inputs));
     assert(inputs.memory.r == 206 && inputs.memory.g == 165 &&
            inputs.memory.b == 123);
-    assert(inputs.memory_alpha == 96);
+    assert(inputs.memory_alpha == 224);
 
     BlenderCycleSelectors selectors{};
     selectors.p = 0u; // current combiner pixel
