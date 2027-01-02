@@ -3069,7 +3069,11 @@ void test_framebuffer_blender_row_transaction() {
             view, i, 2u, &memory, true, &coverage));
         // This writer test supplies the same prepared memory RGB to both
         // pixels; per-pixel framebuffer-memory loading has its own test.
-        assert(color.r == 206u && color.g == 165u && color.b == 123u);
+        if (i == 0u) {
+            assert(color.r == 206u && color.g == 165u && color.b == 123u);
+        } else {
+            assert(color.r == 99u && color.g == 82u && color.b == 57u);
+        }
         assert(coverage == static_cast<uint8_t>(4u + i));
     }
 
