@@ -92,6 +92,14 @@ bool blend_and_write_rdp_pixel_rgba16(
     const RdpBlenderInputs& other_inputs,
     const RdpBlenderShiftResult& shifts,
     RdpDepthMemory* memory, RdpBlenderPipelineResult* output);
+// Evaluates a whole row, preflights every framebuffer write, then commits the
+// final Blender cycle for every pixel and advances the Delta-Z history together.
+bool blend_and_write_rdp_pixel_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    const RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);

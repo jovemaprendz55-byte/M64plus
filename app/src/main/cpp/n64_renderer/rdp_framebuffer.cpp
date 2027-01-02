@@ -387,6 +387,82 @@ bool blend_and_write_rdp_pixel_rgba16(
     return true;
 }
 
+bool blend_and_write_rdp_pixel_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    const RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output) {
+    if (!pixels || pixel_count == 0u || !memory || !history || !output ||
+        !valid_view(view) || view.size != 2u ||
+        !memory->is_bound_to_rdram(view.rdram, view.rdram_size) ||
+        x_start > view.width ||
+        pixel_count > static_cast<uint32_t>(view.width) - x_start)
+        return false;
+
+    RdpBlenderPipelineResult* evaluated =
+        new (std::nothrow) RdpBlenderPipelineResult[pixel_count]();
+    if (!evaluated) return false;
+
+    RdpBlenderShiftHistory next_history = *history;
+    bool success = evaluate_rdp_blender_mode_row_for_pixels(
+        pixels, pixel_count, mode, memory, z_compare_enable,
+        &next_history, evaluated);
+
+    // Preflight all color/coverage values and sideband addresses before the
+    // first write. This prevents normal validation failures from producing a
+    // partially written row.
+    for (uint16_t i = 0; i < pixel_count && success; ++i) {
+        const uint8_t cycle_count = evaluated[i].cycle_count;
+        if (!pixels[i].pixel.covered || cycle_count == 0u ||
+            cycle_count > 2u ||
+            pixels[i].pixel.framebuffer_coverage > 7u) {
+            success = false;
+            break;
+        }
+
+        const RdpBlenderCycleResult& final_cycle =
+            evaluated[i].cycle[cycle_count - 1u];
+        if (final_cycle.color.r < 0 || final_cycle.color.r > 255 ||
+            final_cycle.color.g < 0 || final_cycle.color.g > 255 ||
+            final_cycle.color.b < 0 || final_cycle.color.b > 255) {
+            success = false;
+            break;
+        }
+
+        uint32_t address0 = 0u;
+        uint8_t previous_hidden = 0u;
+        const uint32_t x = x_start + i;
+        if (!pixel_byte_address(view, x, y, 0u, &address0) ||
+            (address0 & 1u) != 0u ||
+            !memory->read_hidden_bits(address0, &previous_hidden)) {
+            success = false;
+            break;
+        }
+    }
+
+    if (success) {
+        for (uint16_t i = 0; i < pixel_count; ++i) {
+            const RdpBlenderCycleResult& final_cycle =
+                evaluated[i].cycle[evaluated[i].cycle_count - 1u];
+            if (!write_rdp_pixel_result_rgba16(
+                    view, x_start + i, y, pixels[i].pixel,
+                    final_cycle, memory)) {
+                success = false;
+                break;
+            }
+        }
+    }
+
+    if (success) {
+        for (uint16_t i = 0; i < pixel_count; ++i)
+            output[i] = evaluated[i];
+        *history = next_history;
+    }
+    delete[] evaluated;
+    return success;
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,

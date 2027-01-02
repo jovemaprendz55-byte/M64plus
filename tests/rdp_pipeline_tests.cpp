@@ -2975,6 +2975,85 @@ void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
     assert(coverage == 5u);
 }
 
+void test_framebuffer_blender_row_transaction() {
+    std::vector<uint8_t> rdram(512u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 2u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+    assert(memory.write_z(8u, 1000u, 8u));
+    assert(memory.write_z(16u, 1100u, 16u));
+
+    RdpBlenderModeState mode{};
+    mode.cycle_type = 1u;
+    mode.cycle[0].p = 0u;
+    mode.cycle[0].m = 1u;
+    mode.cycle[0].a = 0u;
+    mode.cycle[0].b = 1u;
+    mode.cycle[1] = mode.cycle[0];
+    mode.color_on_cvg = true;
+
+    RdpBlenderModePixelInput pixels[2]{};
+    for (uint16_t i = 0; i < 2u; ++i) {
+        pixels[i].pixel.color = CombineCycleResult{80 + i, 90 + i, 100 + i, 200};
+        pixels[i].pixel.coverage = 4u;
+        pixels[i].pixel.blender_alpha = 200u;
+        pixels[i].pixel.framebuffer_coverage = static_cast<uint8_t>(4u + i);
+        pixels[i].pixel.covered = true;
+        pixels[i].pixel.blend_enable = true;
+        pixels[i].blender_inputs.memory = CombineRgba(200, 160, 120, 0);
+        pixels[i].blender_inputs.memory_alpha = 160;
+        pixels[i].z_address = 8u + static_cast<uint32_t>(i) * 8u;
+        pixels[i].pixel_delta_z = 12u;
+    }
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderPipelineResult output[2]{};
+    assert(blend_and_write_rdp_pixel_row_rgba16(
+        view, 2u, 0u, pixels, 2u, mode, &memory, true,
+        &history, output));
+    assert(output[0].cycle_count == 2u && output[1].cycle_count == 2u);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(16u));
+
+    for (uint16_t i = 0; i < 2u; ++i) {
+        Rgba8 color{};
+        uint8_t coverage = 0u;
+        assert(read_framebuffer_pixel(view, i, 2u, &color));
+        assert(read_framebuffer_coverage_rgba16(
+            view, i, 2u, &memory, true, &coverage));
+        assert(color.r == 206u && color.g == 165u && color.b == 123u);
+        assert(coverage == static_cast<uint8_t>(4u + i));
+    }
+
+    // A failure in the second pixel leaves the first pixel, outputs and
+    // Delta-Z history unchanged because the complete row is preflighted.
+    RdpBlenderModePixelInput invalid[2] = {pixels[0], pixels[1]};
+    invalid[1].pixel.covered = false;
+    RdpBlenderPipelineResult unchanged[2]{};
+    unchanged[0].cycle_count = 7u;
+    unchanged[1].cycle_count = 8u;
+    RdpBlenderShiftHistory unchanged_history{};
+    unchanged_history.previous_rawdzmem = 3u;
+    assert(!blend_and_write_rdp_pixel_row_rgba16(
+        view, 3u, 0u, invalid, 2u, mode, &memory, true,
+        &unchanged_history, unchanged));
+    assert(unchanged_history.previous_rawdzmem == 3u);
+    assert(unchanged[0].cycle_count == 7u && unchanged[1].cycle_count == 8u);
+    for (uint16_t i = 0; i < 2u; ++i) {
+        Rgba8 color{};
+        assert(read_framebuffer_pixel(view, i, 3u, &color));
+        assert(color.r == 0u && color.g == 0u && color.b == 0u);
+    }
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -4076,6 +4155,7 @@ int main() {
     test_framebuffer_rgba16_color_and_coverage_write();
     test_framebuffer_rgba16_coverage_reads_shared_hidden_bits();
     test_framebuffer_view_rejects_unsupported_images();
+    test_framebuffer_blender_row_transaction();
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
