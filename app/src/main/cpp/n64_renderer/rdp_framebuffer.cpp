@@ -548,6 +548,33 @@ bool process_rdp_blender_framebuffer_row_rgba16(
     return success;
 }
 
+bool process_rdp_blender_triangle_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    const RdpPixelResult* triangle_pixels,
+    const RdpBlenderInputs* blender_sources, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, bool image_read_enable,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output) {
+    if (!triangle_pixels || !blender_sources ||
+        pixel_count == 0u || !output)
+        return false;
+
+    RdpBlenderModePixelInput* pixels =
+        new (std::nothrow) RdpBlenderModePixelInput[pixel_count]();
+    if (!pixels) return false;
+
+    bool success = prepare_rdp_blender_mode_pixel_row(
+        triangle_pixels, blender_sources, pixel_count, pixels);
+    if (success) {
+        success = process_rdp_blender_framebuffer_row_rgba16(
+            view, y, x_start, pixels, pixel_count, mode, memory,
+            z_compare_enable, image_read_enable, history, output);
+    }
+    delete[] pixels;
+    return success;
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,

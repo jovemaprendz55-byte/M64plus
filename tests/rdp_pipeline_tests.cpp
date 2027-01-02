@@ -3264,6 +3264,70 @@ void test_rdp_blender_framebuffer_row_pipeline() {
            still_stored.b == 123u);
 }
 
+void test_rdp_triangle_to_blender_framebuffer_row() {
+    std::vector<uint8_t> rdram(256u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 1u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+
+    // Framebuffer currently holds coverage 3. Z memory has already been
+    // updated to Delta-Z 8, but the triangle result captured old Delta-Z 4.
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{200u, 160u, 120u, 0u}, &memory, 3u));
+    assert(memory.write_z(8u, 800u, 8u));
+
+    RdpPixelResult triangle_pixel{};
+    triangle_pixel.color = CombineCycleResult{80, 90, 100, 128};
+    triangle_pixel.coverage = 4u;
+    triangle_pixel.blender_alpha = 128u;
+    triangle_pixel.framebuffer_coverage = 5u;
+    triangle_pixel.covered = true;
+    triangle_pixel.blend_enable = true;
+    triangle_pixel.z_address = 8u;
+    triangle_pixel.pixel_delta_z = 8u;
+    triangle_pixel.raw_memory_delta_z = rdp_dz_encode_4(4u);
+    triangle_pixel.raw_memory_delta_z_valid = true;
+
+    RdpBlenderInputs sources{};
+    sources.pixel = CombineRgba(1, 2, 3, 4);
+    sources.shade = CombineRgba(10, 20, 30, 255);
+
+    RdpBlenderModeState mode{};
+    mode.cycle_type = 0u;
+    mode.cycle[0].p = 0u;
+    mode.cycle[0].m = 1u;
+    mode.cycle[0].a = 0u;
+    mode.cycle[0].b = 1u; // Memory coverage enables the special shifter path.
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderPipelineResult output[1]{};
+    assert(process_rdp_blender_triangle_row_rgba16(
+        view, 0u, 0u, &triangle_pixel, &sources, 1u, mode, &memory,
+        true, true, &history, output));
+    assert(output[0].cycle_count == 1u);
+    // dzpixenc=3 and saved old rawdzmem=2 gives shift_a=1.
+    // Rereading the already-updated memory value 8 would give shift_a=0.
+    assert(output[0].cycle[0].weight_a == 8u);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(4u));
+
+    Rgba8 result{};
+    uint8_t stored_coverage = 0u;
+    assert(read_framebuffer_pixel(view, 0u, 0u, &result));
+    assert(read_framebuffer_coverage_rgba16(
+        view, 0u, 0u, &memory, true, &stored_coverage));
+    assert(stored_coverage == 5u);
+    assert(result.r >= 0u && result.g >= 0u && result.b >= 0u);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -4375,6 +4439,7 @@ int main() {
     test_framebuffer_rgba16_coverage_reads_shared_hidden_bits();
     test_framebuffer_view_rejects_unsupported_images();
     test_framebuffer_blender_row_transaction();
+    test_rdp_triangle_to_blender_framebuffer_row();
     test_framebuffer_blender_memory_row_load();
     test_rdp_blender_framebuffer_row_pipeline();
     test_combine_mode_decode();

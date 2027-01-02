@@ -117,6 +117,16 @@ bool process_rdp_blender_framebuffer_row_rgba16(
     bool z_compare_enable, bool image_read_enable,
     RdpBlenderShiftHistory* history,
     RdpBlenderPipelineResult* output);
+// Triangle-result overload: transfers the Z-stage metadata into Blender row
+// inputs automatically, then loads memory, blends, and writes the framebuffer.
+bool process_rdp_blender_triangle_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    const RdpPixelResult* triangle_pixels,
+    const RdpBlenderInputs* blender_sources, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, bool image_read_enable,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
