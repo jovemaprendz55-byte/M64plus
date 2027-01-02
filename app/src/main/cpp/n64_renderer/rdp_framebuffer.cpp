@@ -516,6 +516,38 @@ bool read_framebuffer_blender_memory_row_rgba16(
     return success;
 }
 
+bool process_rdp_blender_framebuffer_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, bool image_read_enable,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output) {
+    if (!pixels || pixel_count == 0u || !memory || !history || !output)
+        return false;
+
+    RdpBlenderModePixelInput* candidate =
+        new (std::nothrow) RdpBlenderModePixelInput[pixel_count]();
+    if (!candidate) return false;
+    for (uint16_t i = 0; i < pixel_count; ++i)
+        candidate[i] = pixels[i];
+
+    bool success = read_framebuffer_blender_memory_row_rgba16(
+        view, y, x_start, memory, image_read_enable, candidate, pixel_count);
+    if (success) {
+        success = blend_and_write_rdp_pixel_row_rgba16(
+            view, y, x_start, candidate, pixel_count, mode, memory,
+            z_compare_enable, history, output);
+    }
+    if (success) {
+        for (uint16_t i = 0; i < pixel_count; ++i)
+            pixels[i] = candidate[i];
+    }
+
+    delete[] candidate;
+    return success;
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,

@@ -107,6 +107,16 @@ bool blend_and_write_rdp_pixel_row_rgba16(
     const RdpBlenderModeState& mode, RdpDepthMemory* memory,
     bool z_compare_enable, RdpBlenderShiftHistory* history,
     RdpBlenderPipelineResult* output);
+// Complete row operation: load prior framebuffer color/coverage, execute the
+// decoded Blender mode with Delta-Z history, then commit final RGBA16 pixels.
+// Per-pixel inputs, result array and history are committed only on success.
+bool process_rdp_blender_framebuffer_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    RdpBlenderModePixelInput* pixels, uint16_t pixel_count,
+    const RdpBlenderModeState& mode, RdpDepthMemory* memory,
+    bool z_compare_enable, bool image_read_enable,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);

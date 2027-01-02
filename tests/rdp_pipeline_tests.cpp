@@ -3135,6 +3135,97 @@ void test_framebuffer_blender_memory_row_load() {
     assert(pixels[1].z_address == before[1].z_address);
 }
 
+void test_rdp_blender_framebuffer_row_pipeline() {
+    std::vector<uint8_t> rdram(256u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 2u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+    assert(memory.write_z(8u, 1000u, 8u));
+    assert(memory.write_z(16u, 1100u, 16u));
+
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{200u, 160u, 120u, 0u}, &memory, 3u));
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 1u, 0u, Rgba8{100u, 80u, 60u, 0u}, &memory, 5u));
+
+    RdpBlenderModeState mode{};
+    mode.cycle_type = 1u;
+    mode.cycle[0].p = 0u;
+    mode.cycle[0].m = 1u;
+    mode.cycle[0].a = 0u;
+    mode.cycle[0].b = 1u;
+    mode.cycle[1] = mode.cycle[0];
+    mode.color_on_cvg = true;
+
+    RdpBlenderModePixelInput pixels[2]{};
+    for (uint16_t i = 0; i < 2u; ++i) {
+        pixels[i].pixel.color = CombineCycleResult{80 + i, 90 + i, 100 + i, 200};
+        pixels[i].pixel.coverage = 4u;
+        pixels[i].pixel.blender_alpha = 200u;
+        pixels[i].pixel.framebuffer_coverage = static_cast<uint8_t>(4u + i);
+        pixels[i].pixel.covered = true;
+        pixels[i].pixel.blend_enable = true;
+        pixels[i].z_address = 8u + static_cast<uint32_t>(i) * 8u;
+        pixels[i].pixel_delta_z = 12u;
+        // No memory color/coverage is supplied: the pipeline loads it itself.
+        pixels[i].blender_inputs.memory = CombineRgba(1, 2, 3, 4);
+        pixels[i].blender_inputs.memory_alpha = 0;
+        pixels[i].blender_inputs.pixel = CombineRgba(9, 9, 9, 9);
+    }
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderPipelineResult output[2]{};
+    assert(process_rdp_blender_framebuffer_row_rgba16(
+        view, 0u, 0u, pixels, 2u, mode, &memory, true, true,
+        &history, output));
+    assert(output[0].cycle_count == 2u && output[1].cycle_count == 2u);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(16u));
+    assert(pixels[0].blender_inputs.memory.r == 206 &&
+           pixels[0].blender_inputs.memory.g == 165 &&
+           pixels[0].blender_inputs.memory.b == 123);
+    assert(pixels[0].blender_inputs.memory_alpha == (3 << 5));
+    assert(pixels[1].blender_inputs.memory_alpha == (5 << 5));
+
+    for (uint16_t i = 0; i < 2u; ++i) {
+        Rgba8 color{};
+        uint8_t coverage = 0u;
+        assert(read_framebuffer_pixel(view, i, 0u, &color));
+        assert(read_framebuffer_coverage_rgba16(
+            view, i, 0u, &memory, true, &coverage));
+        assert(color.r == 206u && color.g == 165u && color.b == 123u);
+        assert(coverage == static_cast<uint8_t>(4u + i));
+    }
+
+    // An invalid second pixel must not update the caller inputs, history,
+    // outputs, or the first pixel's framebuffer bytes.
+    RdpBlenderModePixelInput invalid[2] = {pixels[0], pixels[1]};
+    invalid[1].pixel.covered = false;
+    const int32_t memory_red_before = pixels[0].blender_inputs.memory.r;
+    const uint8_t history_before = history.previous_rawdzmem;
+    RdpBlenderPipelineResult unchanged[2]{};
+    unchanged[0].cycle_count = 7u;
+    unchanged[1].cycle_count = 8u;
+    assert(!process_rdp_blender_framebuffer_row_rgba16(
+        view, 0u, 0u, invalid, 2u, mode, &memory, true, true,
+        &history, unchanged));
+    assert(pixels[0].blender_inputs.memory.r == memory_red_before);
+    assert(history.previous_rawdzmem == history_before);
+    assert(unchanged[0].cycle_count == 7u && unchanged[1].cycle_count == 8u);
+    Rgba8 still_stored{};
+    assert(read_framebuffer_pixel(view, 0u, 0u, &still_stored));
+    assert(still_stored.r == 206u && still_stored.g == 165u &&
+           still_stored.b == 123u);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -4238,6 +4329,7 @@ int main() {
     test_framebuffer_view_rejects_unsupported_images();
     test_framebuffer_blender_row_transaction();
     test_framebuffer_blender_memory_row_load();
+    test_rdp_blender_framebuffer_row_pipeline();
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
