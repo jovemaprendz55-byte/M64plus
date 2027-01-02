@@ -3284,6 +3284,86 @@ void test_rdp_blender_framebuffer_row_pipeline() {
            still_stored.b == 123u);
 }
 
+void test_rdp_triangle_scanline_end_to_end() {
+    std::vector<uint8_t> rdram(256u, 0u);
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+
+    RdpState state{};
+    state.color_image.format = 0u;
+    state.color_image.size = 2u;
+    state.color_image.width = 1u;
+    state.color_image.address = 0x40u;
+    state.depth_address = 8u;
+    state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
+    state.depth_mode.z_source_primitive = true;
+    state.depth_mode.z_compare_enable = true;
+    state.depth_mode.z_update_enable = true;
+    state.primitive_z_15 = 100u;
+    state.primitive_delta_z = 8u;
+    state.blender_mode.cycle_type = 0u;
+    state.blender_mode.cvg_dest = 0u;
+    state.blender_mode.antialias_enable = true;
+    state.blender_mode.image_read_enable = true;
+    state.blender_mode.cvg_times_alpha = true;
+    state.blender_mode.alpha_cvg_select = true;
+    state.blender_mode.cycle[0].p = 0u;
+    state.blender_mode.cycle[0].m = 1u;
+    state.blender_mode.cycle[0].a = 0u;
+    state.blender_mode.cycle[0].b = 1u;
+
+    FramebufferView view{};
+    assert(create_framebuffer_view(
+        rdram.data(), rdram.size(), state.color_image, &view));
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{200u, 160u, 120u, 0u}, &memory, 3u));
+    assert(memory.write_z(8u, 830u, 4u));
+
+    TriangleSubscanlineSpan spans[4]{};
+    for (int row = 0; row < 4; ++row) {
+        spans[row].valid = true;
+        spans[row].left_subpixel = 0;
+        spans[row].right_subpixel = 8;
+    }
+    TriangleEdgeSetup edges{};
+    edges.yh = 0; edges.ym = 4; edges.yl = 8;
+    TriangleDepthCoefficients depth{};
+    depth.z = 0x00100000;
+    depth.dzdx = 0x00040000;
+    CombineInputs pixel_inputs[1]{};
+    pixel_inputs[0].shade = CombineRgba(0x20, 0x40, 0x60, 0x80);
+    pixel_inputs[0].scale = CombineRgba(255, 255, 255, 0);
+    pixel_inputs[0].lod_fraction = 255;
+
+    RdpBlenderInputs blender_sources[1]{};
+    blender_sources[0].blend_register = CombineRgba(20, 30, 40, 255);
+    blender_sources[0].fog_register = CombineRgba(5, 10, 15, 255);
+    blender_sources[0].shade = CombineRgba(0x20, 0x40, 0x60, 0x80);
+
+    RdpBlenderShiftHistory history{};
+    RdpBlenderPipelineResult output[1]{};
+    assert(rasterize_rdp_triangle_blender_row_rgba16(
+        view, spans, 1u, edges, depth, 0, nullptr, state,
+        pixel_inputs, &memory, 0u, blender_sources, &history, output));
+
+    assert(output[0].cycle_count == 1u);
+    assert(output[0].cycle[0].weight_a == 8u);
+    assert(history.previous_rawdzmem == rdp_dz_encode_4(4u));
+
+    Rgba8 final_color{};
+    uint8_t final_coverage = 0u;
+    uint32_t stored_z = 0u;
+    uint16_t stored_delta_z = 0u;
+    assert(read_framebuffer_pixel(view, 0u, 0u, &final_color));
+    assert(read_framebuffer_coverage_rgba16(
+        view, 0u, 0u, &memory, true, &final_coverage));
+    assert(memory.read_z(8u, &stored_z, &stored_delta_z));
+    assert(final_coverage == 7u);
+    assert(stored_delta_z == 8u);
+}
+
 void test_rdp_triangle_to_blender_framebuffer_row() {
     std::vector<uint8_t> rdram(256u, 0u);
     ImageState image{};
@@ -4464,6 +4544,7 @@ int main() {
     test_framebuffer_view_rejects_unsupported_images();
     test_framebuffer_blender_row_transaction();
     test_rdp_triangle_to_blender_framebuffer_row();
+    test_rdp_triangle_scanline_end_to_end();
     test_framebuffer_blender_memory_row_load();
     test_rdp_blender_framebuffer_row_pipeline();
     test_combine_mode_decode();

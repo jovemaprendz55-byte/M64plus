@@ -581,6 +581,120 @@ bool process_rdp_blender_triangle_row_rgba16(
     return success;
 }
 
+bool rasterize_rdp_triangle_blender_row_rgba16(
+    const FramebufferView& view,
+    const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+    const TriangleEdgeSetup& edges,
+    const TriangleDepthCoefficients& depth_coefficients,
+    int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+    const RdpState& state, const CombineInputs* pixel_inputs,
+    RdpDepthMemory* memory, uint16_t pixel_y,
+    const RdpBlenderInputs* blender_sources,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output) {
+    if (!spans || framebuffer_width == 0u || !pixel_inputs ||
+        !blender_sources || !memory || !history || !output ||
+        !valid_view(view) || view.size != 2u ||
+        state.color_image.width != framebuffer_width ||
+        view.width != framebuffer_width ||
+        state.color_image.address != view.address ||
+        state.color_image.format != view.format ||
+        state.color_image.size != view.size ||
+        state.blender_mode.cycle_type > 1u ||
+        state.blender_mode.cvg_dest > 3u ||
+        !memory->is_bound_to_rdram(view.rdram, view.rdram_size))
+        return false;
+
+    uint8_t* geometric_coverage =
+        new (std::nothrow) uint8_t[framebuffer_width]();
+    uint8_t* memory_coverage =
+        new (std::nothrow) uint8_t[framebuffer_width]();
+    RdpPixelResult* triangle_pixels =
+        new (std::nothrow) RdpPixelResult[framebuffer_width]();
+    RdpBlenderModePixelInput* blender_pixels =
+        new (std::nothrow) RdpBlenderModePixelInput[framebuffer_width]();
+    RdpBlenderPipelineResult* staged_output =
+        new (std::nothrow) RdpBlenderPipelineResult[framebuffer_width]();
+    if (!geometric_coverage || !memory_coverage || !triangle_pixels ||
+        !blender_pixels || !staged_output) {
+        delete[] geometric_coverage;
+        delete[] memory_coverage;
+        delete[] triangle_pixels;
+        delete[] blender_pixels;
+        delete[] staged_output;
+        return false;
+    }
+
+    bool success = true;
+    for (uint16_t x = 0; x < framebuffer_width; ++x) {
+        geometric_coverage[x] = triangle_pixel_coverage_value(spans, x);
+        if (geometric_coverage[x] > 8u) {
+            success = false;
+            break;
+        }
+        blender_pixels[x].pixel.covered = geometric_coverage[x] != 0u;
+        blender_pixels[x].blender_inputs = blender_sources[x];
+    }
+
+    // Load old color/coverage before the depth test. Depth compare and Blender
+    // must see the same pre-writeback framebuffer memory for this pixel.
+    if (success) {
+        success = read_framebuffer_blender_memory_row_rgba16(
+            view, pixel_y, 0u, memory, state.blender_mode.image_read_enable,
+            blender_pixels, framebuffer_width);
+    }
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x) {
+            memory_coverage[x] = geometric_coverage[x] == 0u
+                ? 0u : static_cast<uint8_t>(
+                    blender_pixels[x].blender_inputs.memory_alpha >> 5);
+        }
+        success = evaluate_triangle_pixel_row_with_depth(
+            spans, framebuffer_width, edges, depth_coefficients,
+            sample_y_10_2, sample_x_16_16, state,
+            state.blender_mode.cycle_type == 1u,
+            pixel_inputs, memory, pixel_y, memory_coverage,
+            state.blender_mode.antialias_enable,
+            state.blender_mode.force_blend,
+            triangle_pixels, true);
+    }
+
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x) {
+            blender_pixels[x].pixel = triangle_pixels[x];
+            blender_pixels[x].z_address = triangle_pixels[x].z_address;
+            blender_pixels[x].pixel_delta_z =
+                triangle_pixels[x].pixel_delta_z;
+        }
+        success = preflight_rdp_triangle_z_row(
+            state, memory, triangle_pixels, framebuffer_width);
+    }
+
+    RdpBlenderShiftHistory candidate_history = *history;
+    if (success) {
+        success = blend_and_write_rdp_pixel_row_rgba16(
+            view, pixel_y, 0u, blender_pixels, framebuffer_width,
+            state.blender_mode, memory, state.depth_mode.z_compare_enable,
+            &candidate_history, staged_output);
+    }
+    if (success) {
+        success = commit_rdp_triangle_z_row(
+            state, memory, triangle_pixels, framebuffer_width);
+    }
+    if (success) {
+        for (uint16_t x = 0; x < framebuffer_width; ++x)
+            output[x] = staged_output[x];
+        *history = candidate_history;
+    }
+
+    delete[] geometric_coverage;
+    delete[] memory_coverage;
+    delete[] triangle_pixels;
+    delete[] blender_pixels;
+    delete[] staged_output;
+    return success;
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,

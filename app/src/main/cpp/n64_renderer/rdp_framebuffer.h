@@ -127,6 +127,20 @@ bool process_rdp_blender_triangle_row_rgba16(
     bool z_compare_enable, bool image_read_enable,
     RdpBlenderShiftHistory* history,
     RdpBlenderPipelineResult* output);
+// Complete one RGBA16 triangle scanline. Coverage/depth and combiner are
+// evaluated first, Blender/framebuffer writes follow, and staged Z writes
+// commit only after the color row succeeds.
+bool rasterize_rdp_triangle_blender_row_rgba16(
+    const FramebufferView& view,
+    const TriangleSubscanlineSpan spans[4], uint16_t framebuffer_width,
+    const TriangleEdgeSetup& edges,
+    const TriangleDepthCoefficients& depth_coefficients,
+    int16_t sample_y_10_2, const int32_t* sample_x_16_16,
+    const RdpState& state, const CombineInputs* pixel_inputs,
+    RdpDepthMemory* memory, uint16_t pixel_y,
+    const RdpBlenderInputs* blender_sources,
+    RdpBlenderShiftHistory* history,
+    RdpBlenderPipelineResult* output);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);

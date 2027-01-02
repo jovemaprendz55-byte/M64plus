@@ -337,6 +337,11 @@ bool evaluate_triangle_depth_test_row(
         const RdpPixelResult* coverage_source = nullptr,
         bool defer_z_writeback = false);
 
+// Validates all deferred Z writes without changing depth memory.
+bool preflight_rdp_triangle_z_row(const RdpState& state,
+                                 RdpDepthMemory* depth_memory,
+                                 const RdpPixelResult* pixels,
+                                 uint16_t pixel_count);
 // Commits Z updates staged by evaluate_triangle_pixel_row_with_depth(..., true).
 // The whole row is preflighted before the first Z write.
 bool commit_rdp_triangle_z_row(const RdpState& state,

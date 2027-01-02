@@ -645,15 +645,16 @@ bool evaluate_triangle_pixel_row_with_depth(
     return success;
 }
 
-bool commit_rdp_triangle_z_row(const RdpState& state,
-                               RdpDepthMemory* depth_memory,
-                               const RdpPixelResult* pixels,
-                               uint16_t pixel_count) {
+bool preflight_rdp_triangle_z_row(const RdpState& state,
+                                 RdpDepthMemory* depth_memory,
+                                 const RdpPixelResult* pixels,
+                                 uint16_t pixel_count) {
     if (!pixels || pixel_count == 0u || !depth_memory)
         return false;
     if (!state.depth_mode.z_update_enable) return true;
 
-    // Preflight every pending write before mutating the Z image.
+    // Check every pending address and visible/hidden encoding before any
+    // color or depth writeback is attempted.
     for (uint16_t x = 0; x < pixel_count; ++x) {
         if (!pixels[x].covered) continue;
         uint32_t old_z = 0u;
@@ -668,6 +669,17 @@ bool commit_rdp_triangle_z_row(const RdpState& state,
                 &visible, &hidden))
             return false;
     }
+    return true;
+}
+
+bool commit_rdp_triangle_z_row(const RdpState& state,
+                               RdpDepthMemory* depth_memory,
+                               const RdpPixelResult* pixels,
+                               uint16_t pixel_count) {
+    if (!preflight_rdp_triangle_z_row(
+            state, depth_memory, pixels, pixel_count))
+        return false;
+    if (!state.depth_mode.z_update_enable) return true;
 
     for (uint16_t x = 0; x < pixel_count; ++x) {
         if (!pixels[x].covered) continue;
