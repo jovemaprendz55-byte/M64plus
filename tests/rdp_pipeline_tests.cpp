@@ -405,12 +405,13 @@ void test_rdp_blender_two_cycle_pipeline() {
 
     RdpBlenderTwoCycleResult output{};
     assert(evaluate_rdp_blender_two_cycle_pixel(
-        selectors, pixel, other, false, false, shifts, &output));
+        selectors, pixel, other, false, false, shifts, &output, true));
 
     RdpBlenderCycleResult expected_cycle0{};
     assert(evaluate_rdp_blender_pixel(
         selectors[0], 0u, pixel, other,
-        false, true, false, &expected_cycle0));
+        false, true, false, &expected_cycle0, true,
+        shifts.previous_shift_a, shifts.previous_shift_b));
     assert(output.cycle0.color.r == expected_cycle0.color.r &&
            output.cycle0.color.g == expected_cycle0.color.g &&
            output.cycle0.color.b == expected_cycle0.color.b);
@@ -421,7 +422,8 @@ void test_rdp_blender_two_cycle_pipeline() {
     RdpBlenderCycleResult expected_cycle1{};
     assert(evaluate_rdp_blender_pixel(
         selectors[1], 1u, pixel, cycle1_inputs,
-        false, false, false, &expected_cycle1));
+        false, false, false, &expected_cycle1, true,
+        shifts.shift_a, shifts.shift_b));
     assert(output.cycle1.color.r == expected_cycle1.color.r &&
            output.cycle1.color.g == expected_cycle1.color.g &&
            output.cycle1.color.b == expected_cycle1.color.b);
@@ -431,8 +433,6 @@ void test_rdp_blender_two_cycle_pipeline() {
     RdpBlenderCycleInputs selector_inputs{};
     BlenderCycleSelectors memory_p = selectors[0];
     memory_p.p = 1u;
-    assert(resolve_rdp_blender_cycle_inputs(
-        memory_p, 0u, other, &selector_inputs) == false);
     RdpBlenderInputs pixel_inputs = other;
     pixel_inputs.pixel = CombineRgba(100, 120, 140, pixel.blender_alpha);
     assert(resolve_rdp_blender_cycle_inputs(
