@@ -571,7 +571,8 @@ bool evaluate_triangle_pixel_row_with_depth(
         const uint8_t* memory_coverage, bool antialias_enable, bool force_blend,
         RdpPixelResult* pixels) {
     if (!spans || framebuffer_width == 0u || !pixel_inputs ||
-        !depth_memory || !memory_coverage || !pixels)
+        !depth_memory || !memory_coverage || !pixels ||
+        state.blender_mode.cvg_dest > 3u)
         return false;
 
     RdpPixelResult* color_row =
