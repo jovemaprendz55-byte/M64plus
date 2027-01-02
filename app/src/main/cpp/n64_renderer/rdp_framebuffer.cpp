@@ -3,6 +3,7 @@
 #include "rdp_triangle.h"
 
 #include <limits>
+#include <new>
 
 namespace n64vk { namespace rdp {
 namespace {
@@ -462,6 +463,56 @@ bool blend_and_write_rdp_pixel_row_rgba16(
         *history = next_history;
     }
     delete[] evaluated;
+    return success;
+}
+
+bool read_framebuffer_blender_memory_row_rgba16(
+    const FramebufferView& view, uint32_t y, uint32_t x_start,
+    const RdpDepthMemory* memory, bool image_read_enable,
+    RdpBlenderModePixelInput* pixels, uint16_t pixel_count) {
+    if (!pixels || pixel_count == 0u || !memory ||
+        !valid_view(view) || view.size != 2u ||
+        !memory->is_bound_to_rdram(view.rdram, view.rdram_size) ||
+        x_start > view.width ||
+        pixel_count > static_cast<uint32_t>(view.width) - x_start)
+        return false;
+
+    RdpBlenderModePixelInput* candidate =
+        new (std::nothrow) RdpBlenderModePixelInput[pixel_count]();
+    if (!candidate) return false;
+    for (uint16_t i = 0; i < pixel_count; ++i)
+        candidate[i] = pixels[i];
+
+    bool success = true;
+    for (uint16_t i = 0; i < pixel_count && success; ++i) {
+        Rgba8 color{};
+        uint8_t coverage = 0u;
+        const uint32_t x = x_start + i;
+        if (!read_framebuffer_pixel(view, x, y, &color) ||
+            !read_framebuffer_coverage_rgba16(
+                view, x, y, memory, image_read_enable, &coverage)) {
+            success = false;
+            break;
+        }
+
+        candidate[i].blender_inputs.memory = CombineRgba(
+            static_cast<int32_t>(color.r),
+            static_cast<int32_t>(color.g),
+            static_cast<int32_t>(color.b),
+            static_cast<int32_t>(color.a));
+        if (!set_rdp_blender_memory_coverage(
+                coverage, image_read_enable,
+                &candidate[i].blender_inputs)) {
+            success = false;
+            break;
+        }
+    }
+
+    if (success) {
+        for (uint16_t i = 0; i < pixel_count; ++i)
+            pixels[i] = candidate[i];
+    }
+    delete[] candidate;
     return success;
 }
 

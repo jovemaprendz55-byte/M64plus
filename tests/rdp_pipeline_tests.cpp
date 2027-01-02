@@ -3075,6 +3075,66 @@ void test_framebuffer_blender_row_transaction() {
     assert(edge_history.previous_rawdzmem == 4u);
 }
 
+void test_framebuffer_blender_memory_row_load() {
+    std::vector<uint8_t> rdram(256u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 2u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore hidden_bits;
+    assert(hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory memory;
+    assert(memory.initialize(rdram.data(), rdram.size(), hidden_bits));
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{200u, 160u, 120u, 0u}, &memory, 3u));
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 1u, 0u, Rgba8{100u, 80u, 60u, 0u}, &memory, 5u));
+
+    RdpBlenderModePixelInput pixels[2]{};
+    pixels[0].pixel.color = CombineCycleResult{10, 20, 30, 40};
+    pixels[0].pixel.covered = true;
+    pixels[0].z_address = 8u;
+    pixels[0].pixel_delta_z = 12u;
+    pixels[0].blender_inputs.pixel = CombineRgba(50, 60, 70, 80);
+    pixels[1].pixel.color = CombineCycleResult{90, 100, 110, 120};
+    pixels[1].pixel.covered = true;
+    pixels[1].z_address = 16u;
+    pixels[1].pixel_delta_z = 20u;
+    pixels[1].blender_inputs.pixel = CombineRgba(130, 140, 150, 160);
+
+    assert(read_framebuffer_blender_memory_row_rgba16(
+        view, 0u, 0u, &memory, true, pixels, 2u));
+    assert(pixels[0].blender_inputs.memory.r == 206 &&
+           pixels[0].blender_inputs.memory.g == 165 &&
+           pixels[0].blender_inputs.memory.b == 123);
+    assert(pixels[0].blender_inputs.memory_alpha == (3 << 5));
+    assert(pixels[1].blender_inputs.memory.r == 99 &&
+           pixels[1].blender_inputs.memory.g == 82 &&
+           pixels[1].blender_inputs.memory.b == 58);
+    assert(pixels[1].blender_inputs.memory_alpha == (5 << 5));
+
+    // With image-read disabled, memory coverage is forced to full (7).
+    assert(read_framebuffer_blender_memory_row_rgba16(
+        view, 0u, 0u, &memory, false, pixels, 2u));
+    assert(pixels[0].blender_inputs.memory_alpha == 224);
+    assert(pixels[1].blender_inputs.memory_alpha == 224);
+
+    // Invalid range/read requests leave all per-pixel Blender state untouched.
+    const RdpBlenderModePixelInput before[2] = {pixels[0], pixels[1]};
+    assert(!read_framebuffer_blender_memory_row_rgba16(
+        view, 0u, 1u, &memory, true, pixels, 2u));
+    assert(pixels[0].blender_inputs.memory.r ==
+           before[0].blender_inputs.memory.r);
+    assert(pixels[1].blender_inputs.memory.r ==
+           before[1].blender_inputs.memory.r);
+    assert(pixels[0].pixel.color.r == before[0].pixel.color.r);
+    assert(pixels[1].z_address == before[1].z_address);
+}
+
 void test_framebuffer_view_rejects_unsupported_images() {
     std::vector<uint8_t> rdram(64, 0);
     ImageState image{};
@@ -4177,6 +4237,7 @@ int main() {
     test_framebuffer_rgba16_coverage_reads_shared_hidden_bits();
     test_framebuffer_view_rejects_unsupported_images();
     test_framebuffer_blender_row_transaction();
+    test_framebuffer_blender_memory_row_load();
     test_combine_mode_decode();
     test_combine_equation();
     test_combine_input_resolution();
