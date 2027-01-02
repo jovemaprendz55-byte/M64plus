@@ -3080,8 +3080,8 @@ void test_framebuffer_blender_row_transaction() {
     RdpBlenderPipelineResult sparse_output[2]{};
     RdpBlenderShiftHistory sparse_history{};
     sparse_history.previous_rawdzmem = 3u;
-    assert(blend_and_write_rdp_pixel_row_rgba16(
-        view, 3u, 0u, sparse, 2u, mode, &memory, true,
+    assert(process_rdp_blender_framebuffer_row_rgba16(
+        view, 3u, 0u, sparse, 2u, mode, &memory, true, true,
         &sparse_history, sparse_output));
     assert(sparse_output[0].cycle_count == 2u);
     assert(sparse_output[1].cycle_count == 0u);
