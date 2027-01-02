@@ -276,6 +276,46 @@ bool read_framebuffer_coverage_rgba16(
     return true;
 }
 
+bool write_framebuffer_pixel_and_coverage_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const Rgba8& color, RdpDepthMemory* memory, uint8_t coverage) {
+    if (!memory || coverage > 7u || !valid_view(view) || view.size != 2u ||
+        !memory->is_bound_to_rdram(view.rdram, view.rdram_size))
+        return false;
+
+    uint32_t address0 = 0u;
+    uint32_t address1 = 0u;
+    if (!pixel_byte_address(view, x, y, 0u, &address0) ||
+        !pixel_byte_address(view, x, y, 1u, &address1) ||
+        (address0 & 1u) != 0u)
+        return false;
+
+    // Validate the sideband word before changing either storage domain.
+    uint8_t previous_hidden = 0u;
+    if (!memory->read_hidden_bits(address0, &previous_hidden))
+        return false;
+
+    const uint16_t packed = static_cast<uint16_t>(
+        ((static_cast<uint16_t>(color.r) >> 3u) << 11u) |
+        ((static_cast<uint16_t>(color.g) >> 3u) << 6u) |
+        ((static_cast<uint16_t>(color.b) >> 3u) << 1u) |
+        ((coverage >> 2u) & 1u));
+    const size_t high_offset = rdram_host_byte_offset(address0);
+    const size_t low_offset = rdram_host_byte_offset(address1);
+    if (high_offset >= view.rdram_size || low_offset >= view.rdram_size)
+        return false;
+
+    // write_hidden_bits is now guaranteed to address a valid word and a
+    // two-bit value. Once it succeeds, the preflighted byte stores cannot fail.
+    if (!memory->write_hidden_bits(address0,
+                                   static_cast<uint8_t>(coverage & 3u)))
+        return false;
+    view.rdram[high_offset] = static_cast<uint8_t>(packed >> 8u);
+    view.rdram[low_offset] = static_cast<uint8_t>(packed & 0xffu);
+    return true;
+}
+
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,
