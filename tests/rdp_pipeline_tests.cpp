@@ -3208,12 +3208,17 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     TriangleDepthCoefficients depth{};
     depth.z = 0x00100000;
     depth.dzdx = 0x00040000;
-    const uint8_t memory_coverage[1] = {0};
+    const uint8_t memory_coverage[1] = {3};
+
+    // The alpha-to-coverage stage must run before depth comparison. Reducing
+    // pixel coverage from eight to four prevents an otherwise false overflow.
+    state.blender_mode.cvg_times_alpha = true;
+    state.blender_mode.alpha_cvg_select = true;
 
     std::vector<uint8_t> rdram(64u, 0u);
     RdpDepthMemory memory;
     assert(memory.initialize(rdram.data(), rdram.size()));
-    assert(memory.write_z(8u, 1000u, 8u));
+    assert(memory.write_z(8u, 830u, 8u));
     state.depth_address = 8u;
     state.color_image.width = 1u;
     state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
@@ -3227,9 +3232,10 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(evaluate_triangle_pixel_row_with_depth(
         spans, 1, edges, depth, 0, nullptr, state, false, pixel_inputs,
         &memory, 0, memory_coverage, true, false, pixels));
-    assert(pixels[0].covered && pixels[0].coverage == 8u);
+    assert(pixels[0].covered && pixels[0].coverage == 4u);
+    assert(pixels[0].blender_alpha == 128u);
     assert(pixels[0].framebuffer_coverage == 7u);
-    assert(!pixels[0].blend_enable && pixels[0].coverage_wrap);
+    assert(pixels[0].blend_enable && !pixels[0].coverage_wrap);
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
 
     // A farther opaque pixel is rejected by Z and must not be emitted as covered.
