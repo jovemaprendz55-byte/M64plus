@@ -175,8 +175,8 @@ enum class StateCommandResult : uint8_t {
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output);
 
 // Evaluates one RDP combiner channel using the asymmetric 9-bit A/B/D
-// expansion, 9-bit C multiplier, rounding, and unscaled D add. The result
-// remains unclamped so cycle 0 can feed cycle 1.
+// expansion, signed 9-bit C multiplier, rounding, and unscaled D add. The
+// result remains unclamped so cycle 0 can feed cycle 1.
 bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
                                int32_t d, int32_t* output);
 

@@ -675,7 +675,10 @@ bool evaluate_combine_equation(int32_t a, int32_t b, int32_t c,
     const int32_t expanded_a = expand_combine_abd(a);
     const int32_t expanded_b = expand_combine_abd(b);
     const int32_t expanded_d = expand_combine_abd(d);
-    const int32_t multiplier = static_cast<uint32_t>(c) & 0x1ff;
+    const uint32_t raw_multiplier = static_cast<uint32_t>(c) & 0x1ffu;
+    const int32_t multiplier = (raw_multiplier & 0x100u) != 0u
+        ? static_cast<int32_t>(raw_multiplier) - 0x200
+        : static_cast<int32_t>(raw_multiplier);
     const int32_t product = (expanded_a - expanded_b) * multiplier;
     const int32_t rounded = arithmetic_shift_right_8(product + 0x80);
     *output = rounded + expanded_d;

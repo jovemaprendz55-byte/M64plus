@@ -364,15 +364,15 @@ void test_combine_equation() {
     assert(evaluate_combine_equation(200, 40, 128, 16, &result));
     assert(result == 96);
 
-    // Negative products use arithmetic-floor shifting after the +0x80 bias.
+    // C is a signed 9-bit multiplier; 0x100 represents -1.0.
     assert(evaluate_combine_equation(20, 100, 256, 0, &result));
-    assert(result == -80);
+    assert(result == 80);
 
-    // A/B/D use asymmetric special expansion; C remains an unsigned 9-bit value.
+    // A/B/D use asymmetric expansion; negative C and D remain unclamped.
     assert(evaluate_combine_equation(511, 0, 256, 511, &result));
-    assert(result == -2);
+    assert(result == 0);
     assert(evaluate_combine_equation(384, 0, 256, 0, &result));
-    assert(result == -128);
+    assert(result == 128);
     assert(!evaluate_combine_equation(0, 0, 0, 0, nullptr));
 }
 
@@ -443,7 +443,7 @@ void test_rdp_pixel_evaluation() {
     cycle.alpha_a = 3; cycle.alpha_b = 7; cycle.alpha_c = 0; cycle.alpha_d = 7;
     CombineInputs inputs{};
     inputs.scale = CombineRgba(256, 256, 256, 0);
-    inputs.lod_fraction = 256;
+    inputs.lod_fraction = 255;
 
     RdpPixelResult pixel{};
     assert(evaluate_rdp_pixel(state, false, 5, inputs, &pixel));
