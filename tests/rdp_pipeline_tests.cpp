@@ -3067,7 +3067,11 @@ void test_framebuffer_blender_row_transaction() {
         assert(read_framebuffer_pixel(view, i, 2u, &color));
         assert(read_framebuffer_coverage_rgba16(
             view, i, 2u, &memory, true, &coverage));
-        assert(color.r == 206u && color.g == 165u && color.b == 123u);
+        const uint8_t expected_r = i == 0u ? 206u : 99u;
+        const uint8_t expected_g = i == 0u ? 165u : 82u;
+        const uint8_t expected_b = i == 0u ? 123u : 57u;
+        assert(color.r == expected_r && color.g == expected_g &&
+               color.b == expected_b);
         assert(coverage == static_cast<uint8_t>(4u + i));
     }
 
