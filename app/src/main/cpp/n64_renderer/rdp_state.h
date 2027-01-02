@@ -61,6 +61,12 @@ struct RdpBlenderModeState {
     bool dither_alpha_enable = false, alpha_compare_enable = false;
 };
 bool decode_blender_mode(uint32_t high, uint32_t low, RdpBlenderModeState* output);
+// Resolves SetOtherModes.cvg_dest: clamp, wrap, zap, or save.
+// Coverage values are 3-bit quantities; output is unchanged on invalid input.
+bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
+                                      uint8_t memory_coverage,
+                                      uint8_t pixel_coverage,
+                                      uint8_t* output);
 // Loads the framebuffer's stored 3-bit coverage into the Blender's 8-bit
 // memory-alpha representation. With image_read_enable disabled, RDP memory
 // coverage defaults to full (7). Input is hidden-bit coverage, not RGBA alpha.
