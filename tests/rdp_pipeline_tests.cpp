@@ -3375,6 +3375,24 @@ void test_rdp_triangle_scanline_end_to_end() {
     assert(memory.read_z(8u, &stored_z, &stored_delta_z));
     assert(final_coverage == 7u);
     assert(stored_delta_z == 8u);
+
+    // A Blender selector failure happens after the Z test, but deferred
+    // writeback keeps both framebuffer and depth memory unchanged.
+    RdpState invalid_state = state;
+    invalid_state.blender_mode.cycle[0].p = 4u;
+    const RdpBlenderPipelineResult output_before = output[0];
+    const uint8_t history_before = history.previous_rawdzmem;
+    const uint8_t framebuffer_r_before = final_color.r;
+    assert(!rasterize_rdp_triangle_blender_row_rgba16(
+        view, spans, 1u, edges, depth, 0, nullptr, invalid_state,
+        pixel_inputs, &memory, 0u, blender_sources, &history, output));
+    assert(history.previous_rawdzmem == history_before);
+    assert(output[0].cycle_count == output_before.cycle_count);
+    assert(output[0].cycle[0].color.r == output_before.cycle[0].color.r);
+    assert(read_framebuffer_pixel(view, 0u, 0u, &final_color));
+    assert(final_color.r == framebuffer_r_before);
+    assert(memory.read_z(8u, &stored_z, &stored_delta_z));
+    assert(stored_delta_z == 8u);
 }
 
 void test_rdp_triangle_to_blender_framebuffer_row() {
