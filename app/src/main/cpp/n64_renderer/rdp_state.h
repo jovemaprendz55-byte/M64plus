@@ -67,6 +67,16 @@ bool resolve_rdp_coverage_destination(uint8_t cvg_dest,
                                       uint8_t memory_coverage,
                                       uint8_t pixel_coverage,
                                       uint8_t* output);
+// Applies the RDP cvg_times_alpha and alpha_cvg_select stage.
+// pixel_coverage is the rasterizer's 0..8 coverage count. combiner_alpha is
+// the pre-coverage 0..256 alpha value; 256 represents full-scale alpha.
+// Alpha dithering and chroma-key substitution are separate later/adjacent stages.
+bool resolve_rdp_coverage_and_alpha(uint8_t pixel_coverage,
+                                    uint16_t combiner_alpha,
+                                    bool cvg_times_alpha,
+                                    bool alpha_cvg_select,
+                                    uint8_t* output_coverage,
+                                    uint8_t* output_alpha);
 // Loads the framebuffer's stored 3-bit coverage into the Blender's 8-bit
 // memory-alpha representation. With image_read_enable disabled, RDP memory
 // coverage defaults to full (7). Input is hidden-bit coverage, not RGBA alpha.
