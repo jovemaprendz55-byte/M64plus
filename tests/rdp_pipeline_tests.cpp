@@ -1777,7 +1777,8 @@ void test_triangle_pixel_row_per_pixel_inputs() {
     assert(evaluate_triangle_pixel_row_with_inputs(spans, 2, state, false, inputs, pixels));
     assert(pixels[0].covered && pixels[1].covered);
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
-    assert(pixels[1].color.r == 0x90 && pixels[1].color.g == 0xa0);
+    // Positive C is limited to 255/256, so this larger sample rounds down.
+    assert(pixels[1].color.r == 0x8f && pixels[1].color.g == 0x9f);
     assert(!evaluate_triangle_pixel_row_with_inputs(spans, 0, state, false, inputs, pixels));
     assert(!evaluate_triangle_pixel_row_with_inputs(spans, 2, state, false, nullptr, pixels));
     assert(!evaluate_triangle_pixel_row_with_inputs(spans, 2, state, false, inputs, nullptr));
