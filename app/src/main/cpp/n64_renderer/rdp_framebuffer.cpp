@@ -316,6 +316,32 @@ bool write_framebuffer_pixel_and_coverage_rgba16(
 }
 
 
+bool blend_and_write_rdp_pixel_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpPixelResult& pixel,
+    const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+    const RdpBlenderInputs& other_inputs,
+    bool force_blend, bool color_on_coverage,
+    RdpDepthMemory* memory, RdpBlenderCycleResult* output,
+    bool special_memory_coverage,
+    uint8_t shift_a, uint8_t shift_b) {
+    if (!output || !memory) return false;
+
+    RdpBlenderCycleResult candidate{};
+    if (!evaluate_rdp_blender_pixel(
+            selectors, cycle_index, pixel, other_inputs,
+            force_blend, false, color_on_coverage, &candidate,
+            special_memory_coverage, shift_a, shift_b))
+        return false;
+
+    if (!write_rdp_pixel_result_rgba16(
+            view, x, y, pixel, candidate, memory))
+        return false;
+
+    *output = candidate;
+    return true;
+}
+
 bool write_rdp_pixel_result_rgba16(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpPixelResult& pixel, const RdpBlenderCycleResult& blender,

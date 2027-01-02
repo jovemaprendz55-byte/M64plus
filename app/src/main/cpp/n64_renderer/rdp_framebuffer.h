@@ -72,6 +72,18 @@ bool write_rdp_pixel_result_rgba16(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpPixelResult& pixel, const RdpBlenderCycleResult& blender,
     RdpDepthMemory* memory);
+// Resolves the final Blender cycle and atomically writes the resulting RGBA16
+// pixel plus the depth-tested three-bit coverage. The result is committed only
+// after both Blender evaluation and framebuffer validation succeed.
+bool blend_and_write_rdp_pixel_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpPixelResult& pixel,
+    const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+    const RdpBlenderInputs& other_inputs,
+    bool force_blend, bool color_on_coverage,
+    RdpDepthMemory* memory, RdpBlenderCycleResult* output,
+    bool special_memory_coverage = false,
+    uint8_t shift_a = 0, uint8_t shift_b = 0);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);

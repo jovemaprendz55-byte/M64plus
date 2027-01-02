@@ -3774,6 +3774,35 @@ void test_framebuffer_coverage_reaches_blender_output() {
     pixel.covered = false;
     assert(!write_rdp_pixel_result_rgba16(
         view, 0u, 0u, pixel, result, &memory));
+
+    // Final-cycle helper connects mux resolution, coverage bypass and the
+    // atomic framebuffer write in one transactional call.
+    pixel.covered = true;
+    pixel.framebuffer_coverage = 5u;
+    pixel.blend_enable = true;
+    pixel.coverage_wrap = false;
+    RdpBlenderCycleResult final_output{};
+    assert(blend_and_write_rdp_pixel_rgba16(
+        view, 0u, 1u, pixel, selectors, 0u, inputs,
+        false, true, &memory, &final_output));
+    Rgba8 final_color{};
+    uint8_t final_coverage = 0u;
+    assert(read_framebuffer_pixel(view, 0u, 1u, &final_color));
+    assert(read_framebuffer_coverage_rgba16(
+        view, 0u, 1u, &memory, true, &final_coverage));
+    assert(final_color.r == 206u && final_color.g == 165u &&
+           final_color.b == 123u && final_coverage == 5u);
+
+    // An invalid final pixel leaves both output and framebuffer untouched.
+    pixel.covered = false;
+    final_output.color.r = 77;
+    assert(!blend_and_write_rdp_pixel_rgba16(
+        view, 1u, 1u, pixel, selectors, 0u, inputs,
+        false, false, &memory, &final_output));
+    assert(final_output.color.r == 77);
+    Rgba8 untouched{};
+    assert(read_framebuffer_pixel(view, 1u, 1u, &untouched));
+    assert(untouched.r == 0u && untouched.g == 0u && untouched.b == 0u);
 }
 
 int main() {
