@@ -431,9 +431,11 @@ bool blend_and_write_rdp_pixel_row_rgba16(
         }
 
         uint32_t address0 = 0u;
+        uint32_t address1 = 0u;
         uint8_t previous_hidden = 0u;
         const uint32_t x = x_start + i;
         if (!pixel_byte_address(view, x, y, 0u, &address0) ||
+            !pixel_byte_address(view, x, y, 1u, &address1) ||
             (address0 & 1u) != 0u ||
             !memory->read_hidden_bits(address0, &previous_hidden)) {
             success = false;
