@@ -336,9 +336,9 @@ struct RdpPixelResult {
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                         uint8_t coverage, const CombineInputs& dynamic_inputs,
                         RdpPixelResult* output);
-// Converts the final signed combiner result into the 8-bit pixel domain used by
-// the Blender. Values are saturated per channel; the combiner's intermediate
-// values remain unclamped until this explicit boundary.
+// Converts the final signed combiner result through the RDP's 9-bit clamp
+// into the 8-bit pixel domain used by the Blender. Intermediate values remain
+// unmodified until this explicit boundary.
 bool convert_combine_result_to_blender_pixel(
     const CombineCycleResult& input, CombineRgba* output);
 // Resolves a Blender cycle using the final combiner pixel while preserving

@@ -8,6 +8,20 @@ namespace {
 inline uint32_t field(uint32_t value, unsigned shift, uint32_t mask) {
     return (value >> shift) & mask;
 }
+
+uint8_t clamp_rdp_9bit_to_8(int32_t value) {
+    // Equivalent to bitfieldExtract(value - 0x80, 0, 9) + 0x80,
+    // followed by the RDP's unsigned 8-bit clamp.
+    const uint32_t low_nine =
+        (static_cast<uint32_t>(value) - 0x80u) & 0x1ffu;
+    const int32_t signed_nine = (low_nine & 0x100u) != 0u
+        ? static_cast<int32_t>(low_nine) - 0x200
+        : static_cast<int32_t>(low_nine);
+    const int32_t adjusted = signed_nine + 0x80;
+    if (adjusted < 0) return 0u;
+    if (adjusted > 255) return 255u;
+    return static_cast<uint8_t>(adjusted);
+}
 }
 
 
@@ -415,24 +429,8 @@ bool resolve_rdp_coverage_and_alpha_from_combiner(
         output_coverage == output_alpha || pixel_coverage > 8u)
         return false;
 
-    // Angrylion's special_9bit_clamptable: indices 0..255 pass through,
-    // 256..383 become 255, and 384..511 become zero.
-    const uint32_t index =
-        static_cast<uint32_t>(combiner_alpha_9bit) & 0x1ffu;
-    uint16_t alpha = 0u;
-    switch ((index >> 7u) & 3u) {
-    case 0u:
-    case 1u:
-        alpha = static_cast<uint16_t>(index & 0xffu);
-        break;
-    case 2u:
-        alpha = 255u;
-        break;
-    case 3u:
-        alpha = 0u;
-        break;
-    }
-    // The RDP carries opaque 0xff as the internal 0x100 marker.
+    // The RDP expands an opaque 0xff clamp result to the 0x100 marker.
+    uint16_t alpha = clamp_rdp_9bit_to_8(combiner_alpha_9bit);
     if (alpha == 255u) alpha = 256u;
 
     return resolve_rdp_coverage_and_alpha(
@@ -788,12 +786,11 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
 bool convert_combine_result_to_blender_pixel(
         const CombineCycleResult& input, CombineRgba* output) {
     if (!output) return false;
-    const auto saturate = [](int32_t value) -> int32_t {
-        return value < 0 ? 0 : (value > 255 ? 255 : value);
-    };
     const CombineRgba converted(
-        saturate(input.r), saturate(input.g),
-        saturate(input.b), saturate(input.a));
+        clamp_rdp_9bit_to_8(input.r),
+        clamp_rdp_9bit_to_8(input.g),
+        clamp_rdp_9bit_to_8(input.b),
+        clamp_rdp_9bit_to_8(input.a));
     *output = converted;
     return true;
 }

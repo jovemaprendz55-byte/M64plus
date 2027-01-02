@@ -45,6 +45,13 @@ void test_blender_cycle_resolves_final_combiner_pixel() {
         selectors, 0, combined, other, &output));
     assert(output.p.r == 0 && output.p.g == 96 && output.p.b == 255);
     assert(output.a == 180 && output.b == 75);
+
+    // RDP clamp wraps through signed 9-bit space before saturating to 8 bits.
+    const CombineCycleResult edge_values{-129, -128, 383, 384};
+    CombineRgba edge_pixel{};
+    assert(convert_combine_result_to_blender_pixel(edge_values, &edge_pixel));
+    assert(edge_pixel.r == 255 && edge_pixel.g == 0 &&
+           edge_pixel.b == 255 && edge_pixel.a == 0);
     assert(output.m.r == 20 && output.m.g == 30 && output.m.b == 40);
     output.p.r = 77;
     other.memory_alpha = 300;
