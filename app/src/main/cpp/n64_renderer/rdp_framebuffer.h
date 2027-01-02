@@ -66,6 +66,12 @@ bool read_framebuffer_pixel_and_coverage_into_blender_memory(
 bool write_framebuffer_pixel_and_coverage_rgba16(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const Rgba8& color, RdpDepthMemory* memory, uint8_t coverage);
+// Writes one final Blender result together with the depth-tested RDP coverage.
+// Uncovered pixels and invalid RGB/coverage values are rejected without writes.
+bool write_rdp_pixel_result_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpPixelResult& pixel, const RdpBlenderCycleResult& blender,
+    RdpDepthMemory* memory);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);

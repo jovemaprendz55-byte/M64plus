@@ -3676,6 +3676,37 @@ void test_framebuffer_coverage_reaches_blender_output() {
     assert(result.weight_a != 0u);
     assert(result.weight_b != 0u);
     assert(result.color.r != inputs.pixel.r);
+
+    // Final Blender RGB and the separately resolved 3-bit coverage are
+    // committed together through the atomic RGBA16 framebuffer writer.
+    RdpPixelResult pixel{};
+    pixel.covered = true;
+    pixel.framebuffer_coverage = 5u;
+    assert(write_rdp_pixel_result_rgba16(
+        view, 1u, 0u, pixel, result, &memory));
+
+    Rgba8 stored_color{};
+    uint8_t stored_coverage = 0u;
+    assert(read_framebuffer_pixel(view, 1u, 0u, &stored_color));
+    assert(read_framebuffer_coverage_rgba16(
+        view, 1u, 0u, &memory, true, &stored_coverage));
+    const auto expand5 = [](uint8_t channel) -> uint8_t {
+        const uint8_t five = static_cast<uint8_t>(channel >> 3u);
+        return static_cast<uint8_t>((five << 3u) | (five >> 2u));
+    };
+    assert(stored_color.r == expand5(static_cast<uint8_t>(result.color.r)));
+    assert(stored_color.g == expand5(static_cast<uint8_t>(result.color.g)));
+    assert(stored_color.b == expand5(static_cast<uint8_t>(result.color.b)));
+    assert(stored_coverage == 5u);
+
+    // Invalid pixel state or coverage is rejected before any framebuffer write.
+    pixel.framebuffer_coverage = 8u;
+    assert(!write_rdp_pixel_result_rgba16(
+        view, 0u, 0u, pixel, result, &memory));
+    pixel.framebuffer_coverage = 5u;
+    pixel.covered = false;
+    assert(!write_rdp_pixel_result_rgba16(
+        view, 0u, 0u, pixel, result, &memory));
 }
 
 int main() {

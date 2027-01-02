@@ -316,6 +316,26 @@ bool write_framebuffer_pixel_and_coverage_rgba16(
 }
 
 
+bool write_rdp_pixel_result_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpPixelResult& pixel, const RdpBlenderCycleResult& blender,
+    RdpDepthMemory* memory) {
+    if (!pixel.covered || pixel.framebuffer_coverage > 7u ||
+        blender.color.r < 0 || blender.color.r > 255 ||
+        blender.color.g < 0 || blender.color.g > 255 ||
+        blender.color.b < 0 || blender.color.b > 255)
+        return false;
+
+    const Rgba8 color{
+        static_cast<uint8_t>(blender.color.r),
+        static_cast<uint8_t>(blender.color.g),
+        static_cast<uint8_t>(blender.color.b),
+        0u
+    };
+    return write_framebuffer_pixel_and_coverage_rgba16(
+        view, x, y, color, memory, pixel.framebuffer_coverage);
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,
