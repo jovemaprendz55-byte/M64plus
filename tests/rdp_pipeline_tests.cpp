@@ -370,6 +370,84 @@ void test_rdp_blender_pixel_pipeline() {
     assert(output.color.r == 77);
 }
 
+void test_rdp_blender_two_cycle_pipeline() {
+    RdpPixelResult pixel{};
+    pixel.color = CombineCycleResult{100, 120, 140, 200};
+    pixel.coverage = 5u;
+    pixel.blender_alpha = 180u;
+    pixel.framebuffer_coverage = 5u;
+    pixel.covered = true;
+    pixel.blend_enable = true;
+    pixel.coverage_wrap = false;
+
+    RdpBlenderInputs other{};
+    other.memory = CombineRgba(30, 60, 90, 0);
+    other.blend_register = CombineRgba(200, 180, 160, 255);
+    other.fog_register = CombineRgba(5, 10, 15, 255);
+    other.shade = CombineRgba(40, 50, 60, 128);
+    other.memory_alpha = 160;
+
+    BlenderCycleSelectors selectors[2]{};
+    selectors[0].p = 0u; // Combiner pixel RGB.
+    selectors[0].m = 1u; // Framebuffer memory RGB.
+    selectors[0].a = 0u; // Combiner pixel alpha.
+    selectors[0].b = 0u; // Inverse pixel alpha.
+    selectors[1].p = 0u; // Cycle-0 Blender RGB feedback.
+    selectors[1].m = 1u; // Framebuffer memory RGB.
+    selectors[1].a = 0u; // Original combiner pixel alpha.
+    selectors[1].b = 1u; // Framebuffer memory coverage.
+
+    RdpBlenderShiftResult shifts{};
+    shifts.previous_shift_a = 1u;
+    shifts.previous_shift_b = 2u;
+    shifts.shift_a = 3u;
+    shifts.shift_b = 1u;
+
+    RdpBlenderTwoCycleResult output{};
+    assert(evaluate_rdp_blender_two_cycle_pixel(
+        selectors, pixel, other, false, false, shifts, &output));
+
+    RdpBlenderCycleResult expected_cycle0{};
+    assert(evaluate_rdp_blender_pixel(
+        selectors[0], 0u, pixel, other,
+        false, true, false, &expected_cycle0));
+    assert(output.cycle0.color.r == expected_cycle0.color.r &&
+           output.cycle0.color.g == expected_cycle0.color.g &&
+           output.cycle0.color.b == expected_cycle0.color.b);
+    assert(output.cycle0.color.a == pixel.blender_alpha);
+
+    RdpBlenderInputs cycle1_inputs = other;
+    cycle1_inputs.cycle0_blended = expected_cycle0.color;
+    RdpBlenderCycleResult expected_cycle1{};
+    assert(evaluate_rdp_blender_pixel(
+        selectors[1], 1u, pixel, cycle1_inputs,
+        false, false, false, &expected_cycle1));
+    assert(output.cycle1.color.r == expected_cycle1.color.r &&
+           output.cycle1.color.g == expected_cycle1.color.g &&
+           output.cycle1.color.b == expected_cycle1.color.b);
+    assert(output.cycle1.color.a == pixel.blender_alpha);
+
+    // P alpha is the original pixel alpha even when P's RGB source is memory.
+    RdpBlenderCycleInputs selector_inputs{};
+    BlenderCycleSelectors memory_p = selectors[0];
+    memory_p.p = 1u;
+    assert(resolve_rdp_blender_cycle_inputs(
+        memory_p, 0u, other, &selector_inputs) == false);
+    RdpBlenderInputs pixel_inputs = other;
+    pixel_inputs.pixel = CombineRgba(100, 120, 140, pixel.blender_alpha);
+    assert(resolve_rdp_blender_cycle_inputs(
+        memory_p, 0u, pixel_inputs, &selector_inputs));
+    assert(selector_inputs.p.r == other.memory.r);
+    assert(selector_inputs.p.a == pixel.blender_alpha);
+
+    // Invalid second-cycle selectors fail without changing the caller's output.
+    selectors[1].p = 4u;
+    output.cycle1.color.r = 77;
+    assert(!evaluate_rdp_blender_two_cycle_pixel(
+        selectors, pixel, other, false, false, shifts, &output));
+    assert(output.cycle1.color.r == 77);
+}
+
 void test_rdp_blender_memory_coverage_expansion() {
     RdpBlenderInputs inputs{};
     inputs.memory_alpha = 19;
@@ -3855,6 +3933,7 @@ int main() {
     test_rdp_blender_uses_resolved_pixel_alpha();
     test_rdp_blender_coverage_rules();
     test_rdp_blender_pixel_pipeline();
+    test_rdp_blender_two_cycle_pipeline();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

@@ -453,7 +453,8 @@ bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
                                       RdpBlenderCycleInputs* output) {
     if (!output || cycle_index > 1 || selectors.p > 3 || selectors.a > 3 ||
         selectors.m > 3 || selectors.b > 3 ||
-        inputs.memory_alpha < 0 || inputs.memory_alpha > 255)
+        inputs.memory_alpha < 0 || inputs.memory_alpha > 255 ||
+        inputs.pixel.a < 0 || inputs.pixel.a > 255)
         return false;
 
     const CombineRgba* alpha_source = nullptr;
@@ -475,6 +476,9 @@ bool resolve_rdp_blender_cycle_inputs(const BlenderCycleSelectors& selectors,
         !blender_rgb_source(selectors.m, cycle_index, 2, inputs, &result.m.b))
         return false;
 
+    // The RDP's pixel-alpha signal is independent of the P RGB mux.
+    // Preserve it even when P selects memory/blend/fog RGB or cycle-0 feedback.
+    result.p.a = inputs.pixel.a;
     result.a = alpha;
     switch (selectors.b) {
     case 0: result.b = 255 - alpha; break;
@@ -574,6 +578,50 @@ bool evaluate_rdp_blender_pixel(
             special_memory_coverage, shift_a, shift_b))
         return false;
 
+    *output = candidate;
+    return true;
+}
+
+bool evaluate_rdp_blender_two_cycle_pixel(
+        const BlenderCycleSelectors selectors[2],
+        const RdpPixelResult& pixel_result,
+        const RdpBlenderInputs& other_inputs,
+        bool force_blend, bool color_on_coverage,
+        const RdpBlenderShiftResult& shifts,
+        RdpBlenderTwoCycleResult* output,
+        bool special_memory_coverage) {
+    if (!selectors || !output || !pixel_result.covered ||
+        pixel_result.framebuffer_coverage > 7u ||
+        shifts.shift_a > 4u || shifts.shift_b > 4u ||
+        shifts.previous_shift_a > 4u || shifts.previous_shift_b > 4u)
+        return false;
+
+    // Cycle 0 is always the intermediate path: it cannot use final-cycle
+    // blend-enable or color-on-coverage bypasses.
+    RdpBlenderCycleResult cycle0{};
+    if (!evaluate_rdp_blender_pixel(
+            selectors[0], 0u, pixel_result, other_inputs,
+            force_blend, true, false, &cycle0,
+            special_memory_coverage,
+            shifts.previous_shift_a, shifts.previous_shift_b))
+        return false;
+
+    // The first cycle's RGB becomes pixel_color for the second cycle. Its
+    // alpha is still the original combiner pixel alpha, as on the RDP.
+    RdpBlenderInputs cycle1_inputs = other_inputs;
+    cycle1_inputs.cycle0_blended = cycle0.color;
+
+    RdpBlenderCycleResult cycle1{};
+    if (!evaluate_rdp_blender_pixel(
+            selectors[1], 1u, pixel_result, cycle1_inputs,
+            force_blend, false, color_on_coverage, &cycle1,
+            special_memory_coverage,
+            shifts.shift_a, shifts.shift_b))
+        return false;
+
+    RdpBlenderTwoCycleResult candidate{};
+    candidate.cycle0 = cycle0;
+    candidate.cycle1 = cycle1;
     *output = candidate;
     return true;
 }

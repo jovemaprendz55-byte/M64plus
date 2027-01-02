@@ -218,6 +218,10 @@ struct RdpBlenderCycleResult {
     uint8_t weight_a = 0;
     uint8_t weight_b = 0;
 };
+struct RdpBlenderTwoCycleResult {
+    RdpBlenderCycleResult cycle0;
+    RdpBlenderCycleResult cycle1;
+};
 // Evaluates the integer RDP blender datapath after mux resolution.
 // intermediate_cycle selects the first-cycle feedback path used by 2-cycle mode;
 // special coverage/Delta-Z alpha shifts are deliberately handled in a later stage.
@@ -361,6 +365,16 @@ bool evaluate_rdp_blender_pixel(
     RdpBlenderCycleResult* output,
     bool special_memory_coverage = false,
     uint8_t shift_a = 0, uint8_t shift_b = 0);
+// Executes cycle 0 as an intermediate blend, feeds its RGB result back as
+// cycle 1's pixel source, then applies final-cycle coverage rules.
+bool evaluate_rdp_blender_two_cycle_pixel(
+    const BlenderCycleSelectors selectors[2],
+    const RdpPixelResult& pixel_result,
+    const RdpBlenderInputs& other_inputs,
+    bool force_blend, bool color_on_coverage,
+    const RdpBlenderShiftResult& shifts,
+    RdpBlenderTwoCycleResult* output,
+    bool special_memory_coverage = false);
 
 
 // Loads an RGBA16 LoadTile packet into the selected tile's TMEM region.
