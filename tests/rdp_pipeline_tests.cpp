@@ -171,6 +171,52 @@ void test_rdp_coverage_and_alpha_resolution() {
         }
     }
 
+    // Exhaust all 9-bit combiner outputs through the RDP clamp lookup,
+    // including the wrapped-negative range and the special full-alpha marker.
+    for (int32_t raw_alpha = 0; raw_alpha < 512; ++raw_alpha) {
+        uint16_t expanded_alpha = 0u;
+        switch ((static_cast<uint32_t>(raw_alpha) >> 7u) & 3u) {
+        case 0u:
+        case 1u:
+            expanded_alpha = static_cast<uint16_t>(raw_alpha & 0xff);
+            break;
+        case 2u:
+            expanded_alpha = 255u;
+            break;
+        case 3u:
+            expanded_alpha = 0u;
+            break;
+        }
+        if (expanded_alpha == 255u) expanded_alpha = 256u;
+
+        for (uint8_t input_coverage = 0u; input_coverage <= 8u; ++input_coverage) {
+            for (uint8_t flags = 0u; flags < 4u; ++flags) {
+                const bool cvg_times_alpha = (flags & 1u) != 0u;
+                const bool alpha_cvg_select = (flags & 2u) != 0u;
+                const uint32_t product =
+                    (static_cast<uint32_t>(expanded_alpha) * input_coverage + 4u) >> 3u;
+                const uint8_t expected_coverage = cvg_times_alpha
+                    ? static_cast<uint8_t>((product >> 5u) & 0x0fu)
+                    : input_coverage;
+                uint32_t expected_alpha = expanded_alpha;
+                if (alpha_cvg_select) {
+                    expected_alpha = cvg_times_alpha
+                        ? product
+                        : (static_cast<uint32_t>(expected_coverage) << 5u);
+                }
+                if (expected_alpha > 255u) expected_alpha = 255u;
+
+                uint8_t actual_coverage = 0xffu;
+                uint8_t actual_alpha = 0xffu;
+                assert(resolve_rdp_coverage_and_alpha_from_combiner(
+                    input_coverage, raw_alpha, cvg_times_alpha,
+                    alpha_cvg_select, &actual_coverage, &actual_alpha));
+                assert(actual_coverage == expected_coverage);
+                assert(actual_alpha == expected_alpha);
+            }
+        }
+    }
+
     // Full-scale alpha is represented as 256 before the 8-bit output clamp.
     uint8_t coverage = 0u;
     uint8_t alpha = 0u;
@@ -189,6 +235,10 @@ void test_rdp_coverage_and_alpha_resolution() {
     assert(coverage == 0xa5u && alpha == 0x5au);
     assert(!resolve_rdp_coverage_and_alpha(8u, 257u, true, true,
                                            &coverage, &alpha));
+    assert(!resolve_rdp_coverage_and_alpha_from_combiner(
+        9u, 0, true, true, &coverage, &alpha));
+    assert(!resolve_rdp_coverage_and_alpha_from_combiner(
+        8u, 0, true, true, &coverage, &coverage));
     assert(coverage == 0xa5u && alpha == 0x5au);
     assert(!resolve_rdp_coverage_and_alpha(8u, 128u, true, true,
                                            nullptr, &alpha));

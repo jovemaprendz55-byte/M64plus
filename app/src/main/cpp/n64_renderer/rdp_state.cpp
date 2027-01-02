@@ -375,6 +375,39 @@ bool resolve_rdp_coverage_and_alpha(uint8_t pixel_coverage,
     return true;
 }
 
+bool resolve_rdp_coverage_and_alpha_from_combiner(
+        uint8_t pixel_coverage, int32_t combiner_alpha_9bit,
+        bool cvg_times_alpha, bool alpha_cvg_select,
+        uint8_t* output_coverage, uint8_t* output_alpha) {
+    if (!output_coverage || !output_alpha ||
+        output_coverage == output_alpha || pixel_coverage > 8u)
+        return false;
+
+    // Angrylion's special_9bit_clamptable: indices 0..255 pass through,
+    // 256..383 become 255, and 384..511 become zero.
+    const uint32_t index =
+        static_cast<uint32_t>(combiner_alpha_9bit) & 0x1ffu;
+    uint16_t alpha = 0u;
+    switch ((index >> 7u) & 3u) {
+    case 0u:
+    case 1u:
+        alpha = static_cast<uint16_t>(index & 0xffu);
+        break;
+    case 2u:
+        alpha = 255u;
+        break;
+    case 3u:
+        alpha = 0u;
+        break;
+    }
+    // The RDP carries opaque 0xff as the internal 0x100 marker.
+    if (alpha == 255u) alpha = 256u;
+
+    return resolve_rdp_coverage_and_alpha(
+        pixel_coverage, alpha, cvg_times_alpha, alpha_cvg_select,
+        output_coverage, output_alpha);
+}
+
 bool set_rdp_blender_memory_coverage(uint8_t stored_coverage,
                                      bool image_read_enable,
                                      RdpBlenderInputs* inputs) {
@@ -742,14 +775,8 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
                 state, two_cycle, dynamic_inputs, &result.color))
             return false;
 
-        // The RDP maps a saturated 8-bit alpha of 0xff to the internal
-        // full-scale marker 0x100 before coverage multiplication.
-        const int32_t clamped_alpha = result.color.a < 0 ? 0
-            : (result.color.a > 255 ? 255 : result.color.a);
-        const uint16_t combiner_alpha = clamped_alpha == 255
-            ? 256u : static_cast<uint16_t>(clamped_alpha);
-        if (!resolve_rdp_coverage_and_alpha(
-                coverage, combiner_alpha,
+        if (!resolve_rdp_coverage_and_alpha_from_combiner(
+                coverage, result.color.a,
                 state.blender_mode.cvg_times_alpha,
                 state.blender_mode.alpha_cvg_select,
                 &result.coverage, &result.blender_alpha))

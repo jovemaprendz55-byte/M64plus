@@ -77,6 +77,12 @@ bool resolve_rdp_coverage_and_alpha(uint8_t pixel_coverage,
                                     bool alpha_cvg_select,
                                     uint8_t* output_coverage,
                                     uint8_t* output_alpha);
+ // Applies the 9-bit combiner-alpha clamp table before coverage processing.
+ // The raw combiner result is interpreted through its low nine hardware bits.
+ bool resolve_rdp_coverage_and_alpha_from_combiner(
+     uint8_t pixel_coverage, int32_t combiner_alpha_9bit,
+     bool cvg_times_alpha, bool alpha_cvg_select,
+     uint8_t* output_coverage, uint8_t* output_alpha);
 // Loads the framebuffer's stored 3-bit coverage into the Blender's 8-bit
 // memory-alpha representation. With image_read_enable disabled, RDP memory
 // coverage defaults to full (7). Input is hidden-bit coverage, not RGBA alpha.

@@ -599,15 +599,10 @@ bool evaluate_triangle_pixel_row_with_depth(
             } else {
                 // Z comparison supplies the final pre-alpha coverage. Apply
                 // cvg_times_alpha after that stage, not to the earlier mask.
-                const int32_t raw_alpha = color_row[x].color.a;
-                const int32_t clamped_alpha = raw_alpha < 0 ? 0
-                    : (raw_alpha > 255 ? 255 : raw_alpha);
-                const uint16_t combiner_alpha = clamped_alpha == 255
-                    ? 256u : static_cast<uint16_t>(clamped_alpha);
                 uint8_t resolved_coverage = 0u;
                 uint8_t resolved_alpha = 0u;
-                if (!resolve_rdp_coverage_and_alpha(
-                        depth_row[x].pixel_coverage, combiner_alpha,
+                if (!resolve_rdp_coverage_and_alpha_from_combiner(
+                        depth_row[x].pixel_coverage, color_row[x].color.a,
                         state.blender_mode.cvg_times_alpha,
                         state.blender_mode.alpha_cvg_select,
                         &resolved_coverage, &resolved_alpha)) {
