@@ -8,6 +8,9 @@
 namespace n64vk { namespace rdp {
 
 class RdpDepthMemory;
+struct TriangleSubscanlineSpan;
+struct TriangleEdgeSetup;
+struct TriangleDepthCoefficients;
 
 // The core exposes N64 RDRAM through a host-endian word-swizzled byte view.
 // This view deliberately supports only RGBA16 and RGBA32 color images;

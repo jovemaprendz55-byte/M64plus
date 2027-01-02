@@ -3313,6 +3313,15 @@ void test_rdp_triangle_scanline_end_to_end() {
     state.blender_mode.cycle[0].m = 1u;
     state.blender_mode.cycle[0].a = 0u;
     state.blender_mode.cycle[0].b = 1u;
+    CombineCycleSelectors& combine_cycle = state.combine_mode.cycle[1];
+    combine_cycle.rgb_a = 4u;
+    combine_cycle.rgb_b = 8u;
+    combine_cycle.rgb_c = 6u;
+    combine_cycle.rgb_d = 7u;
+    combine_cycle.alpha_a = 4u;
+    combine_cycle.alpha_b = 7u;
+    combine_cycle.alpha_c = 0u;
+    combine_cycle.alpha_d = 7u;
 
     FramebufferView view{};
     assert(create_framebuffer_view(
