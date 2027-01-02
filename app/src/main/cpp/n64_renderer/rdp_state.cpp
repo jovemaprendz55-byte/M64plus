@@ -681,10 +681,6 @@ bool prepare_rdp_blender_mode_pixel_row(
         candidate[i].blender_inputs = blender_inputs[i];
         candidate[i].z_address = pixel_results[i].z_address;
         candidate[i].pixel_delta_z = pixel_results[i].pixel_delta_z;
-        candidate[i].raw_memory_delta_z =
-            pixel_results[i].raw_memory_delta_z;
-        candidate[i].raw_memory_delta_z_valid =
-            pixel_results[i].raw_memory_delta_z_valid;
     }
 
     if (success) {
@@ -733,7 +729,7 @@ bool evaluate_rdp_blender_mode_row_for_pixels(
             shift_inputs.dzpixenc =
                 rdp_dz_encode_4(pixels[x].pixel_delta_z);
             shift_inputs.rawdzmem = z_compare_enable
-                ? pixels[x].raw_memory_delta_z : 0x0fu;
+                ? pixels[x].pixel.raw_memory_delta_z : 0x0fu;
             shift_inputs.previous_rawdzmem =
                 next_history.previous_rawdzmem;
             shift_inputs.z_compare_enable = z_compare_enable;
