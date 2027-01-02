@@ -60,6 +60,12 @@ bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,
     RdpBlenderInputs* blender_inputs);
+// Atomically writes RGBA16 color and the full 3-bit RDP coverage value.
+// The visible alpha bit comes from coverage[2]; hidden bits come from coverage[1:0].
+// color.a is intentionally not used as a substitute for RDP coverage.
+bool write_framebuffer_pixel_and_coverage_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const Rgba8& color, RdpDepthMemory* memory, uint8_t coverage);
 
 // Exposed for deterministic endian tests and diagnostics.
 size_t rdram_host_byte_offset(uint32_t n64_byte_address);
