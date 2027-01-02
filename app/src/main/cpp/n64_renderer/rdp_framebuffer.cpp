@@ -415,8 +415,11 @@ bool blend_and_write_rdp_pixel_row_rgba16(
     // partially written row.
     for (uint16_t i = 0; i < pixel_count && success; ++i) {
         const uint8_t cycle_count = evaluated[i].cycle_count;
-        if (!pixels[i].pixel.covered || cycle_count == 0u ||
-            cycle_count > 2u ||
+        if (!pixels[i].pixel.covered) {
+            if (cycle_count != 0u) success = false;
+            continue;
+        }
+        if (cycle_count == 0u || cycle_count > 2u ||
             pixels[i].pixel.framebuffer_coverage > 7u) {
             success = false;
             break;
@@ -446,6 +449,7 @@ bool blend_and_write_rdp_pixel_row_rgba16(
 
     if (success) {
         for (uint16_t i = 0; i < pixel_count; ++i) {
+            if (!pixels[i].pixel.covered) continue;
             const RdpBlenderCycleResult& final_cycle =
                 evaluated[i].cycle[evaluated[i].cycle_count - 1u];
             if (!write_rdp_pixel_result_rgba16(

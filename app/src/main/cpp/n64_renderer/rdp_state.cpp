@@ -720,6 +720,10 @@ bool evaluate_rdp_blender_mode_row_for_pixels(
     RdpBlenderShiftHistory next_history = *history;
     bool success = true;
     for (uint16_t x = 0; x < pixel_count && success; ++x) {
+        // Uncovered span positions are not RDP pixel transactions: they do
+        // not invoke the Blender and do not advance the pipelined Delta-Z.
+        if (!pixels[x].pixel.covered) continue;
+
         RdpBlenderShiftResult shifts{};
         bool shift_success = false;
         if (pixels[x].pixel.raw_memory_delta_z_valid) {

@@ -3071,25 +3071,29 @@ void test_framebuffer_blender_row_transaction() {
         assert(coverage == static_cast<uint8_t>(4u + i));
     }
 
-    // A failure in the second pixel leaves the first pixel, outputs and
-    // Delta-Z history unchanged because the complete row is preflighted.
-    RdpBlenderModePixelInput invalid[2] = {pixels[0], pixels[1]};
-    invalid[1].pixel.covered = false;
-    RdpBlenderPipelineResult unchanged[2]{};
-    unchanged[0].cycle_count = 7u;
-    unchanged[1].cycle_count = 8u;
-    RdpBlenderShiftHistory unchanged_history{};
-    unchanged_history.previous_rawdzmem = 3u;
-    assert(!blend_and_write_rdp_pixel_row_rgba16(
-        view, 3u, 0u, invalid, 2u, mode, &memory, true,
-        &unchanged_history, unchanged));
-    assert(unchanged_history.previous_rawdzmem == 3u);
-    assert(unchanged[0].cycle_count == 7u && unchanged[1].cycle_count == 8u);
-    for (uint16_t i = 0; i < 2u; ++i) {
-        Rgba8 color{};
-        assert(read_framebuffer_pixel(view, i, 3u, &color));
-        assert(color.r == 0u && color.g == 0u && color.b == 0u);
-    }
+    // Uncovered span positions are skipped: no Blender call, framebuffer
+    // write, output cycle, or Delta-Z history advance for pixel one.
+    assert(write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 3u, Rgba8{200u, 160u, 120u, 0u}, &memory, 3u));
+    RdpBlenderModePixelInput sparse[2] = {pixels[0], pixels[1]};
+    sparse[1].pixel.covered = false;
+    RdpBlenderPipelineResult sparse_output[2]{};
+    RdpBlenderShiftHistory sparse_history{};
+    sparse_history.previous_rawdzmem = 3u;
+    assert(blend_and_write_rdp_pixel_row_rgba16(
+        view, 3u, 0u, sparse, 2u, mode, &memory, true,
+        &sparse_history, sparse_output));
+    assert(sparse_output[0].cycle_count == 2u);
+    assert(sparse_output[1].cycle_count == 0u);
+    assert(sparse_history.previous_rawdzmem == rdp_dz_encode_4(8u));
+    Rgba8 covered_color{};
+    Rgba8 uncovered_color{};
+    assert(read_framebuffer_pixel(view, 0u, 3u, &covered_color));
+    assert(read_framebuffer_pixel(view, 1u, 3u, &uncovered_color));
+    assert(covered_color.r == 206u && covered_color.g == 165u &&
+           covered_color.b == 123u);
+    assert(uncovered_color.r == 0u && uncovered_color.g == 0u &&
+           uncovered_color.b == 0u);
 
     // The first pixel is addressable but the second pixel crosses the end of
     // RDRAM. Preflight must reject the row before modifying the first pixel.
