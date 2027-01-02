@@ -2332,6 +2332,83 @@ void test_framebuffer_read_into_blender_memory_preserves_coverage() {
 }
 
 
+void test_framebuffer_rgba16_color_and_coverage_write() {
+    std::vector<uint8_t> rdram(512u, 0u);
+    ImageState image{};
+    image.format = 0u;
+    image.size = 2u;
+    image.width = 8u;
+    image.address = 0x40u;
+    FramebufferView view{};
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+
+    RdpHiddenBitStore shared_hidden_bits;
+    assert(shared_hidden_bits.initialize(rdram.size() / 2u));
+    RdpDepthMemory writer_view;
+    RdpDepthMemory reader_view;
+    assert(writer_view.initialize(rdram.data(), rdram.size(), shared_hidden_bits));
+    assert(reader_view.initialize(rdram.data(), rdram.size(), shared_hidden_bits));
+
+    // All eight coverage values round-trip through visible alpha and hidden bits.
+    for (uint8_t expected = 0u; expected < 8u; ++expected) {
+        const uint8_t deliberately_opposite_alpha =
+            (expected & 4u) != 0u ? 0u : 255u;
+        const Rgba8 color{255u, 0u, 255u, deliberately_opposite_alpha};
+        assert(write_framebuffer_pixel_and_coverage_rgba16(
+            view, expected, 0u, color, &writer_view, expected));
+
+        Rgba8 actual_color{};
+        assert(read_framebuffer_pixel(view, expected, 0u, &actual_color));
+        assert(actual_color.r == 255u && actual_color.g == 0u &&
+               actual_color.b == 255u);
+        assert(actual_color.a == ((expected & 4u) != 0u ? 255u : 0u));
+
+        uint8_t actual_coverage = 0xffu;
+        assert(read_framebuffer_coverage_rgba16(
+            view, expected, 0u, &reader_view, true, &actual_coverage));
+        assert(actual_coverage == expected);
+
+        uint8_t hidden = 0xffu;
+        const uint32_t address = image.address + expected * 2u;
+        assert(reader_view.read_hidden_bits(address, &hidden));
+        assert(hidden == (expected & 3u));
+    }
+
+    // Invalid coverage and out-of-range pixels leave both stores unchanged.
+    const uint32_t target_address = image.address;
+    const size_t high_offset = rdram_host_byte_offset(target_address);
+    const size_t low_offset = rdram_host_byte_offset(target_address + 1u);
+    const uint8_t before_high = rdram[high_offset];
+    const uint8_t before_low = rdram[low_offset];
+    uint8_t before_hidden = 0xffu;
+    assert(reader_view.read_hidden_bits(target_address, &before_hidden));
+
+    assert(!write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{1u, 2u, 3u, 4u}, &writer_view, 8u));
+    assert(!write_framebuffer_pixel_and_coverage_rgba16(
+        view, 8u, 0u, Rgba8{1u, 2u, 3u, 4u}, &writer_view, 2u));
+    assert(rdram[high_offset] == before_high && rdram[low_offset] == before_low);
+    uint8_t after_hidden = 0xffu;
+    assert(reader_view.read_hidden_bits(target_address, &after_hidden));
+    assert(after_hidden == before_hidden);
+
+    // A sideband view backed by another RDRAM allocation must be rejected.
+    std::vector<uint8_t> other_rdram(512u, 0u);
+    RdpDepthMemory unrelated_view;
+    assert(unrelated_view.initialize(other_rdram.data(), other_rdram.size()));
+    assert(!write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{9u, 8u, 7u, 6u}, &unrelated_view, 7u));
+    assert(rdram[high_offset] == before_high && rdram[low_offset] == before_low);
+    assert(reader_view.read_hidden_bits(target_address, &after_hidden));
+    assert(after_hidden == before_hidden);
+
+    // RGBA32 does not have verified N64 coverage semantics yet.
+    image.size = 3u;
+    assert(create_framebuffer_view(rdram.data(), rdram.size(), image, &view));
+    assert(!write_framebuffer_pixel_and_coverage_rgba16(
+        view, 0u, 0u, Rgba8{1u, 2u, 3u, 4u}, &writer_view, 7u));
+}
+
 void test_framebuffer_rgba16_coverage_reads_shared_hidden_bits() {
     std::vector<uint8_t> rdram(512u, 0u);
     ImageState image{};
@@ -3407,6 +3484,7 @@ int main() {
     test_framebuffer_rgba16_roundtrip();
     test_framebuffer_rgba32_stride_and_bounds();
     test_framebuffer_read_into_blender_memory_preserves_coverage();
+    test_framebuffer_rgba16_color_and_coverage_write();
     test_framebuffer_rgba16_coverage_reads_shared_hidden_bits();
     test_framebuffer_view_rejects_unsupported_images();
     test_combine_mode_decode();
