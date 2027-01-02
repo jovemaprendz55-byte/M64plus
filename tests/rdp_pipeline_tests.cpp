@@ -448,6 +448,62 @@ void test_rdp_blender_two_cycle_pipeline() {
     assert(output.cycle1.color.r == 77);
 }
 
+void test_rdp_blender_mode_dispatch() {
+    RdpPixelResult pixel{};
+    pixel.color = CombineCycleResult{90, 100, 110, 200};
+    pixel.coverage = 4u;
+    pixel.blender_alpha = 200u;
+    pixel.framebuffer_coverage = 3u;
+    pixel.covered = true;
+    pixel.blend_enable = true;
+
+    RdpBlenderInputs inputs{};
+    inputs.pixel = CombineRgba(90, 100, 110, 200);
+    inputs.memory = CombineRgba(15, 25, 35, 0);
+    inputs.blend_register = CombineRgba(40, 50, 60, 255);
+    inputs.fog_register = CombineRgba(70, 80, 90, 255);
+    inputs.shade = CombineRgba(100, 110, 120, 160);
+    inputs.memory_alpha = 96;
+
+    RdpBlenderShiftResult shifts{};
+    RdpBlenderModeState mode{};
+    mode.cycle_type = 0u;
+    mode.cycle[0].p = 0u;
+    mode.cycle[0].m = 1u;
+    mode.cycle[0].a = 0u;
+    mode.cycle[0].b = 1u;
+
+    RdpBlenderPipelineResult output{};
+    assert(evaluate_rdp_blender_mode_pixel(
+        mode, pixel, inputs, shifts, &output));
+    assert(output.cycle_count == 1u);
+    RdpBlenderCycleResult expected_one{};
+    assert(evaluate_rdp_blender_pixel(
+        mode.cycle[0], 0u, pixel, inputs, false, false, false,
+        &expected_one));
+    assert(output.cycle[0].color.r == expected_one.color.r &&
+           output.cycle[0].color.g == expected_one.color.g &&
+           output.cycle[0].color.b == expected_one.color.b);
+
+    mode.cycle_type = 1u;
+    mode.cycle[1].p = 0u;
+    mode.cycle[1].m = 1u;
+    mode.cycle[1].a = 0u;
+    mode.cycle[1].b = 1u;
+    assert(evaluate_rdp_blender_mode_pixel(
+        mode, pixel, inputs, shifts, &output));
+    assert(output.cycle_count == 2u);
+
+    mode.cycle_type = 2u; // Copy mode is a separate pipeline.
+    output.cycle_count = 9u;
+    assert(!evaluate_rdp_blender_mode_pixel(
+        mode, pixel, inputs, shifts, &output));
+    assert(output.cycle_count == 9u);
+    mode.cycle_type = 3u; // Fill mode is a separate pipeline.
+    assert(!evaluate_rdp_blender_mode_pixel(
+        mode, pixel, inputs, shifts, &output));
+}
+
 void test_rdp_blender_memory_coverage_expansion() {
     RdpBlenderInputs inputs{};
     inputs.memory_alpha = 19;
@@ -3871,6 +3927,29 @@ void test_framebuffer_coverage_reaches_blender_output() {
     assert(final_color.r == 206u && final_color.g == 165u &&
            final_color.b == 123u && final_coverage == 5u);
 
+    // Decoded two-cycle mode runs both Blender stages and writes cycle 1.
+    RdpBlenderModeState two_cycle_mode{};
+    two_cycle_mode.cycle_type = 1u;
+    two_cycle_mode.cycle[0] = selectors;
+    two_cycle_mode.cycle[1] = selectors;
+    two_cycle_mode.color_on_cvg = true;
+    RdpBlenderShiftResult no_shifts{};
+    RdpBlenderPipelineResult pipeline_output{};
+    RdpPixelResult two_cycle_pixel = pixel;
+    two_cycle_pixel.covered = true;
+    two_cycle_pixel.framebuffer_coverage = 4u;
+    assert(blend_and_write_rdp_pixel_rgba16(
+        view, 1u, 1u, two_cycle_pixel, two_cycle_mode, inputs,
+        no_shifts, &memory, &pipeline_output));
+    assert(pipeline_output.cycle_count == 2u);
+    Rgba8 two_cycle_color{};
+    uint8_t two_cycle_coverage = 0u;
+    assert(read_framebuffer_pixel(view, 1u, 1u, &two_cycle_color));
+    assert(read_framebuffer_coverage_rgba16(
+        view, 1u, 1u, &memory, true, &two_cycle_coverage));
+    assert(two_cycle_color.r == 206u && two_cycle_color.g == 165u &&
+           two_cycle_color.b == 123u && two_cycle_coverage == 4u);
+
     // An invalid final pixel leaves both output and framebuffer untouched.
     pixel.covered = false;
     final_output.color.r = 77;
@@ -3934,6 +4013,7 @@ int main() {
     test_rdp_blender_coverage_rules();
     test_rdp_blender_pixel_pipeline();
     test_rdp_blender_two_cycle_pipeline();
+    test_rdp_blender_mode_dispatch();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

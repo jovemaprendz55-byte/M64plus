@@ -626,6 +626,42 @@ bool evaluate_rdp_blender_two_cycle_pixel(
     return true;
 }
 
+bool evaluate_rdp_blender_mode_pixel(
+        const RdpBlenderModeState& mode,
+        const RdpPixelResult& pixel_result,
+        const RdpBlenderInputs& other_inputs,
+        const RdpBlenderShiftResult& shifts,
+        RdpBlenderPipelineResult* output,
+        bool special_memory_coverage) {
+    if (!output || mode.cycle_type > 1u)
+        return false;
+
+    RdpBlenderPipelineResult candidate{};
+    if (mode.cycle_type == 0u) {
+        // One-cycle mode uses the first blender mux set as the final cycle.
+        if (!evaluate_rdp_blender_pixel(
+                mode.cycle[0], 0u, pixel_result, other_inputs,
+                mode.force_blend, false, mode.color_on_cvg,
+                &candidate.cycle[0], special_memory_coverage,
+                shifts.shift_a, shifts.shift_b))
+            return false;
+        candidate.cycle_count = 1u;
+    } else {
+        RdpBlenderTwoCycleResult two_cycle{};
+        if (!evaluate_rdp_blender_two_cycle_pixel(
+                mode.cycle, pixel_result, other_inputs,
+                mode.force_blend, mode.color_on_cvg, shifts,
+                &two_cycle, special_memory_coverage))
+            return false;
+        candidate.cycle[0] = two_cycle.cycle0;
+        candidate.cycle[1] = two_cycle.cycle1;
+        candidate.cycle_count = 2u;
+    }
+
+    *output = candidate;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 

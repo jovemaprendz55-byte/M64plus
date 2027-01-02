@@ -222,6 +222,10 @@ struct RdpBlenderTwoCycleResult {
     RdpBlenderCycleResult cycle0;
     RdpBlenderCycleResult cycle1;
 };
+struct RdpBlenderPipelineResult {
+    RdpBlenderCycleResult cycle[2];
+    uint8_t cycle_count = 0;
+};
 // Evaluates the integer RDP blender datapath after mux resolution.
 // intermediate_cycle selects the first-cycle feedback path used by 2-cycle mode;
 // special coverage/Delta-Z alpha shifts are deliberately handled in a later stage.
@@ -374,6 +378,15 @@ bool evaluate_rdp_blender_two_cycle_pixel(
     bool force_blend, bool color_on_coverage,
     const RdpBlenderShiftResult& shifts,
     RdpBlenderTwoCycleResult* output,
+    bool special_memory_coverage = false);
+// Selects one- or two-cycle Blender execution from SetOtherModes.cycle_type.
+// Copy and fill cycle types are rejected here and remain separate pipelines.
+bool evaluate_rdp_blender_mode_pixel(
+    const RdpBlenderModeState& mode,
+    const RdpPixelResult& pixel_result,
+    const RdpBlenderInputs& other_inputs,
+    const RdpBlenderShiftResult& shifts,
+    RdpBlenderPipelineResult* output,
     bool special_memory_coverage = false);
 
 

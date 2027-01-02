@@ -362,6 +362,33 @@ bool write_rdp_pixel_result_rgba16(
         view, x, y, color, memory, pixel.framebuffer_coverage);
 }
 
+bool blend_and_write_rdp_pixel_rgba16(
+    const FramebufferView& view, uint32_t x, uint32_t y,
+    const RdpPixelResult& pixel,
+    const RdpBlenderModeState& mode,
+    const RdpBlenderInputs& other_inputs,
+    const RdpBlenderShiftResult& shifts,
+    RdpDepthMemory* memory, RdpBlenderPipelineResult* output,
+    bool special_memory_coverage) {
+    if (!output || !memory) return false;
+
+    RdpBlenderPipelineResult candidate{};
+    if (!evaluate_rdp_blender_mode_pixel(
+            mode, pixel, other_inputs, shifts,
+            &candidate, special_memory_coverage) ||
+        candidate.cycle_count == 0u || candidate.cycle_count > 2u)
+        return false;
+
+    const RdpBlenderCycleResult& final_cycle =
+        candidate.cycle[candidate.cycle_count - 1u];
+    if (!write_rdp_pixel_result_rgba16(
+            view, x, y, pixel, final_cycle, memory))
+        return false;
+
+    *output = candidate;
+    return true;
+}
+
 bool read_framebuffer_pixel_and_coverage_into_blender_memory(
     const FramebufferView& view, uint32_t x, uint32_t y,
     const RdpDepthMemory* memory, bool image_read_enable,
