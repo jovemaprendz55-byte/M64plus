@@ -123,6 +123,65 @@ void test_rdp_coverage_destination_modes() {
     assert(!resolve_rdp_coverage_destination(0u, 3u, 2u, nullptr));
 }
 
+void test_rdp_coverage_and_alpha_resolution() {
+    // Exhaust every rasterizer coverage value, 9-bit full-scale alpha value,
+    // and combination of the two SetOtherModes flags.
+    for (uint8_t coverage = 0u; coverage <= 8u; ++coverage) {
+        for (uint16_t alpha = 0u; alpha <= 256u; ++alpha) {
+            for (uint8_t flags = 0u; flags < 4u; ++flags) {
+                const bool cvg_times_alpha = (flags & 1u) != 0u;
+                const bool alpha_cvg_select = (flags & 2u) != 0u;
+                const uint32_t product =
+                    (static_cast<uint32_t>(alpha) * coverage + 4u) >> 3u;
+                const uint8_t expected_coverage = cvg_times_alpha
+                    ? static_cast<uint8_t>((product >> 5u) & 0x0fu)
+                    : coverage;
+                uint32_t expected_alpha = alpha;
+                if (alpha_cvg_select) {
+                    expected_alpha = cvg_times_alpha
+                        ? product
+                        : (static_cast<uint32_t>(expected_coverage) << 5u);
+                }
+                if (expected_alpha > 255u) expected_alpha = 255u;
+
+                uint8_t output_coverage = 0xffu;
+                uint8_t output_alpha = 0xffu;
+                assert(resolve_rdp_coverage_and_alpha(
+                    coverage, alpha, cvg_times_alpha, alpha_cvg_select,
+                    &output_coverage, &output_alpha));
+                assert(output_coverage == expected_coverage);
+                assert(output_alpha == expected_alpha);
+            }
+        }
+    }
+
+    // Full-scale alpha is represented as 256 before the 8-bit output clamp.
+    uint8_t coverage = 0u;
+    uint8_t alpha = 0u;
+    assert(resolve_rdp_coverage_and_alpha(8u, 256u, true, true,
+                                          &coverage, &alpha));
+    assert(coverage == 8u && alpha == 255u);
+    assert(resolve_rdp_coverage_and_alpha(8u, 255u, true, true,
+                                          &coverage, &alpha));
+    assert(coverage == 7u && alpha == 255u);
+
+    // Invalid inputs leave both outputs unchanged; aliased outputs are rejected.
+    coverage = 0xa5u;
+    alpha = 0x5au;
+    assert(!resolve_rdp_coverage_and_alpha(9u, 128u, true, true,
+                                           &coverage, &alpha));
+    assert(coverage == 0xa5u && alpha == 0x5au);
+    assert(!resolve_rdp_coverage_and_alpha(8u, 257u, true, true,
+                                           &coverage, &alpha));
+    assert(coverage == 0xa5u && alpha == 0x5au);
+    assert(!resolve_rdp_coverage_and_alpha(8u, 128u, true, true,
+                                           nullptr, &alpha));
+    assert(!resolve_rdp_coverage_and_alpha(8u, 128u, true, true,
+                                           &coverage, nullptr));
+    assert(!resolve_rdp_coverage_and_alpha(8u, 128u, true, true,
+                                           &coverage, &coverage));
+}
+
 void test_rdp_blender_memory_coverage_expansion() {
     RdpBlenderInputs inputs{};
     inputs.memory_alpha = 19;
@@ -3524,6 +3583,7 @@ int main() {
     test_blender_cycle_resolves_final_combiner_pixel();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
+    test_rdp_coverage_and_alpha_resolution();
     test_rdp_blender_memory_coverage_expansion();
     test_rdp_state_registers();
     test_triangle_packet_sections();
