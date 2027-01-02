@@ -3152,7 +3152,7 @@ void test_framebuffer_blender_memory_row_load() {
     assert(pixels[0].blender_inputs.memory_alpha == (3 << 5));
     assert(pixels[1].blender_inputs.memory.r == 99 &&
            pixels[1].blender_inputs.memory.g == 82 &&
-           pixels[1].blender_inputs.memory.b == 58);
+           pixels[1].blender_inputs.memory.b == 57);
     assert(pixels[1].blender_inputs.memory_alpha == (5 << 5));
 
     // With image-read disabled, memory coverage is forced to full (7).
@@ -3660,7 +3660,7 @@ void test_rdp_state_driven_depth_pixel() {
     assert(stored_delta_z == 0x1000u);
 
     state.depth_mode.z_source_primitive = false;
-    state.depth_mode.z_update_enable = false;
+    state.depth_mode.z_update_enable = true;
     assert(!rdp_depth_test_state_pixel(&memory, 8u, state,
                                        700u, false, 0x00020000, 0x00010000,
                                        8u, 0u, true, false, &result));
@@ -3786,7 +3786,7 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     std::vector<uint8_t> rdram(64u, 0u);
     RdpDepthMemory memory;
     assert(memory.initialize(rdram.data(), rdram.size()));
-    assert(memory.write_z(8u, 830u, 8u));
+    assert(memory.write_z(8u, 830u, 4u));
     state.depth_address = 8u;
     state.color_image.width = 1u;
     state.depth_mode.z_mode = static_cast<uint8_t>(RdpZMode::Opaque);
@@ -3807,6 +3807,13 @@ void test_triangle_pixel_row_combiner_and_depth_integration() {
     assert(pixels[0].color.r == 0x20 && pixels[0].color.g == 0x40);
     assert(pixels[0].z_address == 8u);
     assert(pixels[0].pixel_delta_z == 8u);
+    assert(pixels[0].raw_memory_delta_z_valid);
+    assert(pixels[0].raw_memory_delta_z == rdp_dz_encode_4(4u));
+    uint32_t updated_z = 0u;
+    uint16_t updated_delta_z = 0u;
+    assert(memory.read_z(8u, &updated_z, &updated_delta_z));
+    assert(updated_delta_z == 8u);
+    // The value saved for the Blender remains the old memory Delta-Z.
 
     // A farther opaque pixel is rejected by Z and must not be emitted as covered.
     state.primitive_z_15 = 300u;

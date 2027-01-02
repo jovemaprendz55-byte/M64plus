@@ -171,6 +171,8 @@ struct RdpZCompareResult {
     // The Z-memory location and raw per-pixel Delta-Z consumed by the Blender.
     uint32_t z_address = 0u;
     uint16_t pixel_delta_z = 0u;
+    // Encoded memory Delta-Z captured before this pixel can update Z memory.
+    uint8_t raw_memory_delta_z = 0x0fu;
 };
 
 // Convert the interpolated derivative sum into the normalized power-of-two

@@ -532,6 +532,7 @@ bool evaluate_triangle_depth_test_row(
         }
         evaluated[x].z_address = addresses[x];
         evaluated[x].pixel_delta_z = pixel_delta_z[x];
+        evaluated[x].raw_memory_delta_z = rdp_dz_encode_4(memory_delta_z);
 
         if (evaluated[x].passed && state.depth_mode.z_update_enable) {
             uint16_t visible = 0;
@@ -614,6 +615,9 @@ bool evaluate_triangle_pixel_row_with_depth(
                 color_row[x].coverage = depth_row[x].pixel_coverage;
                 color_row[x].z_address = depth_row[x].z_address;
                 color_row[x].pixel_delta_z = depth_row[x].pixel_delta_z;
+                color_row[x].raw_memory_delta_z =
+                    depth_row[x].raw_memory_delta_z;
+                color_row[x].raw_memory_delta_z_valid = true;
                 color_row[x].blend_enable = depth_row[x].blend_enable;
                 color_row[x].coverage_wrap = depth_row[x].prewrap;
                 if (!resolve_rdp_coverage_destination(

@@ -343,6 +343,8 @@ struct RdpPixelResult {
     // Set by the triangle Z stage for the per-pixel Blender shifters.
     uint32_t z_address = 0u;
     uint16_t pixel_delta_z = 0u;
+    uint8_t raw_memory_delta_z = 0x0fu;
+    bool raw_memory_delta_z_valid = false;
 };
 struct RdpBlenderModePixelInput {
     RdpPixelResult pixel;

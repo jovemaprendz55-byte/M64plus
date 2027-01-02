@@ -672,7 +672,8 @@ bool prepare_rdp_blender_mode_pixel_row(
         if (pixel_results[i].covered &&
             (pixel_results[i].coverage == 0u ||
              pixel_results[i].framebuffer_coverage > 7u ||
-             pixel_results[i].pixel_delta_z == 0u)) {
+             (pixel_results[i].raw_memory_delta_z_valid &&
+              pixel_results[i].raw_memory_delta_z > 0x0fu))) {
             success = false;
             break;
         }
@@ -680,6 +681,10 @@ bool prepare_rdp_blender_mode_pixel_row(
         candidate[i].blender_inputs = blender_inputs[i];
         candidate[i].z_address = pixel_results[i].z_address;
         candidate[i].pixel_delta_z = pixel_results[i].pixel_delta_z;
+        candidate[i].raw_memory_delta_z =
+            pixel_results[i].raw_memory_delta_z;
+        candidate[i].raw_memory_delta_z_valid =
+            pixel_results[i].raw_memory_delta_z_valid;
     }
 
     if (success) {
@@ -716,11 +721,35 @@ bool evaluate_rdp_blender_mode_row_for_pixels(
     bool success = true;
     for (uint16_t x = 0; x < pixel_count && success; ++x) {
         RdpBlenderShiftResult shifts{};
-        if (!derive_rdp_blender_shifts_for_pixel_with_history(
+        bool shift_success = false;
+        if (pixels[x].pixel.raw_memory_delta_z_valid) {
+            // The triangle Z stage captured memory Delta-Z before Z writeback.
+            // Use that saved value instead of rereading potentially updated Z RAM.
+            RdpBlenderShiftInputs shift_inputs{};
+            shift_inputs.dzpixenc =
+                rdp_dz_encode_4(pixels[x].pixel_delta_z);
+            shift_inputs.rawdzmem = z_compare_enable
+                ? pixels[x].raw_memory_delta_z : 0x0fu;
+            shift_inputs.previous_rawdzmem =
+                next_history.previous_rawdzmem;
+            shift_inputs.z_compare_enable = z_compare_enable;
+            shift_inputs.real_blender_shifters_needed =
+                real_shifters_needed;
+            shift_inputs.interpixel_blender_shifters_needed =
+                interpixel_shifters_needed;
+            shift_success = derive_rdp_blender_shifts(
+                shift_inputs, &shifts);
+            if (shift_success)
+                next_history.previous_rawdzmem =
+                    shifts.next_previous_rawdzmem;
+        } else {
+            shift_success = derive_rdp_blender_shifts_for_pixel_with_history(
                 depth_memory, pixels[x].z_address,
                 pixels[x].pixel_delta_z, z_compare_enable,
                 real_shifters_needed, interpixel_shifters_needed,
-                &next_history, &shifts) ||
+                &next_history, &shifts);
+        }
+        if (!shift_success ||
             !evaluate_rdp_blender_mode_pixel(
                 mode, pixels[x].pixel, pixels[x].blender_inputs,
                 shifts, &evaluated[x]))
