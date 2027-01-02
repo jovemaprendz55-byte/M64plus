@@ -114,6 +114,10 @@ public:
     // two-bit store, indexed by the aligned N64 16-bit word address.
     bool read_hidden_bits(uint32_t n64_byte_address, uint8_t* value) const;
     bool write_hidden_bits(uint32_t n64_byte_address, uint8_t value);
+    // Confirms that this depth/sideband view targets the framebuffer's exact RDRAM.
+    bool is_bound_to_rdram(const uint8_t* rdram, size_t rdram_size) const {
+        return rdram_ == rdram && rdram_size_ == rdram_size;
+    }
 
 private:
     RdpHiddenBitStore& hidden_store() {
