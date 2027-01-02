@@ -467,6 +467,24 @@ bool resolve_rdp_blender_cycle_from_combiner(
     return true;
 }
 
+bool resolve_rdp_blender_cycle_from_pixel(
+        const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+        const RdpPixelResult& pixel_result,
+        const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output) {
+    if (!output) return false;
+    RdpBlenderInputs resolved = other_inputs;
+    if (!convert_combine_result_to_blender_pixel(
+            pixel_result.color, &resolved.pixel))
+        return false;
+    resolved.pixel.a = pixel_result.blender_alpha;
+    RdpBlenderCycleInputs candidate{};
+    if (!resolve_rdp_blender_cycle_inputs(
+            selectors, cycle_index, resolved, &candidate))
+        return false;
+    *output = candidate;
+    return true;
+}
+
 bool decode_combine_mode(uint32_t high, uint32_t low, CombineModeState* output) {
     if (!output) return false;
 
@@ -719,9 +737,24 @@ bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
     RdpPixelResult result{};
     result.coverage = coverage;
     result.covered = coverage != 0;
-    if (result.covered &&
-        !evaluate_combine_state(state, two_cycle, dynamic_inputs, &result.color))
-        return false;
+    if (result.covered) {
+        if (!evaluate_combine_state(
+                state, two_cycle, dynamic_inputs, &result.color))
+            return false;
+
+        // The RDP maps a saturated 8-bit alpha of 0xff to the internal
+        // full-scale marker 0x100 before coverage multiplication.
+        const int32_t clamped_alpha = result.color.a < 0 ? 0
+            : (result.color.a > 255 ? 255 : result.color.a);
+        const uint16_t combiner_alpha = clamped_alpha == 255
+            ? 256u : static_cast<uint16_t>(clamped_alpha);
+        if (!resolve_rdp_coverage_and_alpha(
+                coverage, combiner_alpha,
+                state.blender_mode.cvg_times_alpha,
+                state.blender_mode.alpha_cvg_select,
+                &result.coverage, &result.blender_alpha))
+            return false;
+    }
     *output = result;
     return true;
 }

@@ -97,6 +97,22 @@ void test_rdp_blender_selector_resolution() {
     assert(!resolve_rdp_blender_cycle_inputs(selectors, 0, inputs, &result));
 }
 
+void test_rdp_blender_uses_resolved_pixel_alpha() {
+    RdpPixelResult pixel{};
+    pixel.color = CombineCycleResult{20, 40, 60, 200};
+    pixel.coverage = 3u;
+    pixel.blender_alpha = 96u;
+    pixel.covered = true;
+
+    RdpBlenderInputs other_inputs{};
+    BlenderCycleSelectors selectors{};
+    RdpBlenderCycleInputs output{};
+    assert(resolve_rdp_blender_cycle_from_pixel(
+        selectors, 0u, pixel, other_inputs, &output));
+    assert(output.p.r == 20 && output.p.g == 40 && output.p.b == 60);
+    assert(output.a == 96);
+}
+
 void test_rdp_coverage_destination_modes() {
     uint8_t output = 0xffu;
     for (uint8_t memory = 0u; memory < 8u; ++memory) {
@@ -382,8 +398,20 @@ void test_rdp_pixel_evaluation() {
     RdpPixelResult pixel{};
     assert(evaluate_rdp_pixel(state, false, 5, inputs, &pixel));
     assert(pixel.covered && pixel.coverage == 5);
+    assert(pixel.blender_alpha == 0x80);
     assert(pixel.color.r == 0x20 && pixel.color.g == 0x40);
     assert(pixel.color.b == 0x60 && pixel.color.a == 0x80);
+
+    state.blender_mode.cvg_times_alpha = true;
+    state.blender_mode.alpha_cvg_select = true;
+    assert(evaluate_rdp_pixel(state, false, 5, inputs, &pixel));
+    assert(pixel.covered && pixel.coverage == 2u);
+    assert(pixel.blender_alpha == 80u);
+    assert(pixel.color.a == 0x80); // Raw combiner result remains preserved.
+
+    state.blender_mode.cvg_times_alpha = false;
+    assert(evaluate_rdp_pixel(state, false, 5, inputs, &pixel));
+    assert(pixel.coverage == 5u && pixel.blender_alpha == 160u);
 
     assert(evaluate_rdp_pixel(state, false, 0, inputs, &pixel));
     assert(!pixel.covered && pixel.coverage == 0);
@@ -3581,6 +3609,7 @@ int main() {
     test_combine_state_color_inputs();
     test_rdp_state_decoder();
     test_blender_cycle_resolves_final_combiner_pixel();
+    test_rdp_blender_uses_resolved_pixel_alpha();
     test_rdp_blender_selector_resolution();
     test_rdp_coverage_destination_modes();
     test_rdp_coverage_and_alpha_resolution();

@@ -309,6 +309,7 @@ bool evaluate_combine_state(const RdpState& state, bool two_cycle,
 struct RdpPixelResult {
     CombineCycleResult color;
     uint8_t coverage;
+    uint8_t blender_alpha;
     bool covered;
 };
 bool evaluate_rdp_pixel(const RdpState& state, bool two_cycle,
@@ -324,6 +325,10 @@ bool convert_combine_result_to_blender_pixel(
 bool resolve_rdp_blender_cycle_from_combiner(
     const BlenderCycleSelectors& selectors, uint8_t cycle_index,
     const CombineCycleResult& combiner_result,
+    const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output);
+bool resolve_rdp_blender_cycle_from_pixel(
+    const BlenderCycleSelectors& selectors, uint8_t cycle_index,
+    const RdpPixelResult& pixel_result,
     const RdpBlenderInputs& other_inputs, RdpBlenderCycleInputs* output);
 
 
